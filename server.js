@@ -42,13 +42,13 @@ const safeRoomName = v =>
 app.get('/', (_req, res) => res.json({
   ok: true,
   service: 'MAIN LINE multiplayer server',
-  version: '2.2.0',
+  version: '2.3.0',
   maxPlayersPerRoom: 5,
   synchronized: ['players', 'combat', 'construction', 'explosions']
 }));
 app.get('/health', (_req, res) => res.json({
   ok: true,
-  version: '2.2.0',
+  version: '2.3.0',
   rooms: rooms.size,
   players: [...rooms.values()].reduce((n, r) => n + r.players.size, 0),
   activeMatches: [...rooms.values()].filter(r => r.inMatch).length
@@ -120,7 +120,7 @@ function removePlayer(socket, roomId) {
       for (const p of r.players.values()) {
         if (p.respawnTimer) clearTimeout(p.respawnTimer); p.respawnTimer = null;
         p.ready = false; p.dead = false; p.hp = 100;
-        p.moving = false; p.speed = 0; p.shootingUntil = 0;
+        p.moving = false; p.running=false; p.jumping=false; p.speed = 0; p.shootingUntil = 0;
       }
       io.to(r.id).emit('match:reset');
     }
@@ -155,18 +155,18 @@ function validWorldEvent(d) {
 
 function scheduleAutoRespawn(r, p, delay = 5000) {
   if (p.respawnTimer) clearTimeout(p.respawnTimer);
-  p.dead = true; p.hp = 0; p.moving = false; p.speed = 0; p.shootingUntil = 0;
+  p.dead = true; p.hp = 0; p.moving = false; p.running=false; p.jumping=false; p.speed = 0; p.shootingUntil = 0;
   p.respawnAt = now() + delay;
   p.respawnTimer = setTimeout(() => {
     p.respawnTimer = null;
     p.respawnAt = 0;
     // The player must still belong to this exact room. Do not depend on a transient inMatch flag.
     if (rooms.get(r.id) !== r || r.players.get(p.id) !== p) return;
-    p.dead = false; p.hp = 100; p.moving = false; p.speed = 0; p.shootingUntil = 0;
+    p.dead = false; p.hp = 100; p.pitch=0; p.moving = false; p.running=false; p.jumping=false; p.speed = 0; p.shootingUntil = 0;
     Object.assign(p, spawnFor(p));
     const payload = { id:p.id, x:p.x, y:p.y, z:p.z, automatic:true, hp:p.hp };
     io.to(r.id).emit('player:respawned', payload);
-    io.to(r.id).emit('players:snapshot', [...r.players.values()].map(q => ({ id:q.id, name:q.name, team:q.team, x:q.x, y:q.y, z:q.z, yaw:q.yaw, dead:q.dead, hp:q.hp, moving:q.moving, weapon:q.weapon, shooting:q.shootingUntil > now() })));
+    io.to(r.id).emit('players:snapshot', [...r.players.values()].map(q => ({ id:q.id, name:q.name, team:q.team, x:q.x, y:q.y, z:q.z, yaw:q.yaw, pitch:q.pitch||0, dead:q.dead, hp:q.hp, moving:q.moving, running:!!q.running, jumping:!!q.jumping, weapon:q.weapon, shooting:q.shootingUntil > now() })));
   }, delay);
 }
 
@@ -181,7 +181,7 @@ io.on('connection', socket => {
     if (!r || !r.players.has(socket.id)) return;
     socket.emit('room:resumed', {
       room: publicRoom(r),
-      players: [...r.players.values()].map(p => ({ id:p.id, name:p.name, team:p.team, x:p.x, y:p.y, z:p.z, yaw:p.yaw, dead:p.dead, hp:p.hp, moving:p.moving, speed:p.speed||0, weapon:p.weapon, shooting:p.shootingUntil > now() })),
+      players: [...r.players.values()].map(p => ({ id:p.id, name:p.name, team:p.team, x:p.x, y:p.y, z:p.z, yaw:p.yaw, pitch:p.pitch||0, dead:p.dead, hp:p.hp, moving:p.moving, running:!!p.running, jumping:!!p.jumping, speed:p.speed||0, weapon:p.weapon, shooting:p.shootingUntil > now() })),
       worldObjects: [...r.worldObjects.values()], blue:r.blue, red:r.red, inMatch:r.inMatch
     });
   });
@@ -204,9 +204,9 @@ io.on('connection', socket => {
     };
     const p = {
       id: socket.id, name: safeName(data?.name), team: 'blue', slot: 0, mode,
-      ready: false, x: 0, y: 0, z: 20, yaw: 0, hp: 100, dead: false,
-      moving: false, weapon: 'rifle', shootingUntil: 0,
-      lastShot: 0, lastMove: 0, lastWorldEvent: 0
+      ready: false, x: 0, y: 0, z: 20, yaw: 0, pitch:0, hp: 100, dead: false,
+      moving: false, running:false, jumping:false, weapon: 'none', shootingUntil: 0,
+      lastShot: 0, lastMove: 0, lastWorldEvent: 0, lastActionAt:0
     };
     r.players.set(socket.id, p);
     rooms.set(id, r);
@@ -232,9 +232,9 @@ io.on('connection', socket => {
     const p = {
       id: socket.id, name: safeName(data?.name), team, slot, mode: r.mode,
       ready: false, x: 0, y: 0, z: team === 'blue' ? 20 : -20,
-      yaw: team === 'blue' ? Math.PI : 0, hp: 100, dead: false,
-      moving: false, weapon: 'rifle', shootingUntil: 0,
-      lastShot: 0, lastMove: 0, lastWorldEvent: 0
+      yaw: team === 'blue' ? Math.PI : 0, pitch:0, hp: 100, dead: false,
+      moving: false, running:false, jumping:false, weapon: 'none', shootingUntil: 0,
+      lastShot: 0, lastMove: 0, lastWorldEvent: 0, lastActionAt:0
     };
     r.players.set(socket.id, p);
     socket.join(id);
@@ -265,15 +265,15 @@ io.on('connection', socket => {
     r.inMatch = true; r.blue = 0; r.red = 0; r.worldSeq = 0; r.worldObjects.clear();
     let i = 0;
     for (const p of r.players.values()) {
-      p.slot = i++; p.hp = 100; p.dead = false; p.respawnAt = 0; if(p.respawnTimer)clearTimeout(p.respawnTimer); p.respawnTimer=null;
-      p.moving = false; p.shootingUntil = 0; p.weapon = 'rifle';
+      p.slot = i++; p.pitch=0; p.hp = 100; p.dead = false; p.respawnAt = 0; if(p.respawnTimer)clearTimeout(p.respawnTimer); p.respawnTimer=null;
+      p.moving = false; p.running=false; p.jumping=false; p.shootingUntil = 0; p.weapon = 'none';
       Object.assign(p, spawnFor({ ...p, mode: r.mode }));
       p.yaw = p.team === 'blue' ? Math.PI : 0;
     }
     io.to(r.id).emit('match:start', {
       players: [...r.players.values()].map(p => ({
         id: p.id, name: p.name, team: p.team, x: p.x, y: p.y, z: p.z,
-        yaw: p.yaw, moving: false, weapon: p.weapon, dead: false
+        yaw: p.yaw, pitch:p.pitch||0, moving: false, running:false, jumping:false, weapon: p.weapon, dead: false
       }))
     });
     if (r.snapshotTimer) clearInterval(r.snapshotTimer);
@@ -281,7 +281,7 @@ io.on('connection', socket => {
       if (!r.inMatch) return;
       io.to(r.id).emit('players:snapshot', [...r.players.values()].map(p => ({
         id: p.id, name: p.name, team: p.team, x: p.x, y: p.y, z: p.z,
-        yaw: p.yaw, dead: p.dead, hp: p.hp, moving: p.moving, speed:p.speed||0,
+        yaw: p.yaw, pitch:p.pitch||0, dead: p.dead, hp: p.hp, moving: p.moving, running:!!p.running, jumping:!!p.jumping, speed:p.speed||0,
         weapon: p.weapon, shooting: p.shootingUntil > now()
       })));
     }, 50);
@@ -308,7 +308,10 @@ io.on('connection', socket => {
     p.y = clamp(ny, -20, 100);
     p.z = clamp(nz, -1000, 1000);
     p.yaw = yaw;
-    p.weapon = data.weapon === 'rpg' ? 'rpg' : 'rifle';
+    p.pitch = finite(data.pitch) ? clamp(data.pitch,-1.2,1.2) : (p.pitch||0);
+    p.weapon = ['rifle','rpg','hammer','none'].includes(data.weapon) ? data.weapon : 'none';
+    p.running = !!data.running;
+    p.jumping = !!data.jumping;
     p.lastMove = t;
     p.lastAcceptedMove = t;
   });
@@ -359,6 +362,20 @@ io.on('connection', socket => {
       io.to(r.id).emit('player:killed', { killerId: shooter.id, targetId: best.id, killerTeam: shooter.team });
       finishIfNeeded(r);
     }
+  });
+
+  socket.on('player:action', data => {
+    const r = getRoom(socket, data?.roomId);
+    if (!r || !r.inMatch) return;
+    const p = r.players.get(socket.id);
+    if (!p || p.dead) return;
+    const action = ['hammer','build','jump','reload'].includes(data?.action) ? data.action : null;
+    if (!action) return;
+    const t = now();
+    if (t - (p.lastActionAt || 0) < 70) return;
+    p.lastActionAt = t;
+    if (data.weapon && ['rifle','rpg','hammer','none'].includes(data.weapon)) p.weapon = data.weapon;
+    io.to(r.id).emit('player:action', { id:p.id, action, weapon:p.weapon, at:t });
   });
 
   socket.on('world:event', data => {
@@ -426,7 +443,7 @@ io.on('connection', socket => {
     }
     if (p.respawnTimer) clearTimeout(p.respawnTimer);
     p.respawnTimer = null; p.respawnAt = 0;
-    p.dead = false; p.hp = 100; p.moving = false; p.speed = 0; p.shootingUntil = 0;
+    p.dead = false; p.hp = 100; p.pitch=0; p.moving = false; p.running=false; p.jumping=false; p.speed = 0; p.shootingUntil = 0;
     Object.assign(p, spawnFor(p));
     const payload = { id:p.id, x:p.x, y:p.y, z:p.z, automatic:false, hp:p.hp };
     io.to(r.id).emit('player:respawned', payload);
@@ -441,7 +458,7 @@ io.on('connection', socket => {
     for (const p of r.players.values()) {
       if (p.respawnTimer) clearTimeout(p.respawnTimer); p.respawnTimer = null;
       p.ready = false; p.dead = false; p.hp = 100;
-      p.moving = false; p.speed = 0; p.shootingUntil = 0;
+      p.moving = false; p.running=false; p.jumping=false; p.speed = 0; p.shootingUntil = 0;
     }
     io.to(r.id).emit('match:reset');
     broadcastRoom(r);

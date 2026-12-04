@@ -1308,6 +1308,8 @@ function setSensOpen(open){
 const ONLINE_SERVER_URL = 'https://man-1-3q9y.onrender.com'; // سيرفر MAIN LINE المنشور
 let onlineSocket = null, onlineRoomId = null, onlineIsHost = false, onlineMyId = null, onlineMyTeam = null, onlineReady = false, onlineMode = '1v1', onlinePlayers = new Map(), onlineStarted = false;
 const remoteActors = new Map();
+const onlineBuildAnimations=[];
+let onlineAnimState={running:false,jumping:false};
 let lastWorldEventSeq=0, netRtt=null, netProbeBusy=false, netProbeSentAt=0, netProbeResults=[];
 const networkMonitor=document.getElementById('network-monitor'), networkMonitorText=document.getElementById('network-monitor-text');
 function renderNetworkMonitor(){
@@ -1363,6 +1365,7 @@ function onlineConnect(){
   onlineSocket.on('match:start',data=>{onlineStarted=true;lastWorldEventSeq=0;onlinePlayers=new Map(data.players.map(p=>[p.id,p]));document.getElementById('blue-team-kills').textContent='0';document.getElementById('red-team-kills').textContent='0';lobbyEl.style.display='none';forceLandscapeOrientation();gameEntered=true;startScreen.classList.add('hidden');gameHud.classList.add('active');scoreBoardToggle.style.display='block';setScoreBoardOpen(false);const me=data.players.find(p=>p.id===onlineMyId);if(me){onlineMyTeam=me.team;playerGroup.position.set(me.x,baseGroundY,me.z);playerYaw=me.yaw||0;}updateWeaponAimHudState();status.textContent='بدأت المعركة الجماعية — الهدف 40 قتلة للفريق';createRemoteActors(data.players);renderNetworkMonitor();});
   onlineSocket.on('players:snapshot',players=>{for(const p of players){if(p.id===onlineMyId)continue;onlinePlayers.set(p.id,p);updateRemoteActor(p);}});
   onlineSocket.on('combat:shot',showRemoteShot);
+  onlineSocket.on('player:action',showRemoteAction);
   onlineSocket.on('world:event',applyRemoteWorldEvent);
   onlineSocket.on('player:damaged',d=>{if(d.targetId===onlineMyId)return;const a=remoteActors.get(d.targetId);if(!a)return;const pos=a.position.clone().add(new THREE.Vector3(0,1.1,0));for(let i=0;i<5;i++)spawnWeaponSmokePuff(pos.clone(),new THREE.Vector3((Math.random()-.5)*2,1+Math.random()*2,(Math.random()-.5)*2),.12,.35,true,0);});
   onlineSocket.on('player:killed',d=>{if(d.targetId!==onlineMyId){const a=remoteActors.get(d.targetId);if(a){a.visible=false;if(a.userData.online)a.userData.online.dead=true;}}});
@@ -1394,11 +1397,9 @@ function makeRemoteActor(p){
   const teamColor=p.team==='blue'?0x355c78:0x71302d;
   model.traverse(o=>{
     if(!o.isMesh||!o.material)return;
-    const source=o.material;
-    o.material=source.clone();
+    const source=o.material;o.material=source.clone();
     if(source===shirtSource||source===vestSource)o.material.color.set(teamColor);
   });
-  // A small team patch identifies the faction without tinting skin, weapon, or the whole body.
   const patchMat=new THREE.MeshStandardMaterial({color:p.team==='blue'?0x2878c8:0xc93434,roughness:.7});
   const patch=new THREE.Mesh(new THREE.BoxGeometry(.23,.13,.035),patchMat);
   patch.position.set(0,1.62,.285);patch.userData.onlinePatch=true;model.add(patch);
@@ -1411,54 +1412,117 @@ function makeRemoteActor(p){
   const tagTexture=new THREE.CanvasTexture(tagCanvas);
   const tagSprite=new THREE.Sprite(new THREE.SpriteMaterial({map:tagTexture,transparent:true,depthWrite:false}));
   tagSprite.position.set(0,2.65,0);tagSprite.scale.set(2.1,.53,1);model.add(tagSprite);
-  const limbs=model.userData;
-  if(limbs.handRifle){limbs.handRifle.visible=p.weapon!=='rpg';limbs.handRifle.renderOrder=3;}
-  if(limbs.handHammer)limbs.handHammer.visible=false;
-  if(limbs.handRpg){limbs.handRpg.visible=p.weapon==='rpg';limbs.handRpg.renderOrder=3;}
-  if(limbs.muzzleFlashMesh)limbs.muzzleFlashMesh.visible=false;
-  // Third-person weapon grip: align both arms so the rifle is held forward, not hanging down.
-  if(limbs.rightArmPivot)limbs.rightArmPivot.rotation.set(-Math.PI*.5,0,-.06);
-  if(limbs.rightElbowPivot)limbs.rightElbowPivot.rotation.set(-.18,0,0);
-  if(limbs.leftArmPivot)limbs.leftArmPivot.rotation.set(-Math.PI*.48,0,.08);
-  if(limbs.leftElbowPivot)limbs.leftElbowPivot.rotation.set(-.24,0,0);
-  model.userData.online={lastX:p.x,lastZ:p.z,animTime:Math.random()*6,moving:!!p.moving,shooting:false,dead:false,team:p.team};
-  scene.add(model);
-  remoteActors.set(p.id,model);
+  model.userData.online={
+    targetPosition:new THREE.Vector3(p.x,p.y||baseGroundY,p.z),targetYaw:p.yaw||0,targetPitch:Number(p.pitch)||0,
+    animTime:Math.random()*6,moving:!!p.moving,running:!!p.running,jumping:!!p.jumping,
+    shooting:!!p.shooting,dead:!!p.dead,weapon:p.weapon||'rifle',action:'',actionTimer:0,flashTime:0,team:p.team
+  };
+  setRemoteHeldItem(model,p.weapon||'rifle');
+  if(model.userData.muzzleFlashMesh)model.userData.muzzleFlashMesh.visible=false;
+  model.visible=!p.dead;
+  scene.add(model);remoteActors.set(p.id,model);
+}
+function setRemoteHeldItem(model,weapon){
+  const limbs=model?.userData;if(!limbs)return;
+  const item=['rifle','rpg','hammer','none'].includes(weapon)?weapon:'none';
+  if(limbs.handRifle)limbs.handRifle.visible=item==='rifle';
+  if(limbs.handHammer)limbs.handHammer.visible=item==='hammer';
+  if(limbs.handRpg)limbs.handRpg.visible=item==='rpg';
+  if(limbs.fpViewRig)limbs.fpViewRig.visible=false;
+  const held=item==='rifle'||item==='rpg';
+  if(held){
+    if(limbs.rightArmPivot)limbs.rightArmPivot.rotation.set(item==='rpg'?-1.32:-Math.PI*.5,0,-.06);
+    if(limbs.rightElbowPivot)limbs.rightElbowPivot.rotation.set(item==='rpg'?-0.25:-.18,0,0);
+    if(limbs.leftArmPivot)limbs.leftArmPivot.rotation.set(item==='rpg'?-Math.PI*.46:-Math.PI*.48,0,.08);
+    if(limbs.leftElbowPivot)limbs.leftElbowPivot.rotation.set(item==='rpg'?-0.20:-.24,0,0);
+  }else{
+    if(limbs.rightArmPivot)limbs.rightArmPivot.rotation.set(-.86,0,-.04);
+    if(limbs.rightElbowPivot)limbs.rightElbowPivot.rotation.set(-.22,0,0);
+    if(limbs.leftArmPivot)limbs.leftArmPivot.rotation.set(-.04,0,.02);
+    if(limbs.leftElbowPivot)limbs.leftElbowPivot.rotation.set(-.12,0,0);
+  }
 }
 function updateRemoteActor(p){
   let m=remoteActors.get(p.id);if(!m){makeRemoteActor(p);m=remoteActors.get(p.id);}
   if(!m)return;
-  const state=m.userData.online||(m.userData.online={animTime:0,lastX:p.x,lastZ:p.z});
-  const dx=p.x-state.lastX,dz=p.z-state.lastZ;
-  state.moving=!!p.moving||Math.hypot(dx,dz)>.025;state.speed=Number(p.speed)|| (state.moving?3.5:0);
-  state.lastX=p.x;state.lastZ=p.z;
-  state.shooting=!!p.shooting;
-  state.dead=!!p.dead;
+  const state=m.userData.online;
+  state.targetPosition.set(p.x,p.y||baseGroundY,p.z);
+  state.targetYaw=Number.isFinite(p.yaw)?p.yaw:state.targetYaw;state.targetPitch=Number.isFinite(p.pitch)?p.pitch:state.targetPitch;
+  state.moving=!!p.moving;state.running=!!p.running||Number(p.speed)>5;
+  state.jumping=!!p.jumping;state.shooting=!!p.shooting;state.dead=!!p.dead;
+  if(p.weapon&&p.weapon!==state.weapon){state.weapon=p.weapon;setRemoteHeldItem(m,p.weapon);}
   m.visible=!p.dead;
-  m.position.lerp(new THREE.Vector3(p.x,p.y||baseGroundY,p.z),.36);
-  m.rotation.y=p.yaw||0;
-  const limbs=m.userData, t=state.animTime;
-  if(limbs.handRifle)limbs.handRifle.visible=p.weapon!=='rpg';
-  if(limbs.handRpg)limbs.handRpg.visible=p.weapon==='rpg';
-  if(limbs.leftLegPivot&&limbs.rightLegPivot&&limbs.leftArmPivot&&limbs.rightArmPivot){
-    const walkSwing=state.moving?Math.sin(t*(state.speed>5?13:9)):0;
-    limbs.leftLegPivot.rotation.x=state.moving?walkSwing*.62:limbs.leftLegPivot.rotation.x*.72;
-    limbs.rightLegPivot.rotation.x=state.moving?-walkSwing*.62:limbs.rightLegPivot.rotation.x*.72;
-    // Keep hands on the weapon while allowing a small running sway.
-    const weaponBase=p.weapon==='rpg' ? -.72 : -Math.PI*.5;
-    limbs.rightArmPivot.rotation.x=weaponBase+(state.moving?walkSwing*.07:0);
-    limbs.rightArmPivot.rotation.z=-.06+(state.moving?Math.abs(walkSwing)*.025:0);
-    limbs.rightElbowPivot.rotation.x=p.weapon==='rpg'?-.28:-.18;
-    limbs.leftArmPivot.rotation.x=(p.weapon==='rpg'?-Math.PI*.46:-Math.PI*.48)+(state.moving?-walkSwing*.06:0);
-    limbs.leftArmPivot.rotation.z=.08;
-    limbs.leftElbowPivot.rotation.x=p.weapon==='rpg'?-.20:-.24;
-    if(limbs.bodyPivot)limbs.bodyPivot.position.y=state.moving?Math.abs(Math.sin(t*20))*.035:Math.sin(t*2.2)*.012;
+}
+function animateRemoteActors(dt){
+  for(const model of remoteActors.values()){
+    const st=model.userData.online,limbs=model.userData;if(!st)continue;
+    if(st.targetPosition)model.position.lerp(st.targetPosition,1-Math.exp(-dt*15));
+    let yawDiff=(st.targetYaw||0)-model.rotation.y;
+    while(yawDiff>Math.PI)yawDiff-=Math.PI*2;while(yawDiff<-Math.PI)yawDiff+=Math.PI*2;
+    model.rotation.y+=yawDiff*(1-Math.exp(-dt*13));
+    st.animTime+=dt;
+    if(st.actionTimer>0)st.actionTimer=Math.max(0,st.actionTimer-dt);
+    if(st.flashTime>0)st.flashTime=Math.max(0,st.flashTime-dt);
+    const t=st.animTime, rate=st.running?13.5:9.0;
+    const swing=st.moving?Math.sin(t*rate)*(st.running?.82:.48):0;
+    const airborne=st.jumping;
+    if(limbs.leftLegPivot&&limbs.rightLegPivot){
+      limbs.leftLegPivot.rotation.x=airborne?-.72:swing;
+      limbs.rightLegPivot.rotation.x=airborne?-.72:-swing;
+      if(limbs.leftKneePivot)limbs.leftKneePivot.rotation.x=airborne?.78:(st.moving?Math.max(0,-Math.cos(t*rate))*(st.running?.9:.5):limbs.leftKneePivot.rotation.x*.82);
+      if(limbs.rightKneePivot)limbs.rightKneePivot.rotation.x=airborne?.78:(st.moving?Math.max(0,Math.cos(t*rate))*(st.running?.9:.5):limbs.rightKneePivot.rotation.x*.82);
+    }
+    const weapon=st.weapon||'none', held=weapon==='rifle'||weapon==='rpg';
+    const aimPitch=Math.max(-.8,Math.min(.8,Number(st.targetPitch)||0));
+    if(held){
+      const base=(weapon==='rpg'?-1.32:-Math.PI*.5)-aimPitch*.38;
+      if(limbs.rightArmPivot){limbs.rightArmPivot.rotation.x=base+(st.moving?swing*.055:0)+(airborne?-.12:0);limbs.rightArmPivot.rotation.z=-.06+(st.moving?Math.abs(swing)*.025:0);}
+      if(limbs.rightElbowPivot)limbs.rightElbowPivot.rotation.x=weapon==='rpg'?-0.25:-.18;
+      if(limbs.leftArmPivot)limbs.leftArmPivot.rotation.x=(weapon==='rpg'?-Math.PI*.46:-Math.PI*.48)-aimPitch*.32+(st.moving?-swing*.045:0)+(airborne?-.10:0);
+      if(limbs.leftElbowPivot)limbs.leftElbowPivot.rotation.x=weapon==='rpg'?-0.20:-.24;
+    }else if(weapon==='hammer'){
+      const swingBuild=st.actionTimer>0&&(st.action==='hammer'||st.action==='build');
+      const phase=st.actionTimer>0?1-st.actionTimer/.42:0;
+      if(limbs.rightArmPivot)limbs.rightArmPivot.rotation.x=swingBuild?(-.88-1.35*Math.sin(Math.min(1,phase)*Math.PI)):(-.88+(st.moving?swing*.07:Math.sin(t*2)*.025));
+      if(limbs.rightElbowPivot)limbs.rightElbowPivot.rotation.x=swingBuild?(-.25-.52*Math.sin(Math.min(1,phase)*Math.PI)):-.22;
+      if(limbs.leftArmPivot)limbs.leftArmPivot.rotation.x=st.moving?-swing*.22:-.04;
+      if(limbs.leftElbowPivot)limbs.leftElbowPivot.rotation.x=-.12;
+    }else{
+      if(limbs.leftArmPivot)limbs.leftArmPivot.rotation.x=st.moving?-swing*.82:Math.sin(t*.7)*.025;
+      if(limbs.rightArmPivot)limbs.rightArmPivot.rotation.x=st.moving?swing*.82:Math.sin(t*.7+.4)*.025;
+    }
+    if(st.actionTimer>0&&st.action==='fire'&&limbs.rightArmPivot)limbs.rightArmPivot.rotation.x-=.10*(st.actionTimer/.20);
+    if(limbs.bodyPivot){
+      const bounce=st.moving?Math.abs(Math.sin(t*rate*2))*(st.running?.09:.045):0;
+      limbs.bodyPivot.position.y=airborne?.08:bounce+(!st.moving?Math.sin(t*2.1)*.014:0);
+      limbs.bodyPivot.scale.y=1+(!st.moving?Math.sin(t*2.1)*.006:0);
+    }
+    if(limbs.headPivot)limbs.headPivot.rotation.x=airborne?-.08:(aimPitch*.32+Math.sin(t*.8)*.018);
+    if(limbs.muzzleFlashMesh)limbs.muzzleFlashMesh.visible=st.flashTime>0;
   }
-  if(limbs.muzzleFlashMesh){
-    limbs.muzzleFlashMesh.visible=state.flashTime>0;
-    if(state.flashTime>0)state.flashTime=Math.max(0,state.flashTime-.05);
+}
+function showRemoteAction(d){
+  if(!d||d.id===onlineMyId)return;
+  const actor=remoteActors.get(d.id);if(!actor)return;
+  const st=actor.userData.online;if(!st)return;
+  if(d.weapon&&d.weapon!==st.weapon){st.weapon=d.weapon;setRemoteHeldItem(actor,d.weapon);}
+  st.action=d.action||'build';st.actionTimer=d.action==='fire'?.20:.42;
+}
+function startRemoteBuildAnimation(object,targetPosition,lift=.48,duration=.48){
+  if(!object||!targetPosition)return;
+  const targetScale=object.scale.clone();
+  object.scale.copy(targetScale).multiplyScalar(.035);
+  object.position.copy(targetPosition);object.position.y-=lift;
+  onlineBuildAnimations.push({object,targetPosition:targetPosition.clone(),targetScale,fromY:targetPosition.y-lift,elapsed:0,duration});
+}
+function updateOnlineBuildAnimations(dt){
+  for(let i=onlineBuildAnimations.length-1;i>=0;i--){
+    const a=onlineBuildAnimations[i];if(!a.object?.parent){onlineBuildAnimations.splice(i,1);continue;}
+    a.elapsed+=dt;const t=Math.min(1,a.elapsed/a.duration);const eased=1-Math.pow(1-t,3);
+    a.object.position.y=a.fromY+(a.targetPosition.y-a.fromY)*eased;
+    a.object.scale.copy(a.targetScale).multiplyScalar(.035+.965*eased);
+    if(t>=1){a.object.position.copy(a.targetPosition);a.object.scale.copy(a.targetScale);onlineBuildAnimations.splice(i,1);}
   }
-  state.animTime+=.05;
 }
 function removeRemoteActor(id){
   const m=remoteActors.get(id);
@@ -1473,7 +1537,8 @@ function showRemoteShot(d){
   const actor=remoteActors.get(d.id);
   if(actor){
     const st=actor.userData.online||(actor.userData.online={});
-    st.flashTime=.12;
+    st.flashTime=.13;st.action='fire';st.actionTimer=.20;st.shooting=true;
+    if(d.weapon&&d.weapon!==st.weapon){st.weapon=d.weapon;setRemoteHeldItem(actor,d.weapon);}
     if(actor.userData.muzzleFlashMesh)actor.userData.muzzleFlashMesh.visible=true;
   }
   const o=d.origin, v=d.direction;
@@ -1509,21 +1574,22 @@ function applyRemoteWorldEvent(d,fromSync=false){
   if(!fromSync&&Number.isFinite(d.seq)){if(d.seq<=lastWorldEventSeq)return;lastWorldEventSeq=d.seq;}
   const pos=d.position?new THREE.Vector3(d.position.x,d.position.y,d.position.z):null;
   if(d.type==='build:place'&&pos){
+    const builder=remoteActors.get(d.playerId);if(builder?.userData.online){builder.userData.online.weapon='hammer';builder.userData.online.action='build';builder.userData.online.actionTimer=.42;setRemoteHeldItem(builder,'hammer');}
     if(d.buildType==='mortar'){
       if(placedMortars.some(m=>m?.onlineRemote&&m.pos.distanceTo(pos)<.65))return;
       const mesh=createMortarMesh(false);mesh.position.copy(pos);scene.add(mesh);
       const mortar={mesh,pos:pos.clone(),recoil:0,hp:3,onlineRemote:true};placedMortars.push(mortar);mesh.userData.mortarIndex=placedMortars.length-1;
-      return;
+      startRemoteBuildAnimation(mesh,pos,.35,.55);return;
     }
     if(d.buildType==='pad'){
       if(isPadPlaced&&padAnchorPos.distanceTo(pos)<.65)return;
-      padAnchorPos.copy(pos);launchPad.position.copy(pos);launchPad.visible=true;parkedMissile.position.set(pos.x,pos.y-.9,pos.z);parkedMissile.visible=false;isPadPlaced=true;return;
+      padAnchorPos.copy(pos);launchPad.position.copy(pos);launchPad.visible=true;parkedMissile.position.set(pos.x,pos.y-.9,pos.z);parkedMissile.visible=false;isPadPlaced=true;startRemoteBuildAnimation(launchPad,pos,.32,.7);return;
     }
     const makers={wall:createWoodenWallMesh,roof:createWoodenRoofMesh,roof_square:createSquareRoofMesh,door:createWoodenDoorMesh,block:createStoneBlockMesh};
     const maker=makers[d.buildType];if(!maker)return;
     if(builtStructures.some(st=>st.onlineRemote&&st.type===d.buildType&&st.pos.distanceTo(pos)<.65))return;
-    const mesh=maker(false);mesh.position.copy(pos);mesh.rotation.y=d.yaw||0;scene.add(mesh);
-    builtStructures.push({type:d.buildType,mesh,pos:pos.clone(),isOpen:!!d.isOpen,openProgress:d.isOpen?1:0,onlineRemote:true});if(d.buildType==='door'&&d.isOpen&&mesh.userData.hingePivot)mesh.userData.hingePivot.rotation.y=Math.PI*.52;
+    mesh.position.copy(pos);mesh.rotation.y=d.yaw||0;scene.add(mesh);
+    builtStructures.push({type:d.buildType,mesh,pos:pos.clone(),isOpen:!!d.isOpen,openProgress:d.isOpen?1:0,onlineRemote:true});startRemoteBuildAnimation(mesh,pos,.42,.48);if(d.buildType==='door'&&d.isOpen&&mesh.userData.hingePivot)mesh.userData.hingePivot.rotation.y=Math.PI*.52;
   }else if(d.type==='build:remove'&&pos){
     for(let i=builtStructures.length-1;i>=0;i--){
       const st=builtStructures[i];
@@ -1574,7 +1640,13 @@ document.getElementById('online-ready-btn').onclick=()=>{if(!onlineRoomId)return
 document.getElementById('online-start-btn').onclick=()=>{if(onlineRoomId)onlineSocket.emit('match:start',{roomId:onlineRoomId});};
 document.getElementById('online-leave-btn').onclick=()=>{if(onlineSocket&&onlineRoomId)onlineSocket.emit('room:leave',{roomId:onlineRoomId});onlineRoomId=null;document.getElementById('online-lobby-room').style.display='none';onlineSocket?.emit('rooms:list');};
 document.getElementById('online-return-btn').onclick=()=>{document.getElementById('online-match-end').style.display='none';if(onlineSocket&&onlineRoomId)onlineSocket.emit('match:return',{roomId:onlineRoomId});};
-setInterval(()=>{if(onlineSocket?.connected&&onlineRoomId&&onlineStarted&&!isPlayerDead){onlineSocket.emit('player:move',{roomId:onlineRoomId,x:playerGroup.position.x,y:playerGroup.position.y,z:playerGroup.position.z,yaw:playerYaw,weapon:placeMode==='rpg'?'rpg':'rifle'});}},50);
+function getOnlineHeldItem(){
+  if(placeMode==='rpg')return 'rpg';
+  if(placeMode==='rifle')return 'rifle';
+  if(placeMode==='hammer'||['wall','roof','roof_square','door','block','pad','mortar'].includes(placeMode))return 'hammer';
+  return 'none';
+}
+setInterval(()=>{if(onlineSocket?.connected&&onlineRoomId&&onlineStarted&&!isPlayerDead){onlineSocket.emit('player:move',{roomId:onlineRoomId,x:playerGroup.position.x,y:playerGroup.position.y,z:playerGroup.position.z,yaw:playerYaw,pitch:playerPitch,weapon:getOnlineHeldItem(),running:onlineAnimState.running,jumping:onlineAnimState.jumping});}},50);
 
 
 
@@ -2463,7 +2535,6 @@ function fireRifleShot(){
     return;
   }
 
-  if(onlineSocket?.connected && onlineRoomId && onlineStarted){const r=getCenterAimRay(raycaster);onlineSocket.emit('player:shoot',{roomId:onlineRoomId,weapon:'rifle',ox:r.origin.x,oy:r.origin.y,oz:r.origin.z,dx:r.direction.x,dy:r.direction.y,dz:r.direction.z});}
   rifleAmmo -= 1;
   rifleFireCooldown = 0.10;
   muzzleFlashTimer = 0.06;
@@ -2476,6 +2547,7 @@ function fireRifleShot(){
     fireDir.copy(getCenterAimRay(raycaster).direction);
   }
   fireDir.normalize();
+  if(onlineSocket?.connected && onlineRoomId && onlineStarted){onlineSocket.emit('player:shoot',{roomId:onlineRoomId,weapon:'rifle',ox:muzzleWorld.x,oy:muzzleWorld.y,oz:muzzleWorld.z,dx:fireDir.x,dy:fireDir.y,dz:fireDir.z});}
 
   spawnWeaponSmokePuff(
     muzzleWorld,
@@ -2596,7 +2668,6 @@ function createRpgProjectileMesh(){
 
 function launchRpgRocketTowards(targetPoint){
   if(isPlayerDead || isReloading || rpgCooldown > 0) return;
-  if(onlineSocket?.connected && onlineRoomId && onlineStarted){const r=getCenterAimRay(raycaster);onlineSocket.emit('player:shoot',{roomId:onlineRoomId,weapon:'rpg',ox:r.origin.x,oy:r.origin.y,oz:r.origin.z,dx:r.direction.x,dy:r.direction.y,dz:r.direction.z});}
   rpgCooldown = 0.75;
 
   const startPos = getRpgMuzzleWorldPoint();
@@ -2607,6 +2678,7 @@ function launchRpgRocketTowards(targetPoint){
     dir.copy(getCenterAimRay(raycaster).direction);
   }
   dir.normalize();
+  if(onlineSocket?.connected && onlineRoomId && onlineStarted){onlineSocket.emit('player:shoot',{roomId:onlineRoomId,weapon:'rpg',ox:startPos.x,oy:startPos.y,oz:startPos.z,dx:dir.x,dy:dir.y,dz:dir.z});}
 
   const rocketMesh = createRpgProjectileMesh();
   rocketMesh.position.copy(startPos);
@@ -5307,6 +5379,7 @@ function updateSimulation(rawDt){
 
 const raycaster=new THREE.Raycaster(), pointerNDC=new THREE.Vector2();
 let downX=0, downY=0, lastSwipeX=0, lastSwipeY=0, isSwipingTurn=false, didDragSwipe=false, activeLookPointerId=null;
+let leftTapPointerId=null,leftTapStartX=0,leftTapStartY=0,leftTapMoved=false;
 
 function pickSceneHit(clientX, clientY){
   const sz = getViewportLandscapeSize();
@@ -5572,6 +5645,10 @@ function updatePlacementGhosts(clientX, clientY){
 renderer.domElement.addEventListener('pointermove', (e)=>{
   if(!gameEntered || isPlayerDead) return;
   const pt = getLandscapePointerCoords(e.clientX, e.clientY);
+  if(leftTapPointerId===e.pointerId){
+    if(Math.hypot(pt.x-leftTapStartX,pt.y-leftTapStartY)>12)leftTapMoved=true;
+    updatePlacementGhosts(e.clientX,e.clientY);return;
+  }
 
   if(isSwipingTurn && (activeLookPointerId === null || e.pointerId === activeLookPointerId)){
     const dx = pt.x - lastSwipeX;
@@ -5589,8 +5666,16 @@ renderer.domElement.addEventListener('pointermove', (e)=>{
 
 renderer.domElement.addEventListener('pointerdown', (e)=>{
   if(!gameEntered || isPlayerDead || isSwipingTurn) return;
-  // Camera look can be controlled from either upper side of the screen.
-  // The movement joystick keeps exclusive touch ownership in its own area.
+  // Camera look is owned by the right half of the play screen only.
+  // The left half (including movement joystick) never changes camera yaw/pitch.
+  const canvasRect=renderer.domElement.getBoundingClientRect();
+  if(e.clientX < canvasRect.left + canvasRect.width*0.5){
+    e.preventDefault();
+    const pt=getLandscapePointerCoords(e.clientX,e.clientY);
+    leftTapPointerId=e.pointerId;leftTapStartX=pt.x;leftTapStartY=pt.y;leftTapMoved=false;
+    try{renderer.domElement.setPointerCapture(e.pointerId);}catch(_){}
+    updatePlacementGhosts(e.clientX,e.clientY);return;
+  }
   const padRect = movePad.getBoundingClientRect();
   const insideMovePad = e.clientX >= padRect.left && e.clientX <= padRect.right && e.clientY >= padRect.top && e.clientY <= padRect.bottom;
   if(insideMovePad) return;
@@ -5609,9 +5694,11 @@ renderer.domElement.addEventListener('pointerdown', (e)=>{
 
 renderer.domElement.addEventListener('pointerup', (e)=>{
   if(!gameEntered || isPlayerDead) return;
-  if(activeLookPointerId !== null && e.pointerId !== activeLookPointerId) return;
+  const isLeftTap=leftTapPointerId===e.pointerId;
+  if(!isLeftTap&&activeLookPointerId !== null && e.pointerId !== activeLookPointerId) return;
   const pt = getLandscapePointerCoords(e.clientX, e.clientY);
-  const moved = didDragSwipe || (Math.hypot(pt.x - downX, pt.y - downY) > 12);
+  const moved = isLeftTap ? (leftTapMoved || Math.hypot(pt.x-leftTapStartX,pt.y-leftTapStartY)>12) : (didDragSwipe || Math.hypot(pt.x - downX, pt.y - downY) > 12);
+  if(isLeftTap)leftTapPointerId=null;
   isSwipingTurn = false;
   activeLookPointerId = null;
   try{ renderer.domElement.releasePointerCapture(e.pointerId); }catch(_){}
@@ -5704,6 +5791,7 @@ renderer.domElement.addEventListener('pointerup', (e)=>{
 
   if(placeMode === 'hammer'){
     hammerSwingTimer = 0.28;
+    if(onlineSocket?.connected&&onlineRoomId&&onlineStarted)onlineSocket.emit('player:action',{roomId:onlineRoomId,action:'hammer',weapon:'hammer'});
     let padNode=h.object, hitNuclearPad=false;
     while(padNode){if(padNode.name==='launchPad'){hitNuclearPad=true;break;}padNode=padNode.parent;}
     if(hitNuclearPad && isPadPlaced){damageNuclearPadWithHammer();return;}
@@ -5765,6 +5853,7 @@ renderer.domElement.addEventListener('pointerup', (e)=>{
 });
 
 renderer.domElement.addEventListener('pointercancel', (e)=>{
+  if(leftTapPointerId===e.pointerId){leftTapPointerId=null;leftTapMoved=false;return;}
   if(activeLookPointerId !== null && e.pointerId !== activeLookPointerId) return;
   isSwipingTurn = false;
   activeLookPointerId = null;
@@ -5833,33 +5922,17 @@ function updatePlayerAndCamera(dt){
   const strafeMove = smoothStrafeInput;
   const hasMoveInput = (Math.abs(forwardMove) > 0.035 || Math.abs(strafeMove) > 0.035);
 
-  // Lock the movement reference heading for the duration of a touch/press.
-  // The character and follow camera then turn toward the chosen direction,
-  // while the actual travel vector remains stable (no unwanted circling).
-  if(hasMoveInput && !movementHeadingActive){
-    movementHeadingActive=true;
-    movementHeadingAnchor=playerYaw;
-  } else if(!hasMoveInput && movementHeadingActive){
-    movementHeadingActive=false;
-  }
-  const forwardVec = new THREE.Vector3(Math.sin(movementHeadingActive?movementHeadingAnchor:playerYaw),0,Math.cos(movementHeadingActive?movementHeadingAnchor:playerYaw));
-  const rightVec = new THREE.Vector3(-Math.cos(movementHeadingActive?movementHeadingAnchor:playerYaw),0,Math.sin(movementHeadingActive?movementHeadingAnchor:playerYaw));
+  // The left joystick controls translation only. Camera/player facing yaw
+  // changes exclusively from the right-side look touch, never from movement.
+  const forwardVec = new THREE.Vector3(Math.sin(playerYaw),0,Math.cos(playerYaw));
+  const rightVec = new THREE.Vector3(-Math.cos(playerYaw),0,Math.sin(playerYaw));
   const moveDir = new THREE.Vector3().addScaledVector(forwardVec,forwardMove).addScaledVector(rightVec,strafeMove);
   const moveStrength=Math.min(1,moveDir.length());
   if(moveDir.lengthSq()>0.0001) moveDir.normalize();
-
-  if(hasMoveInput){
-    moveHoldTime += dt;
-    const desiredYaw=Math.atan2(moveDir.x,moveDir.z);
-    let yawDiff=desiredYaw-playerYaw;
-    while(yawDiff>Math.PI)yawDiff-=Math.PI*2;
-    while(yawDiff<-Math.PI)yawDiff+=Math.PI*2;
-    playerYaw+=yawDiff*(1-Math.exp(-dt*7.5));
-  } else {
-    moveHoldTime=0;
-  }
+  if(hasMoveInput) moveHoldTime += dt; else moveHoldTime=0;
 
   const isRunning=hasMoveInput&&(moveHoldTime>.42);
+  onlineAnimState.running=isRunning;
   const baseSpeed=isRunning?12.8:7.2;
   const moveSpeed=baseSpeed*walkSensitivity*moveSensitivity*moveStrength;
   const desiredVX=hasMoveInput?moveDir.x*moveSpeed:0;
@@ -5909,6 +5982,7 @@ function updatePlayerAndCamera(dt){
   while(diffYaw < -Math.PI) diffYaw += Math.PI * 2;
   playerGroup.rotation.y += diffYaw * Math.min(1, dt * 14);
 
+  onlineAnimState.jumping=!isGrounded&&!isFlying;
   const limbs = playerGroup.userData;
   if(hammerSwingTimer > 0) hammerSwingTimer = Math.max(0, hammerSwingTimer - dt);
 
@@ -5942,7 +6016,7 @@ function updatePlayerAndCamera(dt){
 
   const isHoldingRifle = (placeMode === 'rifle');
   const isHoldingRpg = (placeMode === 'rpg');
-  const isHoldingHammer = (placeMode === 'hammer');
+  const isHoldingHammer = (placeMode === 'hammer' || ['wall','roof','roof_square','door','block','pad','mortar'].includes(placeMode));
 
   // لا تعرض مجسم الرشاش المثبت بيد اللاعب في منظور الشخص الأول؛
   // نعرض نسخة الكاميرا فقط حتى لا يظهر سلاحان فوق بعضهما.
@@ -5975,6 +6049,10 @@ function updatePlayerAndCamera(dt){
     limbs.rightArmPivot.rotation.z = airborne?.18:(hasMoveInput ? 0 : .025-idleSway*.025);
     limbs.leftElbowPivot.rotation.x = hasMoveInput ? -0.28 : -0.12+idleBreath*.025;
     limbs.rightElbowPivot.rotation.x = hasMoveInput ? -0.28 : -0.12-idleBreath*.025;
+  }
+  if(isHoldingHammer){
+    limbs.rightArmPivot.rotation.x=hasMoveInput?-.92+sw*.08:-.86+idleSway*.025;
+    limbs.rightElbowPivot.rotation.x=-.22;
   }
 
   if(hammerSwingTimer > 0){
@@ -6094,6 +6172,8 @@ function animate(now){
   lastTime = now;
 
   updatePlayerAndCamera(rawDt);
+  animateRemoteActors(rawDt);
+  updateOnlineBuildAnimations(rawDt);
   updateBuiltDoors(rawDt);
   updateWorldClouds(rawDt);
   updateDistantMountains();
