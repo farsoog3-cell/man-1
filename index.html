@@ -1569,10 +1569,43 @@ function spawnRemoteMortarShell(start,dest,mortarPosition){
   for(let i=0;i<5;i++)spawnWeaponSmokePuff(start.clone(),new THREE.Vector3((Math.random()-.5)*1.4,1+Math.random()*2,(Math.random()-.5)*1.4),.3,.9,false,-.1);
 }
 
+function removeMortarsNear(pos,radius=1.1){
+  if(!pos)return;
+  for(let i=placedMortars.length-1;i>=0;i--){
+    const mo=placedMortars[i];
+    if(!mo?.pos||mo.pos.distanceTo(pos)>radius)continue;
+    scene.remove(mo.mesh);disposeObject3D(mo.mesh);placedMortars.splice(i,1);
+    if(activeMortar===mo){activeMortar=null;if(placeMode==='mortar_active')exitPlaceMode();}
+  }
+  reindexPlacedMortars();
+}
+function removePadNear(pos,radius=1.5){
+  if(!pos||!isPadPlaced||padAnchorPos.distanceTo(pos)>radius)return;
+  launchPad.visible=false;parkedMissile.visible=false;missileMesh.visible=false;
+  isPadPlaced=false;waitingForGroundPick=false;targetMarker.visible=false;
+  closeNuclearTargetScreen();
+}
+function destroyNetworkWorldObjectsInRadius(pos,radius){
+  if(!pos)return;
+  for(let i=builtStructures.length-1;i>=0;i--){
+    const st=builtStructures[i];
+    if(!st?.pos||st.pos.distanceTo(pos)>radius)continue;
+    scene.remove(st.mesh);disposeObject3D(st.mesh);spawnBuildingDebris(st.pos);builtStructures.splice(i,1);
+  }
+  removeMortarsNear(pos,radius);
+  removePadNear(pos,radius);
+}
+
 function applyRemoteWorldEvent(d,fromSync=false){
   if(!d||(!fromSync&&d.playerId===onlineMyId))return;
   if(!fromSync&&Number.isFinite(d.seq)){if(d.seq<=lastWorldEventSeq)return;lastWorldEventSeq=d.seq;}
   const pos=d.position?new THREE.Vector3(d.position.x,d.position.y,d.position.z):null;
+  if(d.type==='world:prune'&&pos){
+    for(let i=builtStructures.length-1;i>=0;i--){const st=builtStructures[i];if(st.type===d.buildType&&st.pos.distanceTo(pos)<.8){scene.remove(st.mesh);disposeObject3D(st.mesh);builtStructures.splice(i,1);}}
+    if(d.buildType==='mortar')removeMortarsNear(pos,1.1);
+    if(d.buildType==='pad')removePadNear(pos,1.5);
+    return;
+  }
   if(d.type==='build:place'&&pos){
     const builder=remoteActors.get(d.playerId);if(builder?.userData.online){builder.userData.online.weapon='hammer';builder.userData.online.action='build';builder.userData.online.actionTimer=.42;setRemoteHeldItem(builder,'hammer');}
     if(d.buildType==='mortar'){
@@ -1588,6 +1621,8 @@ function applyRemoteWorldEvent(d,fromSync=false){
     const makers={wall:createWoodenWallMesh,roof:createWoodenRoofMesh,roof_square:createSquareRoofMesh,door:createWoodenDoorMesh,block:createStoneBlockMesh};
     const maker=makers[d.buildType];if(!maker)return;
     if(builtStructures.some(st=>st.onlineRemote&&st.type===d.buildType&&st.pos.distanceTo(pos)<.65))return;
+    const mesh=maker(false);
+    if(!mesh)return;
     mesh.position.copy(pos);mesh.rotation.y=d.yaw||0;scene.add(mesh);
     builtStructures.push({type:d.buildType,mesh,pos:pos.clone(),isOpen:!!d.isOpen,openProgress:d.isOpen?1:0,onlineRemote:true});startRemoteBuildAnimation(mesh,pos,.42,.48);if(d.buildType==='door'&&d.isOpen&&mesh.userData.hingePivot)mesh.userData.hingePivot.rotation.y=Math.PI*.52;
   }else if(d.type==='build:remove'&&pos){
@@ -1595,6 +1630,10 @@ function applyRemoteWorldEvent(d,fromSync=false){
       const st=builtStructures[i];
       if(st.pos.distanceTo(pos)<.8){scene.remove(st.mesh);disposeObject3D(st.mesh);builtStructures.splice(i,1);break;}
     }
+  }else if(d.type==='mortar:remove'&&pos){
+    removeMortarsNear(pos,1.25);
+  }else if(d.type==='pad:remove'&&pos){
+    removePadNear(pos,1.8);
   }else if(d.type==='build:toggle'&&pos){
     const st=builtStructures.find(x=>x.type==='door'&&x.pos.distanceTo(pos)<1.0);if(st){st.isOpen=!!d.isOpen;}
   }else if(d.type==='mortar:fire'&&pos&&d.target){
@@ -1611,6 +1650,9 @@ function applyRemoteWorldEvent(d,fromSync=false){
     padAnchorPos.copy(pos);isPadPlaced=true;launchPad.position.copy(pos);launchPad.visible=true;
     const target=new THREE.Vector3(d.target.x,d.target.y,d.target.z);
     if(missilePhase==='idle')beginLaunchSequence(target,true);
+  }else if(d.type==='nuclear:complete'&&pos){
+    // The launching client performs this locally; every other client must apply the same world damage.
+    excavateTrenchAndDestroyBlocks(pos);
   }else if(d.type==='nuclear:detonate'&&pos){
     startDetonationAt(pos,true);
   }else if(d.type==='weapon:impact'&&pos){
@@ -2783,6 +2825,8 @@ function detonateRpgStrongAt(hitPos,fromNetwork=false){
       builtStructures.splice(i, 1);
     }
   }
+  removeMortarsNear(hitPos,strongRadius);
+  removePadNear(hitPos,strongRadius);
 
   blastTrenches.push({
     x: hitPos.x,
@@ -4728,6 +4772,8 @@ function destroyStructuresInBlast(center){
       builtStructures.splice(i, 1);
     }
   }
+  removeMortarsNear(center,blastRadius);
+  removePadNear(center,blastRadius);
 }
 
 function excavateTrenchAndDestroyBlocks(center){
@@ -5563,6 +5609,7 @@ function damageMortarWithHammer(mortar){
   mortar.mesh.scale.multiplyScalar(0.94);
   groundShakeIntensity=Math.max(groundShakeIntensity,0.28);
   if(mortar.hp<=0){
+    if(onlineSocket?.connected&&onlineRoomId&&onlineStarted)onlineSocket.emit('world:event',{roomId:onlineRoomId,type:'mortar:remove',position:{x:mortar.pos.x,y:mortar.pos.y,z:mortar.pos.z}});
     const idx=placedMortars.indexOf(mortar);
     scene.remove(mortar.mesh); disposeObject3D(mortar.mesh);
     if(idx>=0) placedMortars.splice(idx,1);
@@ -5579,6 +5626,7 @@ function damageNuclearPadWithHammer(){
   launchPad.userData.hammerHP=(launchPad.userData.hammerHP===undefined?5:launchPad.userData.hammerHP)-1;
   groundShakeIntensity=Math.max(groundShakeIntensity,0.4);
   if(launchPad.userData.hammerHP<=0){
+    if(onlineSocket?.connected&&onlineRoomId&&onlineStarted)onlineSocket.emit('world:event',{roomId:onlineRoomId,type:'pad:remove',position:{x:padAnchorPos.x,y:padAnchorPos.y,z:padAnchorPos.z}});
     launchPad.visible=false; parkedMissile.visible=false; missileMesh.visible=false;
     isPadPlaced=false; waitingForGroundPick=false; targetMarker.visible=false;
     closeNuclearTargetScreen();

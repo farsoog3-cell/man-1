@@ -42,13 +42,13 @@ const safeRoomName = v =>
 app.get('/', (_req, res) => res.json({
   ok: true,
   service: 'MAIN LINE multiplayer server',
-  version: '2.3.0',
+  version: '2.4.0',
   maxPlayersPerRoom: 5,
   synchronized: ['players', 'combat', 'construction', 'explosions']
 }));
 app.get('/health', (_req, res) => res.json({
   ok: true,
-  version: '2.3.0',
+  version: '2.4.0',
   rooms: rooms.size,
   players: [...rooms.values()].reduce((n, r) => n + r.players.size, 0),
   activeMatches: [...rooms.values()].filter(r => r.inMatch).length
@@ -140,13 +140,13 @@ function finishIfNeeded(r) {
 function validWorldEvent(d) {
   const allowed = new Set([
     'build:place', 'build:remove', 'build:toggle', 'mortar:fire', 'mortar:impact',
-    'nuclear:detonate', 'nuclear:launch', 'nuclear:complete', 'weapon:impact'
+    'nuclear:detonate', 'nuclear:launch', 'nuclear:complete', 'weapon:impact', 'mortar:remove', 'pad:remove'
   ]);
   if (!d || !allowed.has(d.type)) return false;
   const p = d.position || d.start || d.origin;
   if (p && ![p.x, p.y, p.z].every(finite)) return false;
   if (d.target && ![d.target.x, d.target.y, d.target.z].every(finite)) return false;
-  if (['build:place','build:remove','build:toggle','mortar:fire','mortar:impact','nuclear:detonate','nuclear:complete','weapon:impact'].includes(d.type) && !p) return false;
+  if (['build:place','build:remove','build:toggle','mortar:fire','mortar:impact','nuclear:detonate','nuclear:complete','weapon:impact','mortar:remove','pad:remove'].includes(d.type) && !p) return false;
   if (d.mortarPosition && ![d.mortarPosition.x,d.mortarPosition.y,d.mortarPosition.z].every(finite)) return false;
   if (d.type === 'nuclear:launch' && (!d.position || !d.target)) return false;
   if (d.type === 'build:place' && !['wall', 'roof', 'roof_square', 'door', 'block', 'mortar', 'pad'].includes(d.buildType)) return false;
@@ -407,21 +407,42 @@ io.on('connection', socket => {
       yaw: finite(data.yaw) ? clamp(data.yaw, -1000, 1000) : 0,
       at: t
     };
+    const prunedWorldObjects = [];
     if (event.type === 'build:place') {
       const key = `${event.buildType}:${Math.round(event.position.x*10)}:${Math.round(event.position.y*10)}:${Math.round(event.position.z*10)}`;
       r.worldObjects.set(key, event);
+      // Keep snapshots bounded on long-running matches and mobile clients.
+      while (r.worldObjects.size > 1200) {
+        const oldestKey = r.worldObjects.keys().next().value;
+        const oldest = r.worldObjects.get(oldestKey);
+        r.worldObjects.delete(oldestKey);
+        if (oldest?.position) prunedWorldObjects.push(oldest);
+      }
     } else if (event.type === 'build:toggle' && event.position) {
       for (const [key, obj] of r.worldObjects) if (obj.buildType === 'door' && obj.position && Math.hypot(obj.position.x-event.position.x,obj.position.y-event.position.y,obj.position.z-event.position.z)<1.0) { obj.isOpen = event.isOpen; r.worldObjects.set(key,obj); }
     } else if (event.type === 'weapon:impact' && event.position) {
       for (const [key,obj] of r.worldObjects) if (obj.position && Math.hypot(obj.position.x-event.position.x,obj.position.y-event.position.y,obj.position.z-event.position.z)<15) r.worldObjects.delete(key);
+    } else if (event.type === 'mortar:impact' && event.position) {
+      for (const [key,obj] of r.worldObjects) {
+        if (!obj.position) continue;
+        const radius = obj.buildType === 'mortar' ? 2.6 : (obj.buildType === 'pad' ? 4.5 : 4.2);
+        if (Math.hypot(obj.position.x-event.position.x,obj.position.y-event.position.y,obj.position.z-event.position.z) < radius) r.worldObjects.delete(key);
+      }
     } else if (event.type === 'nuclear:complete' && event.position) {
-      for (const [key,obj] of r.worldObjects) if (obj.position && Math.hypot(obj.position.x-event.position.x,obj.position.y-event.position.y,obj.position.z-event.position.z)<60) r.worldObjects.delete(key);
+      for (const [key,obj] of r.worldObjects) if (obj.position && Math.hypot(obj.position.x-event.position.x,obj.position.y-event.position.y,obj.position.z-event.position.z)<24) r.worldObjects.delete(key);
+    } else if ((event.type === 'mortar:remove' || event.type === 'pad:remove') && event.position) {
+      const wantedType = event.type === 'mortar:remove' ? 'mortar' : 'pad';
+      for (const [key,obj] of r.worldObjects) if (obj.buildType === wantedType && obj.position && Math.hypot(obj.position.x-event.position.x,obj.position.y-event.position.y,obj.position.z-event.position.z)<1.8) r.worldObjects.delete(key);
     } else if (event.type === 'build:remove' && event.position) {
       for (const [key, obj] of r.worldObjects) {
-        if (obj.position && Math.hypot(obj.position.x-event.position.x, obj.position.y-event.position.y, obj.position.z-event.position.z) < 1.0) r.worldObjects.delete(key);
+        if (!['mortar','pad'].includes(obj.buildType) && obj.position && Math.hypot(obj.position.x-event.position.x, obj.position.y-event.position.y, obj.position.z-event.position.z) < 1.0) r.worldObjects.delete(key);
       }
     }
     io.to(r.id).emit('world:event', event);
+    for (const oldest of prunedWorldObjects) io.to(r.id).emit('world:event', {
+      type:'world:prune', playerId:null, seq:++r.worldSeq,
+      buildType:oldest.buildType, position:oldest.position
+    });
   });
 
   socket.on('player:dead', (data, ack) => {
@@ -477,4 +498,4 @@ io.on('connection', socket => {
 });
 
 const PORT = process.env.PORT || 3000;
-server.listen(PORT, () => console.log(`MAIN LINE multiplayer server v2.2 listening on ${PORT}`));
+server.listen(PORT, () => console.log(`MAIN LINE multiplayer server v2.4 listening on ${PORT}`));
