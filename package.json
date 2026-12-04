@@ -1,8 +1,8 @@
 {
-  "name": "mainline-online-server",
-  "version": "2.1.0",
+  "name": "main-line-multiplayer-server",
+  "version": "2.2.0",
   "private": true,
-  "description": "MAIN LINE multiplayer room, world synchronization and recovery server",
+  "description": "MAIN LINE room-based multiplayer server",
   "main": "server.js",
   "scripts": {
     "start": "node server.js"

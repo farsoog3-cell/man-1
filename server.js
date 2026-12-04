@@ -42,13 +42,13 @@ const safeRoomName = v =>
 app.get('/', (_req, res) => res.json({
   ok: true,
   service: 'MAIN LINE multiplayer server',
-  version: '2.1.0',
+  version: '2.2.0',
   maxPlayersPerRoom: 5,
   synchronized: ['players', 'combat', 'construction', 'explosions']
 }));
 app.get('/health', (_req, res) => res.json({
   ok: true,
-  version: '2.1.0',
+  version: '2.2.0',
   rooms: rooms.size,
   players: [...rooms.values()].reduce((n, r) => n + r.players.size, 0),
   activeMatches: [...rooms.values()].filter(r => r.inMatch).length
@@ -155,13 +155,17 @@ function validWorldEvent(d) {
 
 function scheduleAutoRespawn(r, p, delay = 5000) {
   if (p.respawnTimer) clearTimeout(p.respawnTimer);
-  p.dead = true; p.moving = false;
+  p.dead = true; p.hp = 0; p.moving = false; p.speed = 0; p.shootingUntil = 0;
+  p.respawnAt = now() + delay;
   p.respawnTimer = setTimeout(() => {
     p.respawnTimer = null;
-    if (rooms.get(r.id) !== r || !r.inMatch || r.players.get(p.id) !== p) return;
+    p.respawnAt = 0;
+    // The player must still belong to this exact room. Do not depend on a transient inMatch flag.
+    if (rooms.get(r.id) !== r || r.players.get(p.id) !== p) return;
     p.dead = false; p.hp = 100; p.moving = false; p.speed = 0; p.shootingUntil = 0;
     Object.assign(p, spawnFor(p));
-    io.to(r.id).emit('player:respawned', { id:p.id, x:p.x, y:p.y, z:p.z, automatic:true });
+    const payload = { id:p.id, x:p.x, y:p.y, z:p.z, automatic:true, hp:p.hp };
+    io.to(r.id).emit('player:respawned', payload);
     io.to(r.id).emit('players:snapshot', [...r.players.values()].map(q => ({ id:q.id, name:q.name, team:q.team, x:q.x, y:q.y, z:q.z, yaw:q.yaw, dead:q.dead, hp:q.hp, moving:q.moving, weapon:q.weapon, shooting:q.shootingUntil > now() })));
   }, delay);
 }
@@ -261,7 +265,7 @@ io.on('connection', socket => {
     r.inMatch = true; r.blue = 0; r.red = 0; r.worldSeq = 0; r.worldObjects.clear();
     let i = 0;
     for (const p of r.players.values()) {
-      p.slot = i++; p.hp = 100; p.dead = false;
+      p.slot = i++; p.hp = 100; p.dead = false; p.respawnAt = 0; if(p.respawnTimer)clearTimeout(p.respawnTimer); p.respawnTimer=null;
       p.moving = false; p.shootingUntil = 0; p.weapon = 'rifle';
       Object.assign(p, spawnFor({ ...p, mode: r.mode }));
       p.yaw = p.team === 'blue' ? Math.PI : 0;
@@ -403,21 +407,30 @@ io.on('connection', socket => {
     io.to(r.id).emit('world:event', event);
   });
 
-  socket.on('player:dead', data => {
+  socket.on('player:dead', (data, ack) => {
     const r = getRoom(socket, data?.roomId);
-    if (!r || !r.inMatch) return;
-    const p = r.players.get(socket.id);
-    if (p && !p.respawnTimer) scheduleAutoRespawn(r, p, 5000);
+    const p = r && r.players.get(socket.id);
+    if (!r || !p) { if (typeof ack === 'function') ack({ok:false}); return; }
+    if (!p.respawnTimer) scheduleAutoRespawn(r, p, 5000);
+    if (typeof ack === 'function') ack({ok:true, respawnAt:p.respawnAt || now()+5000});
   });
-  socket.on('player:respawn', data => {
+  socket.on('player:respawn', (data, ack) => {
     const r = getRoom(socket, data?.roomId);
-    if (!r || !r.inMatch) return;
-    const p = r.players.get(socket.id);
-    if (!p) return;
-    if (p.respawnTimer) clearTimeout(p.respawnTimer); p.respawnTimer = null;
-    p.dead = false; p.hp = 100; p.moving = false;
+    const p = r && r.players.get(socket.id);
+    if (!r || !p) { if (typeof ack === 'function') ack({ok:false}); return; }
+    if (!p.dead && !p.respawnTimer) {
+      const payload = { id:p.id, x:p.x, y:p.y, z:p.z, automatic:true, hp:p.hp };
+      io.to(r.id).emit('player:respawned', payload);
+      if (typeof ack === 'function') ack({ok:true, alreadyAlive:true});
+      return;
+    }
+    if (p.respawnTimer) clearTimeout(p.respawnTimer);
+    p.respawnTimer = null; p.respawnAt = 0;
+    p.dead = false; p.hp = 100; p.moving = false; p.speed = 0; p.shootingUntil = 0;
     Object.assign(p, spawnFor(p));
-    io.to(r.id).emit('player:respawned', { id: p.id, x: p.x, y: p.y, z: p.z });
+    const payload = { id:p.id, x:p.x, y:p.y, z:p.z, automatic:false, hp:p.hp };
+    io.to(r.id).emit('player:respawned', payload);
+    if (typeof ack === 'function') ack({ok:true});
   });
   socket.on('match:return', data => {
     const r = getRoom(socket, data?.roomId);
@@ -447,4 +460,4 @@ io.on('connection', socket => {
 });
 
 const PORT = process.env.PORT || 3000;
-server.listen(PORT, () => console.log(`MAIN LINE multiplayer server v2 listening on ${PORT}`));
+server.listen(PORT, () => console.log(`MAIN LINE multiplayer server v2.2 listening on ${PORT}`));
