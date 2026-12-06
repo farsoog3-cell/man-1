@@ -42,7 +42,8 @@ function roomView(room) {
   return {
     id: room.id, name: room.name, capacity: room.capacity,
     players: [...room.players.values()].map(publicPlayer),
-    count: room.players.size, status: room.status
+    count: room.players.size, status: room.status,
+    passwordRequired: !!room.passwordHash
   };
 }
 function listRooms() {
@@ -95,6 +96,7 @@ io.on('connection', socket => {
     const room = {
       id, name: cleanText(data.roomName, 28, `غرفة ${id}`),
       capacity, hostId: socket.id, status: 'waiting',
+      passwordHash: data.password ? crypto.createHash('sha256').update(String(data.password)).digest('hex') : '',
       createdAt: Date.now(), lastActivity: Date.now(), players: new Map()
     };
     const player = {
@@ -116,6 +118,10 @@ io.on('connection', socket => {
     const room = rooms.get(String(data.roomId || '').toUpperCase());
     if (!room) return ack({ ok: false, error: 'الغرفة غير موجودة' });
     if (room.status !== 'waiting') return ack({ ok: false, error: 'اللعبة بدأت بالفعل' });
+    if (room.passwordHash) {
+      const supplied = crypto.createHash('sha256').update(String(data.password || '')).digest('hex');
+      if (supplied !== room.passwordHash) return ack({ ok: false, error: 'كلمة مرور الغرفة غير صحيحة' });
+    }
     if (room.players.size >= room.capacity) return ack({ ok: false, error: 'الغرفة ممتلئة' });
     if (socketRoom.has(socket.id)) removePlayer(socket, 'switch-room');
     const player = {
@@ -133,13 +139,6 @@ io.on('connection', socket => {
     socket.to(room.id).emit('player:joined', publicPlayer(player));
     sendRoom(room);
 
-    // Start immediately once a second human player has joined. No bots are created.
-    if (room.status === 'waiting' && room.players.size >= 2) {
-      room.status = 'playing';
-      for (const p of room.players.values()) p.ready = true;
-      io.to(room.id).emit('game:started', roomView(room));
-      sendRoom(room);
-    }
   });
 
   socket.on('room:leave', () => removePlayer(socket, 'left'));
@@ -158,6 +157,8 @@ io.on('connection', socket => {
     if (!m) return ack({ ok: false, error: 'لست داخل غرفة' });
     if (m.room.hostId !== socket.id) return ack({ ok: false, error: 'مضيف الغرفة فقط يمكنه بدء اللعب' });
     if (m.room.players.size < 2) return ack({ ok: false, error: 'تحتاج الغرفة إلى لاعبين اثنين على الأقل' });
+    if (m.room.players.size < m.room.capacity) return ack({ ok: false, error: 'الغرفة لم يكتمل عدد لاعبيها بعد' });
+    if ([...m.room.players.values()].some(p => !p.ready)) return ack({ ok: false, error: 'يجب أن يضغط جميع اللاعبين على جاهز أولاً' });
     m.room.status = 'playing';
     for (const p of m.room.players.values()) p.ready = true;
     io.to(m.room.id).emit('game:started', roomView(m.room));
