@@ -7,6 +7,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@500;700;800&display=swap" rel="stylesheet">
+    <script src="https://cdn.socket.io/4.8.1/socket.io.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
     <style>
         :root {
@@ -941,6 +942,13 @@
                     <div id="rooms-list-panel" class="glass-card sub-drawer">
                         <div class="card-title">بطاقات الغرف المتاحة:</div>
                         <div id="rooms-list" class="rooms-stack"></div>
+                        <div id="online-room-status" class="card-sub">اتصل بالخادم لعرض الغرف الحقيقية</div>
+                        <div id="online-room-members" class="rooms-stack"></div>
+                        <div class="action-grid-2">
+                            <button id="online-ready-btn" class="soft-btn">جاهز</button>
+                            <button id="online-start-btn" class="soft-btn primary-blue">بدء المباراة</button>
+                            <button id="online-leave-btn" class="soft-btn">مغادرة الغرفة</button>
+                        </div>
                     </div>
                 </div>
 
@@ -1107,12 +1115,17 @@ class Studio3DEngine {
         this.selectedArmorColor = '#2563eb';
         this.selectedArmorColorName = 'أزرق';
         this.selectedRoomCapacity = 2;
-        this.rooms = [
-            { id: 101, name: 'غرفة العمليات #101', capacity: 4, players: 2 },
-            { id: 102, name: 'ساحة التدريب #102', capacity: 6, players: 3 },
-            { id: 103, name: 'مواجهة سريعة #103', capacity: 2, players: 1 }
-        ];
+        this.rooms = [];
         this.currentRoom = null;
+        this.onlineMode = false;
+        this.socket = null;
+        this.isRoomHost = false;
+        this.localPlayerId = null;
+        this.remotePlayers = new Map();
+        this.lastNetworkStateAt = 0;
+        this.networkReady = false;
+        this.onlinePlayerName = (localStorage.getItem('arenaPlayerName') || '').trim() || `Player-${Math.floor(1000 + Math.random()*9000)}`;
+        this.onlineRoomSnapshot = null;
 
         this.winRoundsTarget = 10;
         this.team1Rounds = 0;
@@ -1151,6 +1164,7 @@ class Studio3DEngine {
         this.setupControls();
         this.setupMenuScrollControls();
         this.setupUI();
+        this.setupOnlineMultiplayer();
         this.syncVisibility();
         this.syncLowHpGlassEffect();
         this.autoFullscreenAndLandscape();
@@ -1830,6 +1844,12 @@ class Studio3DEngine {
 
     rebuildBots() {
         this.clearBots();
+        if (this.onlineMode) {
+            this.team1Members = [{ name: this.onlinePlayerName, kills: this.playerKills, alive: true, isPlayer: true }];
+            this.team2Members = [];
+            this.renderScorePopupContent();
+            return;
+        }
         const enemyColors = ['#ea580c', '#9333ea', '#0891b2'];
 
         this.team1Members = [{ name: 'أنت', kills: this.playerKills, alive: true, isPlayer: true }];
@@ -2235,58 +2255,264 @@ class Studio3DEngine {
 
     renderRoomsList() {
         this.roomsListEl.innerHTML = '';
+        if (!this.socket || !this.socket.connected) {
+            this.roomsListEl.textContent = 'غير متصل بالخادم — حاول تحديث الاتصال';
+            return;
+        }
+        if (!this.rooms.length) {
+            this.roomsListEl.textContent = 'لا توجد غرف متاحة حالياً. أنشئ غرفة جديدة.';
+            return;
+        }
         this.rooms.forEach(room => {
             const card = document.createElement('div');
             card.className = 'room-card-item';
-
             const info = document.createElement('span');
-            info.textContent = `${room.name} (${room.players}/${room.capacity})`;
-
+            info.textContent = `${room.name} · ${room.players}/${room.capacity} · ${room.status === 'playing' ? 'بدأت' : 'انتظار'}`;
             const joinBtn = document.createElement('button');
             joinBtn.className = 'join-chip';
             joinBtn.textContent = 'انضمام';
-            joinBtn.addEventListener('click', () => {
-                this.joinRoom(room.id);
-            });
-
-            card.appendChild(info);
-            card.appendChild(joinBtn);
+            joinBtn.disabled = room.status !== 'waiting' || room.players >= room.capacity;
+            joinBtn.addEventListener('click', () => this.joinRoom(room.id));
+            card.append(info, joinBtn);
             this.roomsListEl.appendChild(card);
         });
     }
 
-    createRoom(capacity, startImmediately = false) {
-        const clamped = Math.max(1, Math.min(6, Number(capacity) || 2));
-        const newId = 200 + this.rooms.length + 1;
-        const room = {
-            id: newId,
-            name: `غرفة #${newId}`,
-            capacity: clamped,
-            players: 1
-        };
-        this.rooms.unshift(room);
-        this.currentRoom = room;
-        this.activeRoomBadgeEl.textContent = `${room.name} (${room.players}/${room.capacity})`;
-        this.renderRoomsList();
-
-        if (startImmediately || room.players >= room.capacity) {
-            this.enterGameplay();
+    setupOnlineMultiplayer() {
+        const status = document.getElementById('online-room-status');
+        const members = document.getElementById('online-room-members');
+        const setStatus = msg => { if (status) status.textContent = msg; };
+        if (typeof window.io !== 'function') {
+            setStatus('تعذر تحميل مكتبة الاتصال Socket.IO');
+            return;
         }
+        this.socket = window.io('https://man-1-3q9y.onrender.com', {
+            transports: ['websocket', 'polling'],
+            reconnection: true,
+            reconnectionAttempts: Infinity,
+            timeout: 20000
+        });
+
+        this.socket.on('connect', () => {
+            this.localPlayerId = this.socket.id;
+            this.networkReady = true;
+            setStatus('متصل بالسيرفر — قائمة الغرف مباشرة');
+            this.socket.emit('rooms:request');
+        });
+        this.socket.on('disconnect', () => {
+            this.networkReady = false;
+            setStatus('انقطع الاتصال بالخادم، جارٍ إعادة الاتصال…');
+        });
+        this.socket.on('connect_error', () => setStatus('تعذر الاتصال حالياً — تحقق من تشغيل السيرفر'));
+        this.socket.on('rooms:list', rooms => {
+            this.rooms = Array.isArray(rooms) ? rooms : [];
+            this.renderRoomsList();
+        });
+        this.socket.on('room:update', room => {
+            this.onlineRoomSnapshot = room;
+            this.currentRoom = room;
+            this.renderOnlineRoom(room);
+        });
+        this.socket.on('player:joined', player => this.addRemotePlayer(player));
+        this.socket.on('player:left', data => this.removeRemotePlayer(data.playerId));
+        this.socket.on('player:state', state => this.updateRemotePlayer(state));
+        this.socket.on('game:started', room => {
+            this.onlineRoomSnapshot = room;
+            this.currentRoom = room;
+            this.onlineMode = true;
+            this.enterGameplay();
+            this.spawnRoomPlayers(room);
+        });
+        this.socket.on('player:damaged', data => {
+            if (data.targetId === this.localPlayerId) {
+                this.hearts = Math.max(0, Number(data.health) || 0);
+                this.renderHearts();
+                if (!this.hearts) this.triggerPlayerDeath();
+            } else {
+                const remote = this.remotePlayers.get(data.targetId);
+                if (remote) remote.hp = data.health;
+            }
+        });
+        this.socket.on('combat:shot', shot => this.renderRemoteShot(shot));
+        this.socket.on('room:closed', () => {
+            this.leaveOnlineRoom(false);
+            setStatus('أُغلقت الغرفة');
+        });
+
+        document.getElementById('online-ready-btn').addEventListener('click', () => {
+            if (!this.currentRoom) return setStatus('أنشئ غرفة أو انضم إلى غرفة أولاً');
+            this.socket.emit('player:ready', true, r => setStatus(r?.ok ? 'تم تسجيل أنك جاهز' : (r?.error || 'تعذر التسجيل')));
+        });
+        document.getElementById('online-start-btn').addEventListener('click', () => {
+            if (!this.currentRoom) return setStatus('لا توجد غرفة نشطة');
+            this.socket.emit('game:start', r => {
+                if (!r?.ok) setStatus(r?.error || 'تعذر بدء المباراة');
+            });
+        });
+        document.getElementById('online-leave-btn').addEventListener('click', () => this.leaveOnlineRoom(true));
+    }
+
+    renderOnlineRoom(room) {
+        if (!room) return;
+        this.activeRoomBadgeEl.textContent = `${room.name} (${room.count}/${room.capacity})`;
+        const status = document.getElementById('online-room-status');
+        const members = document.getElementById('online-room-members');
+        if (status) status.textContent = `رمز الغرفة: ${room.id} · اللاعبون: ${room.count}/${room.capacity} · ${room.status === 'playing' ? 'المباراة جارية' : 'بانتظار اللاعبين'}`;
+        if (members) {
+            members.innerHTML = '';
+            (room.players || []).forEach(player => {
+                const row = document.createElement('div');
+                row.className = 'room-card-item';
+                row.textContent = `${player.name}${player.id === this.localPlayerId ? ' (أنت)' : ''} · ${player.ready ? 'جاهز' : 'ينتظر'}`;
+                members.appendChild(row);
+            });
+        }
+        this.isRoomHost = !!(room.players || []).length && room.players[0].id === this.localPlayerId;
+        const start = document.getElementById('online-start-btn');
+        if (start) {
+            start.disabled = !this.isRoomHost || room.count < 2 || room.status === 'playing';
+            start.textContent = this.isRoomHost ? 'بدء المباراة' : 'بانتظار المضيف';
+        }
+        this.renderRoomsList();
+    }
+
+    createRoom(capacity, startImmediately = false) {
+        if (!this.socket?.connected) {
+            document.getElementById('online-room-status').textContent = 'لا يوجد اتصال بالسيرفر';
+            return;
+        }
+        const clamped = Math.max(2, Math.min(6, Number(capacity) || 2));
+        this.onlineMode = true;
+        this.socket.emit('room:create', {
+            capacity: clamped,
+            roomName: `غرفة ${this.onlinePlayerName}`,
+            name: this.onlinePlayerName,
+            color: this.selectedArmorColor
+        }, result => {
+            if (!result?.ok) {
+                document.getElementById('online-room-status').textContent = result?.error || 'فشل إنشاء الغرفة';
+                return;
+            }
+            this.currentRoom = result.room;
+            this.isRoomHost = true;
+            this.renderOnlineRoom(result.room);
+            document.getElementById('rooms-list-panel').classList.add('open');
+            if (startImmediately) {
+                document.getElementById('online-room-status').textContent = 'تم إنشاء الغرفة. انتظر لاعباً آخر ثم اضغط بدء المباراة.';
+            }
+        });
     }
 
     joinRoom(roomId) {
-        const room = this.rooms.find(r => r.id === roomId);
-        if (!room) return;
-        if (room.players < room.capacity) {
-            room.players += 1;
-        }
-        this.currentRoom = room;
-        this.activeRoomBadgeEl.textContent = `${room.name} (${room.players}/${room.capacity})`;
-        this.renderRoomsList();
+        if (!this.socket?.connected) return;
+        this.onlineMode = true;
+        this.socket.emit('room:join', {
+            roomId,
+            name: this.onlinePlayerName,
+            color: this.selectedArmorColor
+        }, result => {
+            if (!result?.ok) {
+                document.getElementById('online-room-status').textContent = result?.error || 'تعذر الانضمام';
+                return;
+            }
+            this.currentRoom = result.room;
+            this.isRoomHost = !!result.isHost;
+            this.renderOnlineRoom(result.room);
+        });
+    }
 
-        if (room.players >= room.capacity) {
-            this.enterGameplay();
+    leaveOnlineRoom(notify = true) {
+        if (notify && this.socket?.connected) this.socket.emit('room:leave');
+        this.currentRoom = null;
+        this.onlineRoomSnapshot = null;
+        this.isRoomHost = false;
+        this.onlineMode = false;
+        for (const id of [...this.remotePlayers.keys()]) this.removeRemotePlayer(id);
+        this.returnToMenuPreview();
+        this.activeRoomBadgeEl.textContent = 'وضع أونلاين';
+        document.getElementById('online-room-status').textContent = 'غادرت الغرفة';
+        this.socket?.emit('rooms:request');
+    }
+
+    spawnRoomPlayers(room) {
+        if (!room) return;
+        for (const id of [...this.remotePlayers.keys()]) this.removeRemotePlayer(id);
+        const others = (room.players || []).filter(p => p.id !== this.localPlayerId);
+        others.forEach((player, i) => {
+            this.addRemotePlayer(player, i);
+            const remote = this.remotePlayers.get(player.id);
+            if (remote) {
+                // Give each real participant a separate starting point instead of stacking
+                // everyone on the server's shared default spawn coordinate.
+                const side = i % 2 === 0 ? -1 : 1;
+                const spawn = new THREE.Vector3(side * (2.2 + Math.floor(i / 2) * 1.8), 0, -5.2);
+                remote.target.copy(spawn);
+                remote.rig.charRoot.position.copy(spawn);
+            }
+        });
+        this.team1Members = [{ name: this.onlinePlayerName, kills: this.playerKills, alive: true, isPlayer: true }];
+        this.team2Members = others.map(p => ({ name: p.name, kills: p.kills || 0, alive: p.alive !== false }));
+        this.renderScorePopupContent();
+    }
+
+    addRemotePlayer(player, index = this.remotePlayers.size) {
+        if (!player?.id || player.id === this.localPlayerId || this.remotePlayers.has(player.id)) return;
+        const rig = this.createCharacterRig(player.color || '#ef4444', 0x38bdf8, 0x0284c7);
+        const pos = player.position || { x: (index - 0.5) * 2.5, y: 0, z: -5 };
+        rig.charRoot.position.set(Number(pos.x) || 0, Number(pos.y) || 0, Number(pos.z) || -5);
+        rig.charRoot.visible = !this.inStartMenu;
+        this.scene.add(rig.charRoot);
+        this.remotePlayers.set(player.id, {
+            id: player.id, name: player.name || 'Player', rig,
+            target: new THREE.Vector3(rig.charRoot.position.x, rig.charRoot.position.y, rig.charRoot.position.z),
+            rotation: Number(player.rotation) || 0, hp: player.health ?? 5
+        });
+    }
+
+    updateRemotePlayer(state) {
+        const remote = this.remotePlayers.get(state.id);
+        if (!remote) return;
+        const p = state.position || {};
+        remote.target.set(Number(p.x) || 0, Number(p.y) || 0, Number(p.z) || 0);
+        remote.rotation = Number(state.rotation) || 0;
+        remote.hp = state.health ?? remote.hp;
+        remote.rig.charRoot.visible = state.alive !== false;
+    }
+
+    removeRemotePlayer(id) {
+        const remote = this.remotePlayers.get(id);
+        if (!remote) return;
+        this.scene.remove(remote.rig.charRoot);
+        this.remotePlayers.delete(id);
+    }
+
+    renderRemoteShot(shot) {
+        if (!shot?.start || !shot?.end) return;
+        this.spawnBulletLine(
+            new THREE.Vector3(shot.start.x, shot.start.y, shot.start.z),
+            new THREE.Vector3(shot.end.x, shot.end.y, shot.end.z),
+            false, 1, null
+        );
+    }
+
+    updateOnlinePlayers(dt) {
+        for (const remote of this.remotePlayers.values()) {
+            remote.rig.charRoot.position.lerp(remote.target, Math.min(1, dt * 14));
+            let d = remote.rotation - remote.rig.charRoot.rotation.y;
+            while (d < -Math.PI) d += Math.PI * 2;
+            while (d > Math.PI) d -= Math.PI * 2;
+            remote.rig.charRoot.rotation.y += d * Math.min(1, dt * 12);
         }
+        if (!this.onlineMode || !this.socket?.connected || !this.currentRoom || this.currentRoom.status !== 'playing') return;
+        const now = performance.now();
+        if (now - this.lastNetworkStateAt < 50) return;
+        this.lastNetworkStateAt = now;
+        this.socket.emit('player:state', {
+            position: { x: this.playerState.pos.x, y: this.playerState.pos.y, z: this.playerState.pos.z },
+            rotation: this.charRoot.rotation.y,
+            health: this.hearts,
+            alive: !this.isDead
+        });
     }
 
     enterGameplay() {
@@ -2300,6 +2526,7 @@ class Studio3DEngine {
         this.playerState.vel.set(0, 0, 0);
         this.clearActiveEffects();
         this.rebuildBots();
+        if (this.onlineMode && this.onlineRoomSnapshot) this.spawnRoomPlayers(this.onlineRoomSnapshot);
         this.syncVisibility();
         this.syncLowHpGlassEffect();
     }
@@ -2312,9 +2539,8 @@ class Studio3DEngine {
         this.syncLowHpGlassEffect();
         this.playerState.pos.set(0, 0, 0);
         this.playerState.vel.set(0, 0, 0);
-        for (const bot of this.bots) {
-            bot.rig.charRoot.visible = false;
-        }
+        for (const bot of this.bots) bot.rig.charRoot.visible = false;
+        for (const remote of this.remotePlayers.values()) remote.rig.charRoot.visible = false;
         this.syncVisibility();
     }
 
@@ -2362,7 +2588,18 @@ class Studio3DEngine {
         });
 
         document.getElementById('start-play-btn').addEventListener('click', () => {
-            this.enterGameplay();
+            if (this.menuTab === 'online') {
+                if (!this.currentRoom) {
+                    document.getElementById('online-room-status').textContent = 'أنشئ غرفة أو انضم إلى غرفة أولاً';
+                    return;
+                }
+                this.socket.emit('game:start', result => {
+                    if (!result?.ok) document.getElementById('online-room-status').textContent = result?.error || 'تعذر بدء المباراة';
+                });
+            } else {
+                this.onlineMode = false;
+                this.enterGameplay();
+            }
         });
 
         document.getElementById('open-create-room-btn').addEventListener('click', () => {
@@ -2382,7 +2619,7 @@ class Studio3DEngine {
             btn.addEventListener('click', () => {
                 document.querySelectorAll('[data-count]').forEach(b => b.classList.remove('selected'));
                 btn.classList.add('selected');
-                this.selectedRoomCapacity = Number(btn.dataset.count) || 2;
+                this.selectedRoomCapacity = Math.max(2, Number(btn.dataset.count) || 2);
             });
         });
 
@@ -2509,6 +2746,12 @@ class Studio3DEngine {
         }
 
         this.recoilOffset = 0.025;
+        if (this.onlineMode && this.socket?.connected && this.currentRoom?.status === 'playing') {
+            this.socket.emit('combat:shot', {
+                start: { x: muzzlePos.x, y: muzzlePos.y, z: muzzlePos.z },
+                end: { x: impactPos.x, y: impactPos.y, z: impactPos.z }
+            });
+        }
     }
 
     updateEffects(dt) {
@@ -2915,7 +3158,8 @@ class Studio3DEngine {
         }
 
         if (this.isDead) {
-            this.updateBots(dt, elapsed);
+            if (!this.onlineMode) this.updateBots(dt, elapsed);
+            this.updateOnlinePlayers(dt);
             this.updateEffects(dt);
             return;
         }
@@ -3141,7 +3385,8 @@ class Studio3DEngine {
             this.rightArm.elbowPivot.rotation.x = THREE.MathUtils.lerp(this.rightArm.elbowPivot.rotation.x, -0.22, 10 * dt);
         }
 
-        this.updateBots(dt, elapsed);
+        if (!this.onlineMode) this.updateBots(dt, elapsed);
+        this.updateOnlinePlayers(dt);
         this.updateEffects(dt);
         this.updateCameraCulling();
 
