@@ -2312,6 +2312,9 @@ class Studio3DEngine {
             this.onlineRoomSnapshot = room;
             this.currentRoom = room;
             this.renderOnlineRoom(room);
+            if (room.status === 'waiting' && !this.inStartMenu) {
+                this.activeRoomBadgeEl.textContent = `${room.name} · بانتظار لاعب (${room.count}/${room.capacity})`;
+            }
         });
         this.socket.on('player:joined', player => this.addRemotePlayer(player));
         this.socket.on('player:left', data => this.removeRemotePlayer(data.playerId));
@@ -2395,10 +2398,15 @@ class Studio3DEngine {
             }
             this.currentRoom = result.room;
             this.isRoomHost = true;
+            this.onlineRoomSnapshot = result.room;
             this.renderOnlineRoom(result.room);
-            document.getElementById('rooms-list-panel').classList.add('open');
+            document.getElementById('rooms-list-panel').classList.remove('open');
+            // Enter the live map immediately; the host waits here for a real player.
+            this.enterGameplay();
+            this.activeRoomBadgeEl.textContent = `${result.room.name} · بانتظار لاعب`;
+            document.getElementById('online-room-status').textContent = 'دخلت ساحة اللعب. بانتظار انضمام لاعب آخر لبدء المباراة تلقائياً.';
             if (startImmediately) {
-                document.getElementById('online-room-status').textContent = 'تم إنشاء الغرفة. انتظر لاعباً آخر ثم اضغط بدء المباراة.';
+                document.getElementById('online-room-status').textContent = 'دخلت ساحة اللعب. ستبدأ المباراة تلقائياً عند انضمام لاعب آخر.';
             }
         });
     }
@@ -2416,8 +2424,10 @@ class Studio3DEngine {
                 return;
             }
             this.currentRoom = result.room;
+            this.onlineRoomSnapshot = result.room;
             this.isRoomHost = !!result.isHost;
             this.renderOnlineRoom(result.room);
+            document.getElementById('online-room-status').textContent = 'تم الانضمام. جارٍ إدخالك إلى المباراة…';
         });
     }
 
@@ -2593,9 +2603,7 @@ class Studio3DEngine {
                     document.getElementById('online-room-status').textContent = 'أنشئ غرفة أو انضم إلى غرفة أولاً';
                     return;
                 }
-                this.socket.emit('game:start', result => {
-                    if (!result?.ok) document.getElementById('online-room-status').textContent = result?.error || 'تعذر بدء المباراة';
-                });
+                document.getElementById('online-room-status').textContent = 'تبدأ المباراة تلقائياً عند انضمام لاعب آخر إلى الغرفة.';
             } else {
                 this.onlineMode = false;
                 this.enterGameplay();

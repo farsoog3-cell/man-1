@@ -132,6 +132,14 @@ io.on('connection', socket => {
     ack({ ok: true, room: roomView(room), isHost: false });
     socket.to(room.id).emit('player:joined', publicPlayer(player));
     sendRoom(room);
+
+    // Start immediately once a second human player has joined. No bots are created.
+    if (room.status === 'waiting' && room.players.size >= 2) {
+      room.status = 'playing';
+      for (const p of room.players.values()) p.ready = true;
+      io.to(room.id).emit('game:started', roomView(room));
+      sendRoom(room);
+    }
   });
 
   socket.on('room:leave', () => removePlayer(socket, 'left'));
