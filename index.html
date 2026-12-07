@@ -46,7 +46,6 @@
             width: 100vw;
             height: 100vh;
             overflow: hidden;
-            touch-action: none;
         }
 
         canvas {
@@ -783,36 +782,48 @@
             background: linear-gradient(180deg, #38bdf8 0 8px, transparent 8px 16px, #38bdf8 16px 24px);
         }
 
-        /* The whole game uses a landscape design even when the phone is held upright.
-           The game viewport is rotated as a single surface; the menu itself stays horizontal. */
-        #start-menu-overlay {
-            align-items: center;
-            justify-content: center;
-            padding: 8px;
-        }
-        #start-menu-card {
-            width: min(760px, 92vw);
-            max-height: 94vh;
-        }
-        #menu-scroll-body {
-            min-height: 0;
-            overscroll-behavior: contain;
-        }
         @media (orientation: portrait) {
             #viewport-container {
                 width: 100vh;
                 height: 100vw;
+                touch-action: none;
                 transform: rotate(90deg);
                 transform-origin: top left;
                 position: absolute;
                 top: 0;
                 left: 100vw;
             }
-            #start-menu-card {
-                width: min(760px, 92vh);
-                max-height: 94vw;
-            }
         }
+
+        /* Online room lobby: landscape-first, thumb-friendly and scrollable. */
+        #start-menu-card { width: min(560px, 64vw); max-height: 92vh; }
+        #menu-scroll-body { min-height: 0; overscroll-behavior: contain; }
+        #online-mode-panel .glass-card { gap: 10px; }
+        #rooms-list-panel.open { display: flex; }
+        #rooms-list { max-height: min(28vh, 190px); padding: 2px; }
+        #online-room-members { max-height: min(18vh, 120px); }
+        .room-card-item { min-height: 42px; gap: 10px; }
+        .room-card-item > span { min-width: 0; overflow-wrap: anywhere; }
+        .join-chip { min-width: 72px; min-height: 32px; touch-action: manipulation; }
+        .join-chip:disabled { opacity: .48; }
+        .soft-btn, .num-chip, .mode-tab-btn, .scroll-step-btn { touch-action: manipulation; }
+        @media (orientation: landscape) {
+            #start-menu-overlay { padding: 8px 12px; }
+            #start-menu-card { width: min(600px, 66vw); max-height: 94vh; }
+            #menu-scroll-body { padding: 10px 12px 12px; }
+            #online-mode-panel { gap: 8px; }
+            #rooms-list { max-height: 24vh; }
+        }
+        @media (orientation: portrait) {
+            #start-menu-card { width: min(570px, 76vh); max-height: 88vw; }
+            #menu-scroll-body { max-height: calc(88vw - 54px); padding: 8px 10px 10px; }
+            #rooms-list { max-height: 22vw; }
+            #online-room-members { max-height: 16vw; }
+            .glass-card { padding: 8px 9px; gap: 7px; }
+            .card-title { font-size: .84rem; }
+            .card-sub { font-size: .72rem; }
+        }
+
     </style>
 </head>
 <body>
@@ -944,9 +955,8 @@
                     </div>
 
                     <div id="create-room-panel" class="glass-card sub-drawer">
-                        <div class="card-title">عدد لاعبي الغرفة (1 إلى 6):</div>
+                        <div class="card-title">عدد اللاعبين في الغرفة (2 إلى 6):</div>
                         <div class="num-strip-6">
-                            <button class="num-chip blue" data-count="1">1</button>
                             <button class="num-chip blue selected" data-count="2">2</button>
                             <button class="num-chip blue" data-count="3">3</button>
                             <button class="num-chip blue" data-count="4">4</button>
@@ -955,7 +965,7 @@
                         </div>
                         <div class="action-grid-2">
                             <button id="confirm-create-room-btn" class="soft-btn">إنشاء الغرفة</button>
-                            <button id="create-and-start-btn" class="soft-btn primary-blue">دخول فوري</button>
+                            <button id="create-and-start-btn" class="soft-btn primary-blue">إنشاء وانتظار لاعب</button>
                         </div>
                     </div>
 
@@ -968,6 +978,7 @@
                             <button id="online-ready-btn" class="soft-btn">جاهز</button>
                             <button id="online-start-btn" class="soft-btn primary-blue">بدء المباراة</button>
                             <button id="online-leave-btn" class="soft-btn">مغادرة الغرفة</button>
+                            <button id="online-refresh-rooms-btn" class="soft-btn">تحديث الغرف</button>
                         </div>
                     </div>
                 </div>
@@ -1205,14 +1216,9 @@ class Studio3DEngine {
             }
         } catch (e) {}
 
-        // Orientation lock is only a best-effort enhancement. The CSS landscape
-        // viewport below remains active on phones where the browser rejects lock().
-        // Do NOT call onResize() here: onResize() calls this method, which would
-        // recurse until the script crashes and all menu/touch controls stop working.
         try {
-            if (screen.orientation && typeof screen.orientation.lock === 'function') {
-                const lockResult = screen.orientation.lock('landscape');
-                if (lockResult && typeof lockResult.catch === 'function') lockResult.catch(() => {});
+            if (screen.orientation && screen.orientation.lock) {
+                screen.orientation.lock('landscape').catch(() => {});
             }
         } catch (e) {}
     }
@@ -2289,23 +2295,17 @@ class Studio3DEngine {
             return;
         }
         this.rooms.forEach(room => {
-            const playerCount = Number.isFinite(Number(room.players))
-                ? Number(room.players)
-                : (Array.isArray(room.players) ? room.players.length : Number(room.count) || 0);
-            const capacity = Math.max(2, Number(room.capacity) || 2);
             const card = document.createElement('div');
             card.className = 'room-card-item';
             const info = document.createElement('span');
-            info.textContent = `${room.name || 'غرفة'} · ${playerCount}/${capacity} · ${room.status === 'playing' ? 'بدأت' : 'انتظار'}`;
+            info.textContent = `${room.name} · ${room.players}/${room.capacity} · ${room.status === 'playing' ? 'بدأت' : 'انتظار'}`;
             const joinBtn = document.createElement('button');
             joinBtn.className = 'join-chip';
             joinBtn.textContent = 'انضمام';
-            joinBtn.disabled = room.status !== 'waiting' || playerCount >= capacity;
-            joinBtn.addEventListener('click', () => {
-                joinBtn.disabled = true;
-                joinBtn.textContent = 'جارٍ الدخول…';
-                this.joinRoom(room.id, joinBtn);
-            });
+            const alreadyInside = room.id === this.currentRoom?.id;
+            joinBtn.disabled = alreadyInside || room.status !== 'waiting' || room.players >= room.capacity;
+            joinBtn.textContent = alreadyInside ? 'أنت داخلها' : 'انضمام';
+            joinBtn.addEventListener('click', () => this.joinRoom(room.id));
             card.append(info, joinBtn);
             this.roomsListEl.appendChild(card);
         });
@@ -2321,13 +2321,9 @@ class Studio3DEngine {
         }
         this.socket = window.io('https://tank-game-server-o650.onrender.com', {
             transports: ['polling', 'websocket'],
-            upgrade: true,
-            rememberUpgrade: false,
             reconnection: true,
             reconnectionAttempts: Infinity,
-            reconnectionDelay: 1000,
-            reconnectionDelayMax: 5000,
-            timeout: 25000
+            timeout: 20000
         });
 
         this.socket.on('connect', () => {
@@ -2340,10 +2336,18 @@ class Studio3DEngine {
             this.networkReady = false;
             setStatus('انقطع الاتصال بالخادم، جارٍ إعادة الاتصال…');
         });
-        this.socket.on('connect_error', err => { this.networkReady = false; setStatus('فشل الاتصال: ' + (err?.message || 'تحقق من عنوان الخادم')); this.renderRoomsList(); });
+        this.socket.on('connect_error', err => setStatus(`تعذر الاتصال: ${err?.message || 'تحقق من عنوان الخادم وتشغيله'}`));
         this.socket.on('rooms:list', rooms => {
             this.rooms = Array.isArray(rooms) ? rooms : [];
             this.renderRoomsList();
+        });
+        this.socket.on('game:stopped', data => {
+            this.currentRoom = data?.room || this.currentRoom;
+            this.onlineRoomSnapshot = this.currentRoom;
+            this.onlineMode = true;
+            this.returnToMenuPreview();
+            this.renderOnlineRoom(this.currentRoom);
+            setStatus('غادر لاعب المباراة؛ عادت الغرفة إلى الانتظار');
         });
         this.socket.on('room:update', room => {
             this.onlineRoomSnapshot = room;
@@ -2357,7 +2361,7 @@ class Studio3DEngine {
             this.onlineRoomSnapshot = room;
             this.currentRoom = room;
             this.onlineMode = true;
-            if (this.inStartMenu) this.enterGameplay();
+            this.enterGameplay();
             this.spawnRoomPlayers(room);
         });
         this.socket.on('player:damaged', data => {
@@ -2387,6 +2391,11 @@ class Studio3DEngine {
             });
         });
         document.getElementById('online-leave-btn').addEventListener('click', () => this.leaveOnlineRoom(true));
+        document.getElementById('online-refresh-rooms-btn').addEventListener('click', () => {
+            if (!this.socket?.connected) { setStatus('جارٍ إعادة الاتصال بالخادم…'); this.socket?.connect(); return; }
+            this.socket.emit('rooms:request');
+            setStatus('تم تحديث قائمة الغرف');
+        });
     }
 
     renderOnlineRoom(room) {
@@ -2404,13 +2413,11 @@ class Studio3DEngine {
                 members.appendChild(row);
             });
         }
-        this.isRoomHost = room.hostId
-            ? room.hostId === this.localPlayerId
-            : (!!(room.players || []).length && room.players[0].id === this.localPlayerId);
+        this.isRoomHost = room.hostId ? room.hostId === this.localPlayerId : (!!(room.players || []).length && room.players[0].id === this.localPlayerId);
         const start = document.getElementById('online-start-btn');
         if (start) {
             start.disabled = !this.isRoomHost || room.count < 2 || room.status === 'playing';
-            start.textContent = this.isRoomHost ? 'بدء المباراة' : 'بانتظار المضيف';
+            start.textContent = room.status === 'playing' ? 'المباراة بدأت' : (this.isRoomHost ? 'بدء المباراة' : 'بانتظار المضيف');
         }
         this.renderRoomsList();
     }
@@ -2422,58 +2429,42 @@ class Studio3DEngine {
         }
         const clamped = Math.max(2, Math.min(6, Number(capacity) || 2));
         this.onlineMode = true;
-        this.socket.timeout(12000).emit('room:create', {
+        this.socket.emit('room:create', {
             capacity: clamped,
             roomName: `غرفة ${this.onlinePlayerName}`,
             name: this.onlinePlayerName,
             color: this.selectedArmorColor
-        }, (timeoutError, result) => {
-            if (timeoutError) {
-                document.getElementById('online-room-status').textContent = 'انتهت مهلة إنشاء الغرفة — تحقق من اتصال الخادم';
-                return;
-            }
+        }, result => {
             if (!result?.ok) {
                 document.getElementById('online-room-status').textContent = result?.error || 'فشل إنشاء الغرفة';
                 return;
             }
             this.currentRoom = result.room;
-            this.onlineRoomSnapshot = result.room;
             this.isRoomHost = true;
             this.renderOnlineRoom(result.room);
-            // Keep the host in the lobby until the second player joins.
-            // The server broadcasts game:started to both clients at the same time.
-            const status = document.getElementById('online-room-status');
-            if (status) status.textContent = `تم إنشاء الغرفة ${result.room.id} — بانتظار اللاعب الثاني. افتح قائمة الغرف من الجهاز الآخر للانضمام.`;
+            this.createRoomPanelEl.classList.remove('open');
+            this.roomsListPanelEl.classList.add('open');
             this.socket.emit('rooms:request');
+            document.getElementById('online-room-status').textContent = 'تم إنشاء الغرفة. ستظهر للاعبين المتصلين؛ تبدأ تلقائياً عند اكتمال عدد اللاعبين.';
         });
     }
 
-    joinRoom(roomId, joinButton = null) {
-        if (!this.socket?.connected) {
-            document.getElementById('online-room-status').textContent = 'لا يوجد اتصال بالسيرفر';
-            if (joinButton) { joinButton.disabled = false; joinButton.textContent = 'انضمام'; }
-            return;
-        }
+    joinRoom(roomId) {
+        if (!this.socket?.connected) return;
         this.onlineMode = true;
-        const fail = message => {
-            document.getElementById('online-room-status').textContent = message || 'تعذر الانضمام إلى الغرفة';
-            if (joinButton) { joinButton.disabled = false; joinButton.textContent = 'انضمام'; }
-            this.socket.emit('rooms:request');
-        };
-        this.socket.timeout(12000).emit('room:join', {
+        this.socket.emit('room:join', {
             roomId,
             name: this.onlinePlayerName,
             color: this.selectedArmorColor
-        }, (timeoutError, result) => {
-            if (timeoutError) return fail('انتهت مهلة الانضمام — تحقق من اتصال الخادم وحاول مجدداً');
-            if (!result?.ok) return fail(result?.error || 'تعذر الانضمام');
+        }, result => {
+            if (!result?.ok) {
+                document.getElementById('online-room-status').textContent = result?.error || 'تعذر الانضمام';
+                return;
+            }
             this.currentRoom = result.room;
-            this.onlineRoomSnapshot = result.room;
             this.isRoomHost = !!result.isHost;
             this.renderOnlineRoom(result.room);
-            if (joinButton) { joinButton.textContent = 'تم الانضمام'; joinButton.disabled = true; }
-            const status = document.getElementById('online-room-status');
-            if (status) status.textContent = 'تم الانضمام بنجاح — جارٍ بدء المباراة مع المضيف…';
+            this.roomsListPanelEl.classList.add('open');
         });
     }
 
@@ -2668,7 +2659,6 @@ class Studio3DEngine {
             const open = !this.roomsListPanelEl.classList.contains('open');
             this.roomsListPanelEl.classList.toggle('open', open);
             this.createRoomPanelEl.classList.remove('open');
-            if (open && this.socket?.connected) this.socket.emit('rooms:request');
             this.renderRoomsList();
         });
 
@@ -2681,12 +2671,13 @@ class Studio3DEngine {
         });
 
         document.getElementById('confirm-create-room-btn').addEventListener('click', () => {
-            this.createRoom(this.selectedRoomCapacity, true);
+            this.createRoom(this.selectedRoomCapacity, false);
             this.createRoomPanelEl.classList.remove('open');
+            this.roomsListPanelEl.classList.add('open');
         });
 
         document.getElementById('create-and-start-btn').addEventListener('click', () => {
-            this.createRoom(this.selectedRoomCapacity, true);
+            this.createRoom(this.selectedRoomCapacity, false);
         });
 
         document.querySelectorAll('.color-pill').forEach(btn => {
