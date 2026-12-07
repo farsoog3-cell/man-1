@@ -26,6 +26,20 @@ function publicRoom(r) {
   return { id: r.id, name: r.name, mode: r.mode, capacity: r.capacity, count: r.players.size, inMatch: r.inMatch,
     hostId: r.hostId, players: [...r.players.values()].map(p => ({ id: p.id, name: p.name, team: p.team, ready: p.ready })) };
 }
+
+// Each room owns one authoritative world. Clients render this state locally.
+function worldSnapshot(r) {
+  return {
+    roomId: r.id,
+    players: [...r.players.values()].map(p => ({
+      id:p.id, name:p.name, team:p.team, x:p.x, y:p.y, z:p.z, yaw:p.yaw,
+      hp:p.hp, dead:p.dead, action:p.action, weapon:p.weapon
+    })),
+    builds: r.builds.slice(),
+    nuclearPlatform: r.nuclearPlatform ? { ...r.nuclearPlatform } : null,
+    score: { blue:r.blue, red:r.red }
+  };
+}
 function broadcastRooms() { io.emit('rooms:list', [...rooms.values()].map(publicRoom).filter(r => r.count > 0)); }
 function broadcastRoom(r) { io.to(r.id).emit('room:update', publicRoom(r)); broadcastRooms(); }
 function getRoom(socket, roomId) {
@@ -43,7 +57,7 @@ function removePlayer(socket, roomId) {
   if (!r.players.size) { clearInterval(r.snapshotTimer); rooms.delete(roomId); }
   else {
     if (wasHost) r.hostId = r.players.keys().next().value;
-    if (r.inMatch) { r.inMatch = false; r.blue = 0; r.red = 0; for (const p of r.players.values()) { p.ready = false; p.dead = false; p.hp = 100; } }
+    // A visitor leaving must not destroy or reset the shared world for everyone else.
     broadcastRoom(r);
   }
   broadcastRooms();
@@ -76,7 +90,6 @@ io.on('connection', socket => {
   socket.on('room:join', data => {
     const r = rooms.get(String(data?.roomId || '').toUpperCase());
     if (!r) return socket.emit('room:error', { message: 'الغرفة غير موجودة' });
-    if (r.inMatch) return socket.emit('room:error', { message: 'المعركة بدأت بالفعل' });
     if (r.players.size >= r.capacity || r.players.size >= 5) return socket.emit('room:error', { message: 'الغرفة مكتملة — الحد الأقصى 5 لاعبين' });
     if (socketRoom.has(socket.id)) removePlayer(socket, socketRoom.get(socket.id));
     const slot = r.players.size, team = assignTeam(r, slot);
@@ -85,6 +98,13 @@ io.on('connection', socket => {
       hp: 100, dead: false, lastShot: 0, lastMove: 0, action: 'idle', weapon: 'rifle' };
     r.players.set(socket.id, p); socket.join(r.id); socketRoom.set(socket.id, r.id);
     socket.emit('room:joined', { room: publicRoom(r), player: { id: p.id } });
+    if (r.inMatch) {
+      const spawn = spawnFor({ ...p, mode:r.mode });
+      Object.assign(p, spawn);
+      p.yaw = p.team === 'blue' ? Math.PI : 0;
+      socket.emit('world:enter', worldSnapshot(r));
+      socket.to(r.id).emit('player:joined-world', { id:p.id, name:p.name, team:p.team, x:p.x, y:p.y, z:p.z, yaw:p.yaw, hp:p.hp, dead:p.dead, action:p.action, weapon:p.weapon });
+    }
     broadcastRoom(r);
   });
 
@@ -106,7 +126,7 @@ io.on('connection', socket => {
       const spawn = spawnFor({ ...p, mode: r.mode }); Object.assign(p, spawn);
       p.yaw = p.team === 'blue' ? Math.PI : 0;
     }
-    io.to(r.id).emit('match:start', { players: [...r.players.values()].map(p => ({ id: p.id, name: p.name, team: p.team, x: p.x, y: p.y, z: p.z, yaw: p.yaw, action: p.action, weapon: p.weapon })), builds: r.builds, nuclearPlatform: r.nuclearPlatform });
+    io.to(r.id).emit('match:start', worldSnapshot(r));
     clearInterval(r.snapshotTimer);
     r.snapshotTimer = setInterval(() => {
       if (!r.inMatch) return;
@@ -139,7 +159,16 @@ io.on('connection', socket => {
     const len=Math.hypot(dx,dy,dz); if(len<.5||len>1.5) return; dx/=len;dy/=len;dz/=len;
     // Accept only a firing origin close to the shooter's authoritative position.
     if(Math.hypot(ox-shooter.x, oz-shooter.z)>9 || Math.abs(oy-(shooter.y+1.0))>8) return;
+    shooter.weapon = weapon;
+    shooter.action = 'fire';
+    socket.to(r.id).emit('player:action',{id:shooter.id,action:'fire',weapon});
     socket.to(r.id).emit('player:shot',{id:shooter.id,weapon,ox,oy,oz,dx,dy,dz});
+    setTimeout(() => {
+      if (r.players.get(shooter.id) === shooter && shooter.action === 'fire') {
+        shooter.action = 'idle';
+        io.to(r.id).emit('player:action',{id:shooter.id,action:'idle',weapon:shooter.weapon});
+      }
+    }, 180);
     let best=null, bestAlong=weapon==='rpg'?115:90;
     for(const target of r.players.values()){
       if(target.id===shooter.id||target.team===shooter.team||target.dead) continue;
@@ -160,6 +189,16 @@ io.on('connection', socket => {
       io.to(r.id).emit('player:killed',{killerId:shooter.id,targetId:best.id,killerTeam:shooter.team});
       finishIfNeeded(r);
     }
+  });
+
+  socket.on('player:weapon', data => {
+    const r = getRoom(socket, data?.roomId); if (!r || !r.inMatch) return;
+    const p = r.players.get(socket.id); if (!p || p.dead) return;
+    const weapon = data?.weapon === 'rpg' ? 'rpg' : data?.weapon === 'rifle' ? 'rifle' : null;
+    if (!weapon) return;
+    p.weapon = weapon;
+    p.action = 'idle';
+    socket.to(r.id).emit('player:action', { id:p.id, action:'idle', weapon:p.weapon });
   });
 
   socket.on('player:action', data => {
@@ -230,3 +269,5 @@ io.on('connection', socket => {
 
 const PORT = process.env.PORT || 3000;
 server.listen(PORT, () => console.log(`MAIN LINE online server listening on ${PORT}`));
+
+// test
