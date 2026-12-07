@@ -1,17 +1,16 @@
 {
-  "name": "syria-game-multiplayer-server",
-  "version": "2.0.0",
+  "name": "fps-multiplayer-room-server",
+  "version": "1.0.0",
   "private": true,
-  "description": "Fresh Socket.IO room and multiplayer server for the supplied Three.js FPS game",
   "main": "server.js",
   "scripts": {
-    "start": "node server.js",
-    "dev": "node --watch server.js"
+    "start": "node server.js"
   },
   "engines": {
-    "node": ">=20"
+    "node": ">=18"
   },
   "dependencies": {
+    "cors": "^2.8.5",
     "express": "^4.21.2",
     "socket.io": "^4.8.1"
   }
