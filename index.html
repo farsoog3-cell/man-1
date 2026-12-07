@@ -1048,10 +1048,14 @@ let mortarCooldown = 0;
 let activeMortar = null;
 const placedMortars = [];
 const activeMortarShells = [];
+const remoteMortarShells = [];
+const seenRemoteMortarIds = new Set();
 let rpgSmokeEmitTimer = 0;
 let muzzleFlashTimer = 0;
 const activeRpgProjectiles = [];
 const remoteRpgProjectiles = [];
+const seenEnvironmentEventIds = new Set();
+const remoteStreamedTreeStates = new Map();
 const activeBulletTracers = [];
 const activeWeaponSmokePuffs = [];
 
@@ -1128,6 +1132,20 @@ function damagePlayerHalfHeart(reasonText, damageAmount){
     status.textContent = 'ماتت الشخصية! نفدت القلوب الحمراء';
   } else {
     status.textContent = `${reasonText} — نقص نصف قلب`;
+  }
+}
+function applyAuthoritativePlayerHealth(hp,dead=false,reason='تم تحديث صحة اللاعب من السيرفر'){
+  if(!Number.isFinite(hp))return;
+  const hearts=Math.max(0,Math.min(MAX_HALF_HEARTS,Math.ceil(hp/10)));
+  halfHearts=hearts;renderHeartsBar();
+  if(dead||hearts<=0){
+    if(!isPlayerDead){
+      isPlayerDead=true;isFiringRifle=false;isSwipingTurn=false;activeLookPointerId=null;
+      for(const key of Object.keys(inputState))inputState[key]=false;
+      deathOverlay.classList.add('active');status.textContent='ماتت الشخصية! نفدت القلوب الحمراء';
+    }
+  }else if(isPlayerDead){
+    isPlayerDead=false;deathOverlay.classList.remove('active');status.textContent=reason;
   }
 }
 
@@ -1339,8 +1357,15 @@ function onlineConnect(){
   onlineSocket.on('players:snapshot',players=>{
     if(!Array.isArray(players))return;
     for(const p of players){
-      if(!p||!p.id||p.id===onlineMyId)continue;
+      if(!p||!p.id)continue;
       onlinePlayers.set(p.id,p);
+      if(p.id===onlineMyId){
+        const err=Math.hypot(playerGroup.position.x-p.x,playerGroup.position.z-p.z);
+        if(err>1.15){playerGroup.position.x=p.x;playerGroup.position.z=p.z;}
+        if(Number.isFinite(p.y)&&Math.abs(playerGroup.position.y-p.y)>1.35)playerGroup.position.y=p.y;
+        if(Number.isFinite(p.hp))applyAuthoritativePlayerHealth(p.hp,!!p.dead);
+        continue;
+      }
       updateRemoteActor(p); // also creates an actor if the initial join packet was missed
     }
   });
@@ -1350,26 +1375,41 @@ function onlineConnect(){
     let match=builtStructures.find(st=>!st.netId&&st.type===d.type&&Math.abs(st.pos.x-d.x)<0.3&&Math.abs(st.pos.y-d.y)<0.3&&Math.abs(st.pos.z-d.z)<0.3);
     if(match)match.netId=d.id;else receiveRemoteBuild(d);
   });
+  onlineSocket.on('world:damage-build',d=>{
+    if(!d||d.type!=='mortar')return;
+    const mo=placedMortars.find(v=>v.netId===d.id);
+    if(mo){mo.hp=d.hp;if(!d.destroyed)mo.mesh.scale.setScalar(Math.pow(.94,3-d.hp));if(d.destroyed){scene.remove(mo.mesh);disposeObject3D(mo.mesh);const i=placedMortars.indexOf(mo);if(i>=0)placedMortars.splice(i,1);reindexPlacedMortars();if(activeMortar===mo){activeMortar=null;if(placeMode==='mortar_active')exitPlaceMode();}}}
+    const st=builtStructures.find(v=>v.netId===d.id);
+    if(st){if(d.destroyed){scene.remove(st.mesh);disposeObject3D(st.mesh);builtStructures.splice(builtStructures.indexOf(st),1);}else st.mesh.scale.setScalar(Math.pow(.94,3-d.hp));}
+  });
+  onlineSocket.on('nuclear:platform:removed',()=>{isPadPlaced=false;launchPad.visible=false;parkedMissile.visible=false;missileMesh.visible=false;waitingForGroundPick=false;targetMarker.visible=false;});
+  onlineSocket.on('world:door',d=>{
+    if(!d)return;
+    const st=builtStructures.find(v=>v.netId===d.id||(v.type==='door'&&Math.hypot(v.pos.x-d.x,v.pos.z-d.z)<0.65));
+    if(st){st.isOpen=!!d.isOpen;}
+  });
   onlineSocket.on('world:remove-build',d=>{
     if(!d)return;
     for(let i=builtStructures.length-1;i>=0;i--){const st=builtStructures[i];if((d.ids&&d.ids.includes(st.netId))||(d.type==='wall'&&st.type==='wall'&&Math.abs(st.pos.x-d.x)<0.3&&Math.abs(st.pos.z-d.z)<0.3)){scene.remove(st.mesh);disposeObject3D(st.mesh);builtStructures.splice(i,1);}}
+    for(let i=placedMortars.length-1;i>=0;i--){const mo=placedMortars[i];if((d.ids&&d.ids.includes(mo.netId))||(d.type==='mortar'&&Math.abs(mo.pos.x-d.x)<0.3&&Math.abs(mo.pos.z-d.z)<0.3)){scene.remove(mo.mesh);disposeObject3D(mo.mesh);placedMortars.splice(i,1);if(activeMortar===mo){activeMortar=null;if(placeMode==='mortar_active')exitPlaceMode();}}}
+    reindexPlacedMortars();
   });
   onlineSocket.on('nuclear:platform',d=>receiveRemoteNuclearPlatform(d));
+  onlineSocket.on('mortar:launch',d=>spawnRemoteMortarShell(d));
   onlineSocket.on('nuclear:launch',d=>{
-    if(!d||!d.launchId)return;
+    if(!d||!d.launchId||seenNuclearLaunchIds.has(d.launchId))return;
     seenNuclearLaunchIds.add(d.launchId);
-    if(d.ownerId===onlineMyId)return; // the launching device already runs its local missile sequence
     if(d.platform)receiveRemoteNuclearPlatform(d.platform);
     if(d.target&&[d.target.x,d.target.y,d.target.z].every(Number.isFinite)){
-      const target=new THREE.Vector3(d.target.x,d.target.y,d.target.z);selectedTarget.copy(target);beginLaunchSequence(target);
+      const target=new THREE.Vector3(d.target.x,d.target.y,d.target.z);selectedTarget.copy(target);beginLaunchSequence(target,Math.max(0,(Date.now()-(Number(d.at)||Date.now()))/1000));
     }
   });
   onlineSocket.on('nuclear:detonate',d=>{
     if(!d||!d.launchId||seenNuclearDetonationIds.has(d.launchId))return;
     seenNuclearDetonationIds.add(d.launchId);
-    // Clients that saw the launch have already run the same timed sequence.
-    // A late visitor has not, so apply the persistent crater and current blast if recent.
-    if(!seenNuclearLaunchIds.has(d.launchId))applyPersistentNuclearDetonation(d);
+    // The server's detonation packet is the only online trigger for nuclear damage.
+    missilePhase='idle';missileMesh.visible=false;targetMarker.visible=false;waitingForGroundPick=false;
+    applyPersistentNuclearDetonation(d);
   });
   onlineSocket.on('player:shot',d=>{
     if(!d||d.id===onlineMyId)return;
@@ -1378,12 +1418,21 @@ function onlineConnect(){
     const m=remoteActors.get(d.id);if(m){const st=m.userData.netState||(m.userData.netState={});st.action='fire';st.weapon=d.weapon||'rifle';st.flashUntil=performance.now()+170;}
     const origin=new THREE.Vector3(d.ox,d.oy,d.oz),dir=new THREE.Vector3(d.dx,d.dy,d.dz);if(![origin.x,origin.y,origin.z,dir.x,dir.y,dir.z].every(Number.isFinite))return;dir.normalize();
     if(d.weapon==='rpg')spawnRemoteRpgProjectile(d);
-    else spawnBulletTracerBeam(origin,origin.clone().addScaledVector(dir,68));
+    else {
+      spawnBulletTracerBeam(origin,origin.clone().addScaledVector(dir,68));
+      spawnWeaponSmokePuff(origin,dir.clone().multiplyScalar(1.8).add(new THREE.Vector3(0,0.8,0)),0.16,0.12,true,0);
+      for(let k=0;k<2;k++)spawnWeaponSmokePuff(origin.clone(),dir.clone().multiplyScalar(1.2).add(new THREE.Vector3((Math.random()-.5)*.8,1+Math.random(),(Math.random()-.5)*.8)),0.16,0.48,false,-0.2);
+    }
   });
+  onlineSocket.on('world:environment',d=>applyRemoteEnvironmentEvent(d));
   onlineSocket.on('world:explosion',d=>{
     if(!d||!Number.isFinite(d.x)||!Number.isFinite(d.y)||!Number.isFinite(d.z))return;
+    if(d.id&&seenWorldExplosionIds.has(d.id))return;
     if(d.id)seenWorldExplosionIds.add(d.id);
-    if(d.source!==onlineMyId)detonateRpgStrongAt(new THREE.Vector3(d.x,d.y,d.z));
+    if(d.projectileId){
+      for(let i=remoteRpgProjectiles.length-1;i>=0;i--){const q=remoteRpgProjectiles[i];if(q.id===d.projectileId){scene.remove(q.mesh);disposeObject3D(q.mesh);remoteRpgProjectiles.splice(i,1);}}
+    }
+    detonateRpgStrongAt(new THREE.Vector3(d.x,d.y,d.z));
   });
   onlineSocket.on('player:action',d=>{
     if(!d||!d.id||d.id===onlineMyId)return;
@@ -1393,11 +1442,23 @@ function onlineConnect(){
     const m=remoteActors.get(d.id);if(m){const st=m.userData.netState||{};st.action=p.action;st.weapon=p.weapon;if(st.action==='fire')st.flashUntil=performance.now()+170;m.userData.netState=st;}
   });
   onlineSocket.on('player:left',d=>{removeRemoteActor(d.id);onlinePlayers.delete(d.id);});
-  onlineSocket.on('player:hit',d=>{if(d.targetId===onlineMyId){const amount=d.damage>=100?10:Math.max(1,Math.ceil(d.damage/10));damagePlayerHalfHeart('أصابك لاعب من الفريق الخصم',amount);if(isPlayerDead)onlineSocket.emit('player:dead',{roomId:onlineRoomId});}});
+  onlineSocket.on('player:hit',d=>{if(d.targetId===onlineMyId){if(Number.isFinite(d.hp))applyAuthoritativePlayerHealth(d.hp,d.hp<=0,'تعافيت حالة الصحة من السيرفر');else damagePlayerHalfHeart('أصابك لاعب من الفريق الخصم',d.damage>=100?10:Math.max(1,Math.ceil(d.damage/10)));}});
+  onlineSocket.on('player:health',d=>{if(d)applyAuthoritativePlayerHealth(d.hp,!!d.dead,'تم تحديث الصحة من السيرفر');});
   onlineSocket.on('player:respawned',d=>{if(d.id===onlineMyId){isPlayerDead=false;halfHearts=MAX_HALF_HEARTS;renderHeartsBar();playerGroup.position.set(d.x,baseGroundY,d.z);playerVelY=0;deathOverlay.classList.remove('active');status.textContent='عدت إلى المعركة';}});
   onlineSocket.on('score:update',sc=>{document.getElementById('blue-team-kills').textContent=sc.blue;document.getElementById('red-team-kills').textContent=sc.red;});
   onlineSocket.on('match:end',d=>{onlineStarted=false;document.getElementById('online-match-result').textContent=d.winner===onlineMyTeam?'انتصرت!':'خسرت المعركة';document.getElementById('online-match-final-score').textContent='الأزرق '+d.blue+' — '+d.red+' الأحمر';document.getElementById('online-match-end').style.display='flex';});
-  onlineSocket.on('match:reset',()=>{document.getElementById('online-match-end').style.display='none';scoreBoardEl.style.display='none';for(const id of [...remoteActors.keys()])removeRemoteActor(id);seenWorldExplosionIds.clear();seenNuclearLaunchIds.clear();seenNuclearDetonationIds.clear();seenRemoteShotIds.clear();onlinePlayers.clear();onlineWorldRevision=-1;onlineStarted=false;lobbyEl.style.display='flex';document.getElementById('online-lobby-room').style.display='block';onlineSocket.emit('rooms:list');});
+  onlineSocket.on('match:reset',()=>{
+    document.getElementById('online-match-end').style.display='none';scoreBoardEl.style.display='none';
+    for(const id of [...remoteActors.keys()])removeRemoteActor(id);
+    for(const q of remoteMortarShells){scene.remove(q.mesh);disposeObject3D(q.mesh);}remoteMortarShells.length=0;
+    for(const q of remoteRpgProjectiles){scene.remove(q.mesh);disposeObject3D(q.mesh);}remoteRpgProjectiles.length=0;
+    seenWorldExplosionIds.clear();seenNuclearLaunchIds.clear();seenNuclearDetonationIds.clear();seenRemoteShotIds.clear();seenRemoteMortarIds.clear();seenEnvironmentEventIds.clear();remoteStreamedTreeStates.clear();
+    for(const tr of worldTrees){tr.hp=4;tr.destroyed=false;if(tr.mesh)tr.mesh.visible=true;}
+    for(const rk of worldRocks){rk.hp=4;rk.broken=false;if(rk.mesh){rk.mesh.visible=true;rk.mesh.scale.setScalar(1);}}
+    blastTrenches.length=0;terrainRefreshTimer=0;refreshThickTerrainGeometry();
+    isPadPlaced=false;launchPad.visible=false;parkedMissile.visible=false;missileMesh.visible=false;missilePhase='idle';
+    onlinePlayers.clear();onlineWorldRevision=-1;onlineStarted=false;lobbyEl.style.display='flex';document.getElementById('online-lobby-room').style.display='block';onlineSocket.emit('rooms:list');
+  });
 }
 function applyPersistentNuclearDetonation(d){
   if(!d||!d.target||![d.target.x,d.target.y,d.target.z].every(Number.isFinite))return;
@@ -1409,6 +1470,7 @@ function applyPersistentNuclearDetonation(d){
 }
 function applyPersistentWorldEffects(data){
   if(Array.isArray(data.projectiles))for(const q of data.projectiles)spawnRemoteRpgProjectile(q);
+  if(Array.isArray(data.mortarProjectiles))for(const q of data.mortarProjectiles)spawnRemoteMortarShell(q);
   if(Array.isArray(data.explosions)){
     for(const e of data.explosions){
       if(!e||!e.id||seenWorldExplosionIds.has(e.id))continue;
@@ -1420,11 +1482,11 @@ function applyPersistentWorldEffects(data){
   if(det&&det.launchId&&!seenNuclearDetonationIds.has(det.launchId)){
     seenNuclearDetonationIds.add(det.launchId);
     if(!seenNuclearLaunchIds.has(det.launchId))applyPersistentNuclearDetonation(det);
-  }else if(data.lastNuclearLaunch&&data.lastNuclearLaunch.launchId&&!seenNuclearLaunchIds.has(data.lastNuclearLaunch.launchId)){
+  }else if(data.lastNuclearLaunch&&data.lastNuclearLaunch.launchId&&!seenNuclearLaunchIds.has(data.lastNuclearLaunch.launchId)&&data.nuclearDetonation?.launchId!==data.lastNuclearLaunch.launchId){
     const launch=data.lastNuclearLaunch;seenNuclearLaunchIds.add(launch.launchId);
     if(launch.ownerId!==onlineMyId&&(!launch.at||Date.now()-launch.at<6300)){
       if(launch.platform)receiveRemoteNuclearPlatform(launch.platform);
-      if(launch.target&&[launch.target.x,launch.target.y,launch.target.z].every(Number.isFinite))beginLaunchSequence(new THREE.Vector3(launch.target.x,launch.target.y,launch.target.z));
+      if(launch.target&&[launch.target.x,launch.target.y,launch.target.z].every(Number.isFinite))beginLaunchSequence(new THREE.Vector3(launch.target.x,launch.target.y,launch.target.z),Math.max(0,(Date.now()-(Number(launch.at)||Date.now()))/1000));
     }
   }
 }
@@ -1436,6 +1498,9 @@ function enterOnlineWorld(data){
   onlinePlayers=new Map(data.players.map(p=>[p.id,p]));
   if(Array.isArray(data.builds))reconcileBuildsFromServer(data.builds);
   if(data.nuclearPlatform)receiveRemoteNuclearPlatform(data.nuclearPlatform);
+  else if(isPadPlaced){isPadPlaced=false;launchPad.visible=false;parkedMissile.visible=false;missileMesh.visible=false;}
+  applyCanonicalTerrainMutations(data);
+  applyCanonicalEnvironmentState(data);
   applyPersistentWorldEffects(data);
   if(data.score){document.getElementById('blue-team-kills').textContent=String(data.score.blue||0);document.getElementById('red-team-kills').textContent=String(data.score.red||0);}
   lobbyEl.style.display='none';
@@ -1445,7 +1510,7 @@ function enterOnlineWorld(data){
   gameHud.classList.add('active');
   scoreBoardEl.style.display='flex';
   const me=data.players.find(p=>p.id===onlineMyId);
-  if(me){onlineMyTeam=me.team;playerGroup.position.set(me.x,baseGroundY,me.z);playerYaw=me.yaw||0;}
+  if(me){onlineMyTeam=me.team;playerGroup.position.set(me.x,baseGroundY,me.z);playerYaw=me.yaw||0;if(Number.isFinite(me.hp))applyAuthoritativePlayerHealth(me.hp,!!me.dead);}
   for(const id of [...remoteActors.keys()])removeRemoteActor(id);
   createRemoteActors(data.players);
   updateWeaponAimHudState();
@@ -1462,12 +1527,19 @@ function reconcileOnlineWorld(data){
   for(const p of data.players){
     if(!p||!p.id)continue;
     onlinePlayers.set(p.id,p);
-    if(p.id!==onlineMyId)updateRemoteActor(p);
+    if(p.id===onlineMyId){
+      const err=Math.hypot(playerGroup.position.x-p.x,playerGroup.position.z-p.z);
+      if(err>1.6){playerGroup.position.x=p.x;playerGroup.position.z=p.z;}
+      if(Number.isFinite(p.y)&&Math.abs(playerGroup.position.y-p.y)>1.8)playerGroup.position.y=p.y;
+    }else updateRemoteActor(p);
   }
   const present=new Set(data.players.map(p=>p.id));
   for(const id of [...remoteActors.keys()])if(!present.has(id))removeRemoteActor(id);
   if(Array.isArray(data.builds))reconcileBuildsFromServer(data.builds);
   if(data.nuclearPlatform)receiveRemoteNuclearPlatform(data.nuclearPlatform);
+  else if(isPadPlaced){isPadPlaced=false;launchPad.visible=false;parkedMissile.visible=false;missileMesh.visible=false;}
+  applyCanonicalTerrainMutations(data);
+  applyCanonicalEnvironmentState(data);
   applyPersistentWorldEffects(data);
   if(data.score){document.getElementById('blue-team-kills').textContent=String(data.score.blue||0);document.getElementById('red-team-kills').textContent=String(data.score.red||0);}
 }
@@ -1475,7 +1547,12 @@ function reconcileOnlineWorld(data){
 function renderOnlineRooms(rooms){roomListEl.innerHTML='';if(!rooms.length){roomListEl.innerHTML='<div class="online-empty">لا توجد غرف حالياً — أنشئ أول غرفة</div>';return;}for(const r of rooms){const el=document.createElement('div');el.className='online-room-item';const info=document.createElement('div');const title=document.createElement('strong');title.textContent=r.name;const sub=document.createElement('small');sub.textContent=r.mode+' • '+r.count+'/'+r.capacity+' لاعبين • '+(r.inMatch?'داخل المعركة':'بانتظار اللاعبين');info.append(title,sub);const btn=document.createElement('button');btn.textContent=r.inMatch?'دخول العالم':'انضمام';btn.disabled=r.count>=r.capacity;btn.onclick=()=>onlineSocket.emit('room:join',{roomId:r.id,name:onlineNameEl.value.trim()||'جندي'});el.append(info,btn);roomListEl.append(el);}}
 function renderOnlinePlayers(room){const list=document.getElementById('online-player-list');list.innerHTML='';const cap=room.capacity||({ '1v1':2,'2v2':4,'2v3':5 }[room.mode]);document.getElementById('online-player-count').textContent=room.players.length+'/'+cap;for(const p of room.players){const row=document.createElement('div');row.className='online-player';const dot=document.createElement('span');dot.className='online-dot';dot.style.background=p.team==='blue'?'#3b82f6':'#ef4444';const label=document.createElement('span');label.textContent=p.name+(p.id===room.hostId?' ★':'')+(p.ready?' — جاهز':' — ينتظر');row.append(dot,label);list.append(row);}const start=document.getElementById('online-start-btn');start.disabled=!onlineIsHost||room.players.length!==cap||!room.players.every(p=>p.ready);onlineSetHint(start.disabled?'يجب اكتمال العدد واستعداد جميع اللاعبين قبل البدء':'جميع اللاعبين جاهزون — ابدأ المعركة');}
 function updateRemoteRpgProjectiles(dt){
-  for(let i=remoteRpgProjectiles.length-1;i>=0;i--){const p=remoteRpgProjectiles[i];p.age+=dt;p.mesh.position.addScaledVector(p.velocity,dt);p.mesh.lookAt(p.mesh.position.clone().add(p.velocity));if(p.age>=p.maxAge){scene.remove(p.mesh);disposeObject3D(p.mesh);remoteRpgProjectiles.splice(i,1);}}
+  for(let i=remoteRpgProjectiles.length-1;i>=0;i--){
+    const p=remoteRpgProjectiles[i];p.age+=dt;p.smokeTimer=(p.smokeTimer||0)-dt;
+    p.mesh.position.addScaledVector(p.velocity,dt);p.mesh.lookAt(p.mesh.position.clone().add(p.velocity));
+    if(p.smokeTimer<=0){p.smokeTimer=0.075;spawnWeaponSmokePuff(p.mesh.position.clone(),p.velocity.clone().normalize().multiplyScalar(-1.1).add(new THREE.Vector3(0,.35,0)),.22,.85,false,-.25);}
+    if(p.age>=p.maxAge){scene.remove(p.mesh);disposeObject3D(p.mesh);remoteRpgProjectiles.splice(i,1);}
+  }
 }
 function spawnRemoteRpgProjectile(d){
   if(!d)return;
@@ -1486,12 +1563,12 @@ function spawnRemoteRpgProjectile(d){
   if(![origin.x,origin.y,origin.z,direction.x,direction.y,direction.z].every(Number.isFinite)||direction.lengthSq()<0.01)return;
   if(id)seenRemoteShotIds.add(id);
   direction.normalize();
-  const age=Math.max(0,Math.min(3,(Date.now()-(Number(d.at)||Date.now()))/1000));
-  if(age>=3)return;
+  const age=Math.max(0,Math.min(3.5,Number.isFinite(d.age)?d.age:(Date.now()-(Number(d.at)||Date.now()))/1000));
+  if(age>=3.5)return;
   const rocket=createRpgProjectileMesh(),velocity=direction.multiplyScalar(72);
-  rocket.position.copy(origin).addScaledVector(velocity,age);
+  rocket.position.copy(d.pos&&[d.pos.x,d.pos.y,d.pos.z].every(Number.isFinite)?new THREE.Vector3(d.pos.x,d.pos.y,d.pos.z):origin.clone().addScaledVector(velocity,age));
   rocket.lookAt(rocket.position.clone().add(velocity));scene.add(rocket);
-  remoteRpgProjectiles.push({id,mesh:rocket,velocity,age,maxAge:3.0});
+  remoteRpgProjectiles.push({id,mesh:rocket,velocity,age,maxAge:3.5});
 }
 function createRemoteActors(players){for(const p of players){if(p.id!==onlineMyId)makeRemoteActor(p);} }
 function makeRemoteActor(p){
@@ -1536,6 +1613,7 @@ function updateRemoteActor(p){
 function removeRemoteActor(id){const m=remoteActors.get(id);if(m){scene.remove(m);m.traverse(o=>{if(o.isMesh){o.geometry?.dispose();if(Array.isArray(o.material))o.material.forEach(x=>x.dispose());else o.material?.dispose();}});remoteActors.delete(id);}}
 function receiveRemoteNuclearPlatform(d){
   if(!d||![d.x,d.y,d.z].every(Number.isFinite))return;
+  if(Number.isFinite(d.hp))launchPad.userData.hammerHP=d.hp;
   const unchanged=isPadPlaced&&Math.abs(padAnchorPos.x-d.x)<0.01&&Math.abs(padAnchorPos.y-d.y)<0.01&&Math.abs(padAnchorPos.z-d.z)<0.01;
   if(unchanged)return;
   padAnchorPos.set(d.x,d.y,d.z);launchPad.position.copy(padAnchorPos);launchPad.visible=true;
@@ -1544,15 +1622,124 @@ function receiveRemoteNuclearPlatform(d){
 }
 function reconcileBuildsFromServer(builds){
   if(!Array.isArray(builds))return;
-  for(const b of builds)receiveRemoteBuild(b);
+  for(const b of builds){
+    receiveRemoteBuild(b);
+    const st=builtStructures.find(v=>v.netId===b.id);
+    if(st&&st.type==='door')st.isOpen=!!b.isOpen;
+    const mo=placedMortars.find(v=>v.netId===b.id);if(mo&&Number.isFinite(b.hp)){mo.hp=b.hp;mo.mesh.scale.setScalar(Math.pow(.94,3-b.hp));}
+  }
   const ids=new Set(builds.map(b=>b&&b.id).filter(Boolean));
   for(let i=builtStructures.length-1;i>=0;i--){
     const st=builtStructures[i];
     if(st.netId&&!ids.has(st.netId)){scene.remove(st.mesh);disposeObject3D(st.mesh);builtStructures.splice(i,1);}
   }
+  for(let i=placedMortars.length-1;i>=0;i--){
+    const mo=placedMortars[i];
+    if(mo.netId&&!ids.has(mo.netId)){scene.remove(mo.mesh);disposeObject3D(mo.mesh);placedMortars.splice(i,1);if(activeMortar===mo){activeMortar=null;if(placeMode==='mortar_active')exitPlaceMode();}}
+  }
+  reindexPlacedMortars();
+}
+function applyCanonicalTerrainMutations(data){
+  if(!Array.isArray(data.terrainMutations))return;
+  let changed=false;
+  for(const m of data.terrainMutations){
+    if(!m||!m.id||![m.x,m.y,m.z,m.radius,m.depth].every(Number.isFinite))continue;
+    if(m.kind==='rpg'&&seenWorldExplosionIds.has(m.id))continue;
+    if(m.kind==='nuclear'&&seenNuclearDetonationIds.has(m.id))continue;
+    if((m.kind==='mortar'||m.kind==='dig')&&seenEnvironmentEventIds.has(m.id))continue;
+    const age=m.at?Date.now()-m.at:Infinity;
+    const center=new THREE.Vector3(m.x,m.y,m.z);
+    if(age<4500){
+      if(m.kind==='rpg')launchFlyingTreesAndRocksFromBlast(center,18.0,12);
+      else if(m.kind==='mortar')launchFlyingTreesAndRocksFromBlast(center,5.5,6);
+      else if(m.kind==='nuclear'){triggerTreeBlastPhysics(center);launchFlyingTreesAndRocksFromBlast(center,34.0,30);}
+    }
+    blastTrenches.push({x:m.x,z:m.z,y:m.y,outerR:m.radius,depth:m.depth,progress:1,targetProgress:1,netId:m.id});
+    if(m.kind==='rpg')seenWorldExplosionIds.add(m.id);
+    else if(m.kind==='nuclear'){
+      seenNuclearDetonationIds.add(m.id);
+      if(age<12000)startDetonationAt(center);
+    }else seenEnvironmentEventIds.add(m.id);
+    changed=true;
+  }
+  if(changed){terrainRefreshTimer=0;refreshThickTerrainGeometry();}
+}
+
+function applyCanonicalEnvironmentState(data){
+  if(data.streamedTreeStates&&typeof data.streamedTreeStates==='object'){
+    for(const [key,state] of Object.entries(data.streamedTreeStates)){
+      if(!state)continue;
+      remoteStreamedTreeStates.set(String(key),{hp:Number.isFinite(state.hp)?state.hp:0,destroyed:!!state.destroyed});
+      const tree=worldTrees.find(t=>t.streamed&&String(t.seed)===String(key));
+      if(tree){tree.hp=state.hp;if(state.destroyed){tree.destroyed=true;tree.mesh.visible=false;}}
+    }
+  }
+  if(Array.isArray(data.treeStates)){
+    for(let i=0;i<Math.min(data.treeStates.length,worldTrees.length);i++){
+      const state=data.treeStates[i],tree=worldTrees[i];if(!state||!tree)continue;
+      tree.hp=Number.isFinite(state.hp)?state.hp:tree.hp;
+      if(state.destroyed&&!tree.destroyed){tree.destroyed=true;tree.mesh.visible=false;}
+    }
+  }
+  if(Array.isArray(data.rockStates)){
+    for(let i=0;i<Math.min(data.rockStates.length,worldRocks.length);i++){
+      const state=data.rockStates[i],rock=worldRocks[i];if(!state||!rock)continue;
+      rock.hp=Number.isFinite(state.hp)?state.hp:rock.hp;
+      rock.mesh.scale.setScalar(Number.isFinite(state.scale)?state.scale:Math.pow(.88,Math.max(0,4-rock.hp)));
+      if(state.broken&&!rock.broken){rock.broken=true;rock.mesh.visible=false;}
+    }
+  }
+}
+
+function emitTreeDamageEvent(tree,hp,destroyed,tool='rifle'){
+  if(!tree)return;
+  if(tree.streamed){
+    emitWorldEnvironmentEvent({type:'tree-damage',treeKey:String(tree.seed),cellX:tree.cellX,cellZ:tree.cellZ,treeN:tree.treeN,x:tree.basePos.x,z:tree.basePos.z,scale:tree.scale,hp,destroyed,tool});
+  }else{
+    emitWorldEnvironmentEvent({type:'tree-damage',index:worldTrees.indexOf(tree),hp,destroyed,tool});
+  }
+}
+
+function emitWorldEnvironmentEvent(payload){
+  if(onlineSocket?.connected&&onlineRoomId&&onlineStarted) onlineSocket.emit('world:environment',{roomId:onlineRoomId,...payload});
+}
+function applyRemoteEnvironmentEvent(ev){
+  if(!ev||!ev.id||seenEnvironmentEventIds.has(ev.id))return;
+  seenEnvironmentEventIds.add(ev.id);
+  if(ev.source===onlineMyId && ev.type!=='mortar-impact' && ev.type!=='dig')return;
+  if(ev.type==='tree-damage' && ev.treeKey!==undefined){
+    const state={hp:Number.isFinite(ev.hp)?ev.hp:0,destroyed:!!ev.destroyed};
+    remoteStreamedTreeStates.set(String(ev.treeKey),state);
+    const tr=worldTrees.find(t=>t.streamed&&String(t.seed)===String(ev.treeKey));
+    if(tr){tr.hp=state.hp;if(state.destroyed){tr.destroyed=true;tr.mesh.visible=false;}}
+  }else if(ev.type==='tree-damage' && Number.isInteger(ev.index)){
+    const tr=worldTrees[ev.index]; if(!tr)return;
+    tr.hp=Number.isFinite(ev.hp)?ev.hp:tr.hp;
+    if(ev.destroyed&&!tr.destroyed){tr.destroyed=true;tr.mesh.visible=false;}
+  }else if(ev.type==='rock-damage' && Number.isInteger(ev.index)){
+    const rk=worldRocks[ev.index]; if(!rk)return;
+    rk.hp=Number.isFinite(ev.hp)?ev.hp:rk.hp;
+    rk.mesh.scale.setScalar(Number.isFinite(ev.scale)?ev.scale:Math.pow(ev.tool==='rifle'?.95:.88,Math.max(0,4-rk.hp)));
+    if(ev.broken&&!rk.broken){rk.broken=true;rk.mesh.visible=false;}
+  }else if(ev.type==='mortar-impact' && ev.position && [ev.position.x,ev.position.y,ev.position.z].every(Number.isFinite)){
+    if(ev.projectileId){for(let i=remoteMortarShells.length-1;i>=0;i--){const q=remoteMortarShells[i];if(q.id===ev.projectileId){scene.remove(q.mesh);disposeObject3D(q.mesh);remoteMortarShells.splice(i,1);}}}
+    impactMortarShell(new THREE.Vector3(ev.position.x,ev.position.y,ev.position.z));
+  }else if(ev.type==='dig' && ev.position && [ev.position.x,ev.position.y,ev.position.z].every(Number.isFinite)){
+    blastTrenches.push({x:ev.position.x,z:ev.position.z,y:ev.position.y,outerR:Math.max(1,Math.min(30,ev.radius||4.2)),depth:Math.max(.2,Math.min(15,ev.depth||1.35)),progress:1,targetProgress:1});
+    terrainRefreshTimer=0;refreshThickTerrainGeometry();
+  }
 }
 function receiveRemoteBuild(d){
   if(!d||!['wall','roof','roof_square','door','block','mortar'].includes(d.type)||!Number.isFinite(d.x)||!Number.isFinite(d.z))return;
+  if(d.type==='mortar'){
+    const existing=placedMortars.find(m=>m.netId===d.id);
+    if(existing){if(Number.isFinite(d.hp))existing.hp=d.hp;return;}
+    const localMortar=placedMortars.find(m=>!m.netId&&Math.abs(m.pos.x-d.x)<0.3&&Math.abs(m.pos.y-d.y)<0.3&&Math.abs(m.pos.z-d.z)<0.3);
+    if(localMortar){localMortar.netId=d.id;localMortar.hp=Number.isFinite(d.hp)?d.hp:3;return;}
+    const mesh=createMortarMesh(false);mesh.position.set(d.x,d.y||baseGroundY,d.z);mesh.rotation.y=Number(d.yaw)||0;scene.add(mesh);
+    const mortar={mesh,pos:mesh.position.clone(),recoil:0,hp:Number.isFinite(d.hp)?d.hp:3,netId:d.id};
+    placedMortars.push(mortar);mesh.userData.mortarIndex=placedMortars.length-1;return;
+  }
   if(builtStructures.some(s=>s.netId===d.id))return;
   const localMatch=builtStructures.find(s=>!s.netId&&s.type===d.type&&Math.abs(s.pos.x-d.x)<0.3&&Math.abs(s.pos.y-d.y)<0.3&&Math.abs(s.pos.z-d.z)<0.3);
   if(localMatch){localMatch.netId=d.id;return;}
@@ -1561,13 +1748,15 @@ function receiveRemoteBuild(d){
   else if(d.type==='roof')mesh=createWoodenRoofMesh(false);
   else if(d.type==='roof_square')mesh=createSquareRoofMesh(false);
   else if(d.type==='door')mesh=createWoodenDoorMesh(false);
-  else if(d.type==='mortar')mesh=createMortarMesh(false);
   else {const prev=selectedBlockColor;selectedBlockColor=d.color||'white';mesh=createStoneBlockMesh(false);selectedBlockColor=prev;}
   mesh.position.set(d.x,d.y||baseGroundY,d.z);mesh.rotation.y=Number(d.yaw)||0;scene.add(mesh);
-  builtStructures.push({type:d.type,mesh,pos:mesh.position.clone(),isOpen:false,openProgress:0,netId:d.id});
+  builtStructures.push({type:d.type,mesh,pos:mesh.position.clone(),isOpen:!!d.isOpen,openProgress:d.isOpen?1:0,netId:d.id,hp:Number.isFinite(d.hp)?d.hp:undefined});
 }
 function emitOnlineBuild(type,pos,yaw,color){
   if(onlineSocket?.connected&&onlineRoomId&&onlineStarted)onlineSocket.emit('world:build',{roomId:onlineRoomId,type,x:pos.x,y:pos.y,z:pos.z,yaw:yaw||0,color:color||'white'});
+}
+function emitOnlineRemoveBuild(st){
+  if(onlineSocket?.connected&&onlineRoomId&&onlineStarted&&st)onlineSocket.emit('world:remove-build',{roomId:onlineRoomId,id:st.netId||undefined,type:st.type,x:st.pos.x,z:st.pos.z});
 }
 function showOnlineSection(section){
   const create=section==='create';
@@ -1588,7 +1777,7 @@ document.getElementById('online-ready-btn').onclick=()=>{if(!onlineRoomId)return
 document.getElementById('online-start-btn').onclick=()=>{if(onlineRoomId)onlineSocket.emit('match:start',{roomId:onlineRoomId});};
 document.getElementById('online-leave-btn').onclick=()=>{if(onlineSocket&&onlineRoomId)onlineSocket.emit('room:leave',{roomId:onlineRoomId});onlineRoomId=null;onlineReconnectRoomId=null;onlineWorldRevision=-1;document.getElementById('online-lobby-room').style.display='none';onlineSocket?.emit('rooms:list');};
 document.getElementById('online-return-btn').onclick=()=>{document.getElementById('online-match-end').style.display='none';if(onlineSocket&&onlineRoomId)onlineSocket.emit('match:return',{roomId:onlineRoomId});};
-setInterval(()=>{if(onlineSocket?.connected&&onlineRoomId&&onlineStarted&&!isPlayerDead){onlineSocket.emit('player:move',{roomId:onlineRoomId,x:playerGroup.position.x,y:playerGroup.position.y,z:playerGroup.position.z,yaw:playerYaw});}},50);
+setInterval(()=>{if(onlineSocket?.connected&&onlineRoomId&&onlineStarted&&!isPlayerDead){onlineSocket.emit('player:move',{roomId:onlineRoomId,x:playerGroup.position.x,y:playerGroup.position.y,z:playerGroup.position.z,yaw:playerYaw,walkSensitivity,moveSensitivity});}},50);
 
 
 
@@ -2115,13 +2304,16 @@ function seededForestRandom(seed){
   const v=Math.sin(seed*127.1+311.7)*43758.5453;
   return v-Math.floor(v);
 }
-function addStreamedTree(x,z,scale,seed){
+function addStreamedTree(x,z,scale,seed,cellX,cellZ,treeN){
   const mesh=createTree(scale);
   mesh.position.set(x,getTerrainSurfaceHeight(x,z),z);
   mesh.frustumCulled=false;
   mesh.userData.treeIndex=worldTrees.length;
   treesGroup.add(mesh);
-  worldTrees.push({mesh,scale,basePos:new THREE.Vector3(x,baseGroundY,z),hp:4,destroyed:false,streamed:true,seed});
+  const tree={mesh,scale,basePos:new THREE.Vector3(x,baseGroundY,z),hp:4,destroyed:false,streamed:true,seed,cellX,cellZ,treeN};
+  const state=remoteStreamedTreeStates.get(String(seed));
+  if(state){tree.hp=state.hp;tree.destroyed=!!state.destroyed;if(tree.destroyed)mesh.visible=false;}
+  worldTrees.push(tree);
 }
 function updateStreamingForest(dt){
   forestStreamTimer-=dt;
@@ -2139,9 +2331,12 @@ function updateStreamingForest(dt){
       const a=seededForestRandom(seed+n*17), b=seededForestRandom(seed+n*31+9);
       let x=gx*cellSize+(a-.5)*78;
       let z=gz*cellSize+(b-.5)*78;
-      if(Math.hypot(x-playerGroup.position.x,z-playerGroup.position.z)<22){x+=Math.sign(x-playerGroup.position.x||1)*27;z+=Math.sign(z-playerGroup.position.z||1)*27;}
+      if(Math.hypot(x-gx*cellSize,z-gz*cellSize)<22){
+        const angle=seededForestRandom(seed+n*59+5)*Math.PI*2;
+        x=gx*cellSize+Math.cos(angle)*27;z=gz*cellSize+Math.sin(angle)*27;
+      }
       const sc=0.82+seededForestRandom(seed+n*43+3)*0.58;
-      addStreamedTree(x,z,sc,seed+n);
+      addStreamedTree(x,z,sc,seed+n,gx,gz,n);
     }
   }
   for(const tr of worldTrees){
@@ -2563,6 +2758,7 @@ function fireRifleShot(){
         spawnCollectibleItem('stone', rk.pos, 3, 1.3);
         status.textContent = 'تحطمت الصخرة بإطلاق الرشاش — اقترب لجمع الصخور';
       }
+      emitWorldEnvironmentEvent({type:'rock-damage',index:worldRocks.indexOf(rk),hp:rk.hp,broken:rk.broken,tool:'rifle'});
     }
 
     const animalHit=findFarmAnimalFromObject(h.object);
@@ -2577,6 +2773,7 @@ function fireRifleShot(){
         spawnCollectibleItem('wood', tr.basePos, 3, 1.3);
         status.textContent = 'سقطت الشجرة بإطلاق الرشاش — اقترب لجمع الخشب';
       }
+      emitTreeDamageEvent(tr,tr.hp,tr.destroyed,'rifle');
     }
   } else {
     spawnBulletTracerBeam(muzzleWorld, aimTargetPt);
@@ -2611,7 +2808,6 @@ function createRpgProjectileMesh(){
 
 function launchRpgRocketTowards(targetPoint){
   if(isPlayerDead || isReloading || rpgCooldown > 0) return;
-  if(onlineSocket?.connected && onlineRoomId && onlineStarted){const r=getCenterAimRay(raycaster);onlineSocket.emit('player:shoot',{roomId:onlineRoomId,weapon:'rpg',ox:r.origin.x,oy:r.origin.y,oz:r.origin.z,dx:r.direction.x,dy:r.direction.y,dz:r.direction.z});onlineSocket.emit('player:action',{roomId:onlineRoomId,action:'fire',weapon:'rpg'});}
   rpgCooldown = 0.75;
 
   const startPos = getRpgMuzzleWorldPoint();
@@ -2622,6 +2818,10 @@ function launchRpgRocketTowards(targetPoint){
     dir.copy(getCenterAimRay(raycaster).direction);
   }
   dir.normalize();
+  if(onlineSocket?.connected && onlineRoomId && onlineStarted){
+    onlineSocket.emit('player:shoot',{roomId:onlineRoomId,weapon:'rpg',ox:startPos.x,oy:startPos.y,oz:startPos.z,dx:dir.x,dy:dir.y,dz:dir.z,tx:dest.x,ty:dest.y,tz:dest.z});
+    onlineSocket.emit('player:action',{roomId:onlineRoomId,action:'fire',weapon:'rpg'});
+  }
 
   const rocketMesh = createRpgProjectileMesh();
   rocketMesh.position.copy(startPos);
@@ -2725,6 +2925,14 @@ function detonateRpgStrongAt(hitPos){
       builtStructures.splice(i, 1);
     }
   }
+  for(let i=placedMortars.length-1;i>=0;i--){
+    const mo=placedMortars[i];
+    if(mo&&mo.mesh&&mo.pos.distanceTo(hitPos)<=strongRadius){
+      scene.remove(mo.mesh);disposeObject3D(mo.mesh);placedMortars.splice(i,1);
+      if(activeMortar===mo){activeMortar=null;if(placeMode==='mortar_active')exitPlaceMode();}
+    }
+  }
+  reindexPlacedMortars();
 
   blastTrenches.push({
     x: hitPos.x,
@@ -2781,8 +2989,7 @@ function updateRpgProjectiles(dt){
       scene.remove(pr.mesh);
       disposeObject3D(pr.mesh);
       activeRpgProjectiles.splice(i, 1);
-      if(onlineSocket?.connected&&onlineRoomId&&onlineStarted)onlineSocket.emit('world:explosion',{roomId:onlineRoomId,x:impactPt.x,y:impactPt.y,z:impactPt.z});
-      detonateRpgStrongAt(impactPt);
+      if(!(onlineSocket?.connected&&onlineRoomId&&onlineStarted))detonateRpgStrongAt(impactPt);
       continue;
     }
 
@@ -2936,6 +3143,7 @@ function spawnCollectibleItem(kind, pos, amount, spreadBoost){
 function hitRockWithHammer(rock){
   if(!rock || rock.broken) return;
   rock.hp -= 1;
+  emitWorldEnvironmentEvent({type:'rock-damage',index:worldRocks.indexOf(rock),hp:rock.hp,broken:rock.hp<=0,tool:'hammer'});
   rock.mesh.scale.multiplyScalar(0.88);
   groundShakeIntensity = Math.max(groundShakeIntensity, 0.25);
 
@@ -2955,6 +3163,7 @@ function hitRockWithHammer(rock){
 function hitTreeWithHammer(treeObj){
   if(!treeObj || treeObj.destroyed) return;
   treeObj.hp -= 1;
+  emitTreeDamageEvent(treeObj,treeObj.hp,treeObj.hp<=0,'hammer');
   groundShakeIntensity = Math.max(groundShakeIntensity, 0.22);
   spawnCollectibleItem('wood', treeObj.basePos, 2, 1.1);
 
@@ -2972,6 +3181,7 @@ function hitTreeWithHammer(treeObj){
 function demolishStructureWithHammer(stIndex){
   const st = builtStructures[stIndex];
   if(!st) return;
+  emitOnlineRemoveBuild(st);
   scene.remove(st.mesh);
   disposeObject3D(st.mesh);
   builtStructures.splice(stIndex, 1);
@@ -3211,6 +3421,38 @@ function updateMortarAiming(dt){
   pivot.lookAt(target);
 }
 
+function createMortarShellProjectileMesh(){
+  const shell=new THREE.Group();
+  const shellMat=new THREE.MeshStandardMaterial({color:0x26332d,roughness:0.58,metalness:0.5});
+  const body=new THREE.Mesh(new THREE.CylinderGeometry(0.13,0.18,0.62,8),shellMat);
+  body.rotation.x=Math.PI/2; shell.add(body);
+  const nose=new THREE.Mesh(new THREE.ConeGeometry(0.14,0.28,8),new THREE.MeshStandardMaterial({color:0x9ca3af,metalness:0.55,roughness:0.4}));
+  nose.rotation.x=-Math.PI/2; nose.position.z=0.42; shell.add(nose);
+  return shell;
+}
+function spawnRemoteMortarShell(data){
+  if(!data||!data.id||seenRemoteMortarIds.has(data.id))return;
+  const origin=data.origin||data.pos,velocity=data.velocity,dest=data.dest;
+  if(!origin||!velocity||!dest||![origin.x,origin.y,origin.z,velocity.x,velocity.y,velocity.z,dest.x,dest.y,dest.z].every(Number.isFinite))return;
+  const age=Math.max(0,Math.min(7,Number.isFinite(data.age)?data.age:(Date.now()-(Number(data.at)||Date.now()))/1000));
+  if(age>=7)return;
+  const mesh=createMortarShellProjectileMesh();
+  const pos=data.pos?new THREE.Vector3(data.pos.x,data.pos.y,data.pos.z):new THREE.Vector3(origin.x+velocity.x*age,origin.y+velocity.y*age-8.75*age*age,origin.z+velocity.z*age);
+  mesh.position.copy(pos);
+  const currentVelocity=new THREE.Vector3(velocity.x,velocity.y,velocity.z);
+  mesh.lookAt(pos.clone().add(currentVelocity));scene.add(mesh);
+  seenRemoteMortarIds.add(data.id);
+  remoteMortarShells.push({id:data.id,mesh,pos,velocity:currentVelocity,dest:new THREE.Vector3(dest.x,dest.y,dest.z),age,smokeTimer:0});
+}
+function updateRemoteMortarShells(dt){
+  for(let i=remoteMortarShells.length-1;i>=0;i--){
+    const q=remoteMortarShells[i];q.age+=dt;q.smokeTimer-=dt;q.velocity.y-=17.5*dt;q.pos.addScaledVector(q.velocity,dt);
+    q.mesh.position.copy(q.pos);q.mesh.lookAt(q.pos.clone().add(q.velocity));
+    if(q.smokeTimer<=0){q.smokeTimer=.06;spawnWeaponSmokePuff(q.pos.clone(),q.velocity.clone().normalize().multiplyScalar(-1.2),.22,.8,false,-.2);}
+    if(q.age>7){scene.remove(q.mesh);disposeObject3D(q.mesh);remoteMortarShells.splice(i,1);}
+  }
+}
+
 function fireMortarShell(){
   if(!activeMortar || mortarCooldown>0 || isPlayerDead) return;
   mortarCooldown=1.55;
@@ -3222,12 +3464,10 @@ function fireMortarShell(){
   const flight=Math.max(0.72,distance/29);
   const gravity=17.5;
   const velocity=new THREE.Vector3(horizontal.x*29,(dest.y-start.y+0.5*gravity*flight*flight)/flight,horizontal.z*29);
-  const shell=new THREE.Group();
-  const shellMat=new THREE.MeshStandardMaterial({color:0x26332d,roughness:0.58,metalness:0.5});
-  const body=new THREE.Mesh(new THREE.CylinderGeometry(0.13,0.18,0.62,8),shellMat);
-  body.rotation.x=Math.PI/2; shell.add(body);
-  const nose=new THREE.Mesh(new THREE.ConeGeometry(0.14,0.28,8),new THREE.MeshStandardMaterial({color:0x9ca3af,metalness:0.55,roughness:0.4}));
-  nose.rotation.x=-Math.PI/2; nose.position.z=0.42; shell.add(nose);
+  if(onlineSocket?.connected&&onlineRoomId&&onlineStarted){
+    onlineSocket.emit('mortar:fire',{roomId:onlineRoomId,start:{x:start.x,y:start.y,z:start.z},target:{x:dest.x,y:dest.y,z:dest.z}});
+  }
+  const shell=createMortarShellProjectileMesh();
   shell.position.copy(start); shell.lookAt(start.clone().add(velocity)); scene.add(shell);
   activeMortarShells.push({mesh:shell,pos:start.clone(),vel:velocity,dest:dest.clone(),age:0,smokeTimer:0});
   activeMortar.recoil=0.62;
@@ -3269,7 +3509,7 @@ function impactMortarShell(pos){
   }
   for(let i=placedMortars.length-1;i>=0;i--){
     const mo=placedMortars[i];
-    if(mo && mo.mesh && mo.mesh.visible && mo.pos.distanceTo(pos)<2.6){
+    if(mo && mo.mesh && mo.mesh.visible && mo.pos.distanceTo(pos)<4.2){
       scene.remove(mo.mesh); disposeObject3D(mo.mesh); placedMortars.splice(i,1); reindexPlacedMortars();
       if(activeMortar===mo){activeMortar=null;if(placeMode==='mortar_active')exitPlaceMode();}
     }
@@ -3300,7 +3540,9 @@ function updateMortarShells(dt){
     const floor=getTerrainSurfaceHeight(next.x,next.z)+0.16;
     if(next.y<=floor || next.distanceTo(sh.dest)<Math.max(0.8,sh.vel.length()*dt) || sh.age>7){
       const impact=next.y<=floor?new THREE.Vector3(next.x,floor,next.z):next;
-      scene.remove(sh.mesh); disposeObject3D(sh.mesh); activeMortarShells.splice(i,1); impactMortarShell(impact); continue;
+      scene.remove(sh.mesh); disposeObject3D(sh.mesh); activeMortarShells.splice(i,1);
+      if(!(onlineSocket?.connected&&onlineRoomId&&onlineStarted))impactMortarShell(impact);
+      continue;
     }
     sh.pos.copy(next); sh.mesh.position.copy(next); sh.mesh.lookAt(next.clone().add(sh.vel));
   }
@@ -4665,12 +4907,22 @@ function destroyStructuresInBlast(center){
       builtStructures.splice(i, 1);
     }
   }
+  for(let i=placedMortars.length-1;i>=0;i--){
+    const mo=placedMortars[i];
+    if(mo&&mo.mesh&&mo.pos.distanceTo(center)<=blastRadius){
+      scene.remove(mo.mesh);disposeObject3D(mo.mesh);placedMortars.splice(i,1);
+      if(activeMortar===mo){activeMortar=null;if(placeMode==='mortar_active')exitPlaceMode();}
+    }
+  }
+  reindexPlacedMortars();
 }
 
 function excavateTrenchAndDestroyBlocks(center){
   destroyStructuresInBlast(center);
   spawnMultiStageCraterAndEffects(center);
   triggerTreeBlastPhysics(center);
+  // Nuclear blast also throws a bounded set of rocks, matching the server's canonical destruction state.
+  launchFlyingTreesAndRocksFromBlast(center,34.0,30);
 }
 
 function isFireRole(role){
@@ -4951,15 +5203,21 @@ function setInnerRetractingDoors(openRatio){
   }
 }
 
-function beginLaunchSequence(targetPt){
+function beginLaunchSequence(targetPt, elapsedSeconds=0){
   if(missilePhase !== 'idle' || !isPadPlaced) return;
   missileEnd.set(targetPt.x, targetPt.y, targetPt.z);
   targetMarker.position.copy(missileEnd); targetMarker.visible=true;
   missileStart.set(padAnchorPos.x, padAnchorPos.y + 0.72, padAnchorPos.z);
   const distXZ=Math.hypot(missileEnd.x - missileStart.x, missileEnd.z - missileStart.z);
   missileHoverPos.set(missileEnd.x, Math.max(42, distXZ*0.42 + 28), missileEnd.z);
-  missilePhase='opening'; phaseTimer=0;
-  parkedMissile.visible=true; parkedMissile.position.set(padAnchorPos.x, padAnchorPos.y - 0.35, padAnchorPos.z);
+  const elapsed=Math.max(0,Math.min(6.29,Number(elapsedSeconds)||0));
+  if(elapsed<0.95){missilePhase='opening';phaseTimer=elapsed;}
+  else if(elapsed<3.8){missilePhase='rising_slow';phaseTimer=elapsed-0.95;}
+  else if(elapsed<5.15){missilePhase='transit';phaseTimer=elapsed-3.8;}
+  else {missilePhase='diving';phaseTimer=elapsed-5.15;}
+  parkedMissile.visible=missilePhase==='opening';
+  parkedMissile.position.set(padAnchorPos.x, padAnchorPos.y - 0.35, padAnchorPos.z);
+  missileMesh.visible=missilePhase!=='opening';
   groundShakeIntensity=0.35;
   status.textContent='فتح أبواب المنصة المصغرة وانطلاق الصاروخ...';
 }
@@ -5026,9 +5284,14 @@ function updateMissileSequence(rawDt){
     if(missilePlumeTimer >= (isMobile ? 0.055 : 0.04)){ missilePlumeTimer=0; emitMissileNozzlePlume(missileMesh); }
     if(p >= 1){
       missilePhase='idle'; missileMesh.visible=false; targetMarker.visible=false; waitingForGroundPick=false;
-      groundShakeIntensity=1.55;
-      excavateTrenchAndDestroyBlocks(missileEnd);
-      startDetonationAt(missileEnd);
+      if(onlineSocket?.connected&&onlineRoomId&&onlineStarted){
+        missilePhase='awaiting_server';
+        status.textContent='وصل الصاروخ إلى الهدف — بانتظار تأكيد التفجير من السيرفر';
+      }else{
+        groundShakeIntensity=1.55;
+        excavateTrenchAndDestroyBlocks(missileEnd);
+        startDetonationAt(missileEnd);
+      }
     }
   }
 }
@@ -5474,8 +5737,11 @@ if(nuclearTargetConfirm) nuclearTargetConfirm.addEventListener('click',()=>{
   closeNuclearTargetScreen();
   selectedTarget.copy(chosen);
   targetMarker.position.copy(chosen); targetMarker.visible=true;
-  if(onlineSocket?.connected&&onlineRoomId&&onlineStarted)onlineSocket.emit('nuclear:launch',{roomId:onlineRoomId,target:{x:chosen.x,y:chosen.y,z:chosen.z},platform:{x:padAnchorPos.x,y:padAnchorPos.y,z:padAnchorPos.z}});
-  beginLaunchSequence(chosen);
+  if(onlineSocket?.connected&&onlineRoomId&&onlineStarted){
+    onlineSocket.emit('nuclear:launch',{roomId:onlineRoomId,target:{x:chosen.x,y:chosen.y,z:chosen.z},platform:{x:padAnchorPos.x,y:padAnchorPos.y,z:padAnchorPos.z}});
+  }else{
+    beginLaunchSequence(chosen);
+  }
 });
 
 
@@ -5493,6 +5759,7 @@ function findMortarFromObject(obj){
 function damageMortarWithHammer(mortar){
   if(!mortar || mortar.destroyed) return;
   mortar.hp=(mortar.hp===undefined?3:mortar.hp)-1;
+  if(onlineSocket?.connected&&onlineRoomId&&onlineStarted)onlineSocket.emit('world:damage-build',{roomId:onlineRoomId,id:mortar.netId||undefined,x:mortar.pos.x,z:mortar.pos.z});
   mortar.mesh.scale.multiplyScalar(0.94);
   groundShakeIntensity=Math.max(groundShakeIntensity,0.28);
   if(mortar.hp<=0){
@@ -5510,6 +5777,7 @@ function damageMortarWithHammer(mortar){
 function damageNuclearPadWithHammer(){
   if(!isPadPlaced || !launchPad.visible) return;
   launchPad.userData.hammerHP=(launchPad.userData.hammerHP===undefined?5:launchPad.userData.hammerHP)-1;
+  if(onlineSocket?.connected&&onlineRoomId&&onlineStarted)onlineSocket.emit('nuclear:damage-platform',{roomId:onlineRoomId});
   groundShakeIntensity=Math.max(groundShakeIntensity,0.4);
   if(launchPad.userData.hammerHP<=0){
     launchPad.visible=false; parkedMissile.visible=false; missileMesh.visible=false;
@@ -5634,6 +5902,7 @@ renderer.domElement.addEventListener('pointerup', (e)=>{
     parkedMissile.position.set(padAnchorPos.x, padAnchorPos.y - 0.9, padAnchorPos.z);
     parkedMissile.visible = false;
     isPadPlaced = true;
+    launchPad.userData.hammerHP=5;
     if(onlineSocket?.connected&&onlineRoomId&&onlineStarted)onlineSocket.emit('nuclear:platform',{roomId:onlineRoomId,x:padAnchorPos.x,y:padAnchorPos.y,z:padAnchorPos.z});
     exitPlaceMode();
     waitingForGroundPick = true;
@@ -5747,6 +6016,7 @@ renderer.domElement.addEventListener('pointerup', (e)=>{
   if(stIdx !== -1 && builtStructures[stIdx].type === 'door'){
     const doorObj = builtStructures[stIdx];
     doorObj.isOpen = !doorObj.isOpen;
+    if(onlineSocket?.connected&&onlineRoomId&&onlineStarted)onlineSocket.emit('world:door',{roomId:onlineRoomId,id:doorObj.netId||undefined,x:doorObj.pos.x,z:doorObj.pos.z,isOpen:doorObj.isOpen});
     status.textContent = doorObj.isOpen ? 'تم فتح الباب الخشبي' : 'تم إغلاق الباب الخشبي';
     return;
   }
@@ -5891,6 +6161,7 @@ function updatePlayerAndCamera(dt){
       if(!isGrounded && impactSpeed>14 && fallDamageCooldown<=0){
         const fallDamage=impactSpeed>22?4:2;
         damagePlayerHalfHeart('ارتطام قوي بعد السقوط',fallDamage);
+        if(onlineSocket?.connected&&onlineRoomId&&onlineStarted)onlineSocket.emit('player:damage',{roomId:onlineRoomId,cause:'fall',amount:fallDamage*10});
         fallDamageCooldown=1.25;
         groundShakeIntensity=Math.max(groundShakeIntensity,Math.min(.9,impactSpeed*.035));
         status.textContent='ارتطم اللاعب بالأرض وتلقى ضرراً من السقوط';
@@ -6105,6 +6376,7 @@ function animate(now){
   updateBuildingDebris(rawDt);
   updateRpgProjectiles(rawDt);
   updateRemoteRpgProjectiles(rawDt);
+  updateRemoteMortarShells(rawDt);
   updateMortarAiming(rawDt);
   updateNearbyMortarControl();
   updateMortarShells(rawDt);
