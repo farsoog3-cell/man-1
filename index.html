@@ -1345,13 +1345,30 @@ const onlineNameEl=document.getElementById('online-name'), onlineModeEl=document
 const scoreBoardEl=document.getElementById('team-scoreboard');
 function onlineSetHint(t){const el=document.getElementById('online-room-hint');if(el)el.textContent=t;}
 function onlineConnect(){
-  if(onlineSocket && onlineSocket.connected) return;
-  if(!window.io){document.getElementById('online-connection').textContent='تعذر تحميل مكتبة الاتصال';const c=document.getElementById('online-create-connection');if(c)c.textContent='تعذر تحميل مكتبة الاتصال';return;}
-  if(!ONLINE_SERVER_URL || !/^https?:\/\//i.test(ONLINE_SERVER_URL)){const msg='بانتظار إضافة رابط سيرفر MAIN LINE داخل إعدادات اللعبة';document.getElementById('online-connection').textContent=msg;const c=document.getElementById('online-create-connection');if(c)c.textContent=msg;return;}
-  onlineSocket=io(ONLINE_SERVER_URL,{transports:['websocket','polling'],reconnection:true,timeout:12000});
-  onlineSocket.on('connect',()=>{document.getElementById('online-connection').textContent='متصل بالسيرفر';const c=document.getElementById('online-create-connection');if(c)c.textContent='متصل بالسيرفر ✓';onlineSocket.emit('rooms:list');const inviteRoom=new URLSearchParams(location.search).get('room');if(inviteRoom)onlineSocket.emit('room:join',{roomId:inviteRoom,name:onlineNameEl.value.trim()||'جندي'});});
-  onlineSocket.on('disconnect',()=>{document.getElementById('online-connection').textContent='انقطع الاتصال — إعادة المحاولة';const c=document.getElementById('online-create-connection');if(c)c.textContent='انقطع الاتصال — إعادة المحاولة';});
-  onlineSocket.on('connect_error',()=>{document.getElementById('online-connection').textContent='تعذر الاتصال بالسيرفر';const c=document.getElementById('online-create-connection');if(c)c.textContent='تعذر الاتصال بالسيرفر';});
+  // Keep one Socket.IO instance. A disconnected socket reconnects itself;
+  // creating a new instance on every menu tap can leave stale connections behind.
+  if(onlineSocket) return;
+  const setConnectionText=(msg)=>{const a=document.getElementById('online-connection');if(a)a.textContent=msg;const b=document.getElementById('online-create-connection');if(b)b.textContent=msg;};
+  if(!window.io){setConnectionText('تعذر تحميل مكتبة الاتصال — تحقق من الإنترنت');return;}
+  if(!ONLINE_SERVER_URL || !/^https?:\/\//i.test(ONLINE_SERVER_URL)){setConnectionText('رابط السيرفر غير صحيح');return;}
+  setConnectionText('جارٍ الاتصال بالسيرفر...');
+  onlineSocket=io(ONLINE_SERVER_URL,{
+    path:'/socket.io/',
+    // Render/proxy environments are often more reliable with polling first.
+    // Socket.IO will upgrade to WebSocket automatically when supported.
+    transports:['polling','websocket'],
+    upgrade:true,
+    rememberUpgrade:false,
+    reconnection:true,
+    reconnectionAttempts:Infinity,
+    reconnectionDelay:1000,
+    reconnectionDelayMax:5000,
+    timeout:25000,
+    forceNew:false
+  });
+  onlineSocket.on('connect',()=>{setConnectionText('متصل بالسيرفر ✓');onlineSocket.emit('rooms:list');const inviteRoom=new URLSearchParams(location.search).get('room');if(inviteRoom)onlineSocket.emit('room:join',{roomId:inviteRoom,name:onlineNameEl.value.trim()||'جندي'});});
+  onlineSocket.on('disconnect',(reason)=>{setConnectionText('انقطع الاتصال ('+reason+') — إعادة المحاولة');});
+  onlineSocket.on('connect_error',(err)=>{const detail=(err&&err.message)?String(err.message):'خطأ غير معروف';setConnectionText('فشل الاتصال: '+detail);console.error('[MAIN LINE] Socket.IO connect_error:',err);});
   onlineSocket.on('rooms:list',renderOnlineRooms);
   onlineSocket.on('room:joined',data=>{onlineRoomId=data.room.id;onlineMyId=data.player.id;onlineIsHost=data.room.hostId===onlineMyId;onlineMode=data.room.mode;onlineReady=false;onlineMyTeam=(data.room.players.find(p=>p.id===onlineMyId)||{}).team||null;document.getElementById('online-lobby-room').style.display='block';document.getElementById('online-current-room').textContent=data.room.name+' — '+data.room.mode+' — '+data.room.id;document.getElementById('online-start-btn').style.display=onlineIsHost?'inline-block':'none';document.getElementById('online-ready-btn').style.display='inline-block';document.getElementById('online-ready-btn').textContent='أنا جاهز';renderOnlinePlayers(data.room);});
   onlineSocket.on('room:update',room=>{if(room.id!==onlineRoomId)return;onlineIsHost=room.hostId===onlineMyId;document.getElementById('online-start-btn').style.display=onlineIsHost?'inline-block':'none';renderOnlinePlayers(room);});
