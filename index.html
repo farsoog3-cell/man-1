@@ -46,6 +46,7 @@
             width: 100vw;
             height: 100vh;
             overflow: hidden;
+            touch-action: none;
         }
 
         canvas {
@@ -1206,13 +1207,14 @@ class Studio3DEngine {
 
         // Orientation lock is only a best-effort enhancement. The CSS landscape
         // viewport below remains active on phones where the browser rejects lock().
+        // Do NOT call onResize() here: onResize() calls this method, which would
+        // recurse until the script crashes and all menu/touch controls stop working.
         try {
             if (screen.orientation && typeof screen.orientation.lock === 'function') {
                 const lockResult = screen.orientation.lock('landscape');
                 if (lockResult && typeof lockResult.catch === 'function') lockResult.catch(() => {});
             }
         } catch (e) {}
-        this.onResize();
     }
 
     setupMenuScrollControls() {
