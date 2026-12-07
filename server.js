@@ -13,9 +13,10 @@ const TICK_RATE = 20;
 const app = express();
 app.disable('x-powered-by');
 app.use(express.static(__dirname, { extensions: ['html'] }));
+app.get('/', (_req, res) => res.type('text').send('Syria Game Multiplayer Server is online'));
 app.get('/health', (_req, res) => res.json({
-  ok: true, service: 'syria-game-multiplayer', rooms: rooms.size,
-  players: io.engine.clientsCount
+  ok: true, service: 'syria-game-multiplayer', protocol: 'socket.io',
+  rooms: rooms.size, players: io.engine.clientsCount
 }));
 
 const server = http.createServer(app);
@@ -50,7 +51,7 @@ function listRooms() {
   return [...rooms.values()]
     .filter(r => r.status !== 'closed')
     .map(r => ({ id: r.id, name: r.name, capacity: r.capacity,
-      players: r.players.size, status: r.status }));
+      players: r.players.size, count: r.players.size, status: r.status }));
 }
 function emitRooms() { io.emit('rooms:list', listRooms()); }
 function sendRoom(room) {
@@ -70,7 +71,11 @@ function removePlayer(socket, reason = 'left') {
     rooms.delete(roomId);
   } else {
     if (room.hostId === socket.id) room.hostId = room.players.keys().next().value;
-    if (room.status === 'playing' && room.players.size < 1) room.status = 'waiting';
+    // If one participant leaves, return the remaining participant to a joinable lobby.
+    if (room.players.size < 2) {
+      room.status = 'waiting';
+      for (const p of room.players.values()) p.ready = false;
+    }
     io.to(roomId).emit('player:left', { playerId: socket.id, reason });
     sendRoom(room);
   }
@@ -83,10 +88,16 @@ function getMembership(socket) {
   return room && player ? { room, player } : null;
 }
 
+io.engine.on('connection_error', err => {
+  console.error('Socket.IO connection error:', err.code, err.message);
+});
+
 io.on('connection', socket => {
+  console.log('Client connected:', socket.id);
   socket.emit('rooms:list', listRooms());
 
   socket.on('rooms:request', () => socket.emit('rooms:list', listRooms()));
+  socket.on('rooms:list:request', () => socket.emit('rooms:list', listRooms()));
 
   socket.on('room:create', (data = {}, ack = () => {}) => {
     if (socketRoom.has(socket.id)) removePlayer(socket, 'switch-room');
@@ -226,7 +237,10 @@ io.on('connection', socket => {
     ack({ ok: true, health: target.health });
   });
 
-  socket.on('disconnect', () => removePlayer(socket, 'disconnect'));
+  socket.on('disconnect', reason => {
+    console.log('Client disconnected:', socket.id, reason);
+    removePlayer(socket, 'disconnect');
+  });
 });
 
 setInterval(() => {

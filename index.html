@@ -2289,24 +2289,22 @@ class Studio3DEngine {
             return;
         }
         this.rooms.forEach(room => {
+            const playerCount = Number.isFinite(Number(room.players))
+                ? Number(room.players)
+                : (Array.isArray(room.players) ? room.players.length : Number(room.count) || 0);
+            const capacity = Math.max(2, Number(room.capacity) || 2);
             const card = document.createElement('div');
             card.className = 'room-card-item';
             const info = document.createElement('span');
-            info.textContent = `${room.name} · ${room.players}/${room.capacity} · ${room.status === 'playing' ? 'بدأت' : 'انتظار'}`;
+            info.textContent = `${room.name || 'غرفة'} · ${playerCount}/${capacity} · ${room.status === 'playing' ? 'بدأت' : 'انتظار'}`;
             const joinBtn = document.createElement('button');
             joinBtn.className = 'join-chip';
             joinBtn.textContent = 'انضمام';
-            joinBtn.disabled = room.status !== 'waiting' || room.players >= room.capacity;
+            joinBtn.disabled = room.status !== 'waiting' || playerCount >= capacity;
             joinBtn.addEventListener('click', () => {
                 joinBtn.disabled = true;
                 joinBtn.textContent = 'جارٍ الدخول…';
-                this.joinRoom(room.id);
-                window.setTimeout(() => {
-                    if (joinBtn.isConnected) {
-                        joinBtn.disabled = room.status !== 'waiting' || room.players >= room.capacity;
-                        joinBtn.textContent = 'انضمام';
-                    }
-                }, 2500);
+                this.joinRoom(room.id, joinBtn);
             });
             card.append(info, joinBtn);
             this.roomsListEl.appendChild(card);
@@ -2322,10 +2320,14 @@ class Studio3DEngine {
             return;
         }
         this.socket = window.io('https://tank-game-server-o650.onrender.com', {
-            transports: ['websocket', 'polling'],
+            transports: ['polling', 'websocket'],
+            upgrade: true,
+            rememberUpgrade: false,
             reconnection: true,
             reconnectionAttempts: Infinity,
-            timeout: 20000
+            reconnectionDelay: 1000,
+            reconnectionDelayMax: 5000,
+            timeout: 25000
         });
 
         this.socket.on('connect', () => {
@@ -2338,7 +2340,7 @@ class Studio3DEngine {
             this.networkReady = false;
             setStatus('انقطع الاتصال بالخادم، جارٍ إعادة الاتصال…');
         });
-        this.socket.on('connect_error', () => setStatus('تعذر الاتصال حالياً — تحقق من تشغيل السيرفر'));
+        this.socket.on('connect_error', err => { this.networkReady = false; setStatus('فشل الاتصال: ' + (err?.message || 'تحقق من عنوان الخادم')); this.renderRoomsList(); });
         this.socket.on('rooms:list', rooms => {
             this.rooms = Array.isArray(rooms) ? rooms : [];
             this.renderRoomsList();
@@ -2420,12 +2422,16 @@ class Studio3DEngine {
         }
         const clamped = Math.max(2, Math.min(6, Number(capacity) || 2));
         this.onlineMode = true;
-        this.socket.emit('room:create', {
+        this.socket.timeout(12000).emit('room:create', {
             capacity: clamped,
             roomName: `غرفة ${this.onlinePlayerName}`,
             name: this.onlinePlayerName,
             color: this.selectedArmorColor
-        }, result => {
+        }, (timeoutError, result) => {
+            if (timeoutError) {
+                document.getElementById('online-room-status').textContent = 'انتهت مهلة إنشاء الغرفة — تحقق من اتصال الخادم';
+                return;
+            }
             if (!result?.ok) {
                 document.getElementById('online-room-status').textContent = result?.error || 'فشل إنشاء الغرفة';
                 return;
@@ -2434,37 +2440,40 @@ class Studio3DEngine {
             this.onlineRoomSnapshot = result.room;
             this.isRoomHost = true;
             this.renderOnlineRoom(result.room);
-            // The host enters the battlefield immediately; the room remains joinable.
-            this.enterGameplay();
+            // Keep the host in the lobby until the second player joins.
+            // The server broadcasts game:started to both clients at the same time.
             const status = document.getElementById('online-room-status');
-            if (status) status.textContent = 'دخلت المباراة. بانتظار انضمام لاعب آخر إلى غرفتك…';
+            if (status) status.textContent = `تم إنشاء الغرفة ${result.room.id} — بانتظار اللاعب الثاني. افتح قائمة الغرف من الجهاز الآخر للانضمام.`;
+            this.socket.emit('rooms:request');
         });
     }
 
-    joinRoom(roomId) {
-        if (!this.socket?.connected) return;
+    joinRoom(roomId, joinButton = null) {
+        if (!this.socket?.connected) {
+            document.getElementById('online-room-status').textContent = 'لا يوجد اتصال بالسيرفر';
+            if (joinButton) { joinButton.disabled = false; joinButton.textContent = 'انضمام'; }
+            return;
+        }
         this.onlineMode = true;
-        this.socket.emit('room:join', {
+        const fail = message => {
+            document.getElementById('online-room-status').textContent = message || 'تعذر الانضمام إلى الغرفة';
+            if (joinButton) { joinButton.disabled = false; joinButton.textContent = 'انضمام'; }
+            this.socket.emit('rooms:request');
+        };
+        this.socket.timeout(12000).emit('room:join', {
             roomId,
             name: this.onlinePlayerName,
             color: this.selectedArmorColor
-        }, result => {
-            if (!result?.ok) {
-                document.getElementById('online-room-status').textContent = result?.error || 'تعذر الانضمام';
-                return;
-            }
+        }, (timeoutError, result) => {
+            if (timeoutError) return fail('انتهت مهلة الانضمام — تحقق من اتصال الخادم وحاول مجدداً');
+            if (!result?.ok) return fail(result?.error || 'تعذر الانضمام');
             this.currentRoom = result.room;
             this.onlineRoomSnapshot = result.room;
             this.isRoomHost = !!result.isHost;
             this.renderOnlineRoom(result.room);
-            if (result.room && result.room.status === 'playing') {
-                this.onlineMode = true;
-                this.enterGameplay();
-                this.spawnRoomPlayers(result.room);
-            } else {
-                const status = document.getElementById('online-room-status');
-                if (status) status.textContent = 'تم الانضمام. جارٍ تجهيز المباراة…';
-            }
+            if (joinButton) { joinButton.textContent = 'تم الانضمام'; joinButton.disabled = true; }
+            const status = document.getElementById('online-room-status');
+            if (status) status.textContent = 'تم الانضمام بنجاح — جارٍ بدء المباراة مع المضيف…';
         });
     }
 
@@ -2659,6 +2668,7 @@ class Studio3DEngine {
             const open = !this.roomsListPanelEl.classList.contains('open');
             this.roomsListPanelEl.classList.toggle('open', open);
             this.createRoomPanelEl.classList.remove('open');
+            if (open && this.socket?.connected) this.socket.emit('rooms:request');
             this.renderRoomsList();
         });
 
