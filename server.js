@@ -67,7 +67,7 @@ io.on('connection', socket => {
       players: new Map(), inMatch: false, blue: 0, red: 0, snapshotTimer: null };
     rooms.set(id, r); socket.join(id); socketRoom.set(socket.id, id);
     const p = { id: socket.id, name: safeName(data?.name, 'جندي'), team: 'blue', slot: 0, mode, ready: false,
-      x: 0, y: 0, z: 20, yaw: 0, hp: 100, dead: false, lastShot: 0, lastMove: 0 };
+      x: 0, y: 0, z: 20, yaw: 0, hp: 100, dead: false, lastShot: 0, lastMove: 0, moving:false, running:false, jumping:false, weapon:'none', aiming:false, firing:false, reloading:false, pitch:0 };
     r.players.set(socket.id, p);
     socket.emit('room:joined', { room: publicRoom(r), player: { id: p.id } });
     broadcastRoom(r);
@@ -82,7 +82,7 @@ io.on('connection', socket => {
     const slot = r.players.size, team = assignTeam(r, slot);
     const p = { id: socket.id, name: safeName(data?.name, 'جندي'), team, slot, mode: r.mode, ready: false,
       x: team === 'blue' ? 0 : 0, y: 0, z: team === 'blue' ? 20 : -20, yaw: team === 'blue' ? Math.PI : 0,
-      hp: 100, dead: false, lastShot: 0, lastMove: 0 };
+      hp: 100, dead: false, lastShot: 0, lastMove: 0, moving:false, running:false, jumping:false, weapon:'none', aiming:false, firing:false, reloading:false, pitch:0 };
     r.players.set(socket.id, p); socket.join(r.id); socketRoom.set(socket.id, r.id);
     socket.emit('room:joined', { room: publicRoom(r), player: { id: p.id } });
     broadcastRoom(r);
@@ -110,7 +110,7 @@ io.on('connection', socket => {
     clearInterval(r.snapshotTimer);
     r.snapshotTimer = setInterval(() => {
       if (!r.inMatch) return;
-      io.to(r.id).emit('players:snapshot', [...r.players.values()].map(p => ({ id: p.id, name: p.name, team: p.team, x: p.x, y: p.y, z: p.z, yaw: p.yaw, dead: p.dead })));
+      io.to(r.id).emit('players:snapshot', [...r.players.values()].map(p => ({ id: p.id, name: p.name, team: p.team, x: p.x, y: p.y, z: p.z, yaw: p.yaw, dead: p.dead, moving:!!p.moving, running:!!p.running, jumping:!!p.jumping, weapon:p.weapon||'none', aiming:!!p.aiming, firing:!!p.firing, reloading:!!p.reloading, pitch:p.pitch||0 })));
     }, 50);
     broadcastRoom(r);
   });
@@ -126,6 +126,9 @@ io.on('connection', socket => {
     if (dist > 22 * dt + 2.5) return;
     p.x = Math.max(-1000, Math.min(1000, nx)); p.y = Math.max(-20, Math.min(100, ny)); p.z = Math.max(-1000, Math.min(1000, nz));
     p.yaw = yaw; p.lastAcceptedMove = t;
+    p.moving = !!data.moving; p.running = !!data.running && p.moving; p.jumping = !!data.jumping;
+    p.weapon = ['rifle','rpg','hammer'].includes(data.weapon) ? data.weapon : 'none';
+    p.aiming = !!data.aiming; p.firing = !!data.firing; p.reloading = !!data.reloading; p.pitch = Math.max(-1.2,Math.min(1.2,Number(data.pitch)||0));
   });
 
   socket.on('player:shoot', data => {
@@ -139,6 +142,7 @@ io.on('connection', socket => {
     const len=Math.hypot(dx,dy,dz); if(len<.5||len>1.5) return; dx/=len;dy/=len;dz/=len;
     // Accept only a firing origin close to the shooter's authoritative position.
     if(Math.hypot(ox-shooter.x, oz-shooter.z)>9 || Math.abs(oy-(shooter.y+1.0))>8) return;
+    io.to(r.id).emit('player:action',{id:socket.id,action:'fire',weapon,ox,oy,oz,dx,dy,dz});
     let best=null, bestAlong=weapon==='rpg'?115:90;
     for(const target of r.players.values()){
       if(target.id===shooter.id||target.team===shooter.team||target.dead) continue;
