@@ -36,8 +36,13 @@ function worldSnapshot(r) {
       id:p.id, name:p.name, team:p.team, x:p.x, y:p.y, z:p.z, yaw:p.yaw,
       hp:p.hp, dead:p.dead, action:p.action, weapon:p.weapon
     })),
-    builds: r.builds.slice(),
+    builds: r.builds.map(b => ({ ...b })),
     nuclearPlatform: r.nuclearPlatform ? { ...r.nuclearPlatform } : null,
+    // Persistent world effects let late visitors reconstruct the same battlefield.
+    lastNuclearLaunch: r.lastNuclearLaunch ? { ...r.lastNuclearLaunch, target: { ...r.lastNuclearLaunch.target }, platform: { ...r.lastNuclearLaunch.platform } } : null,
+    nuclearDetonation: r.nuclearDetonation ? { ...r.nuclearDetonation, target: { ...r.nuclearDetonation.target } } : null,
+    explosions: (r.explosions || []).map(e => ({ ...e })),
+    projectiles: (r.projectiles || []).filter(q => now() - q.at < 3000).map(q => ({ ...q, origin: { ...q.origin }, direction: { ...q.direction } })),
     score: { blue:r.blue, red:r.red }
   };
 }
@@ -64,7 +69,7 @@ function removePlayer(socket, roomId) {
   const wasHost = r.hostId === socket.id;
   r.players.delete(socket.id); socketRoom.delete(socket.id); socket.leave(roomId);
   io.to(roomId).emit('player:left', { id: socket.id });
-  if (!r.players.size) { clearInterval(r.snapshotTimer); rooms.delete(roomId); }
+  if (!r.players.size) { clearInterval(r.snapshotTimer); clearTimeout(r.nuclearDetonationTimer); rooms.delete(roomId); }
   else {
     if (wasHost) r.hostId = r.players.keys().next().value;
     // A visitor leaving must not destroy or reset the shared world for everyone else.
@@ -88,7 +93,8 @@ io.on('connection', socket => {
     const mode = MODES[data?.mode] ? data.mode : '1v1';
     const id = crypto.randomBytes(4).toString('hex').toUpperCase();
     const r = { id, name: safeRoomName(data?.roomName), mode, capacity: MODES[mode].capacity, hostId: socket.id,
-      players: new Map(), builds: [], nuclearPlatform: null, inMatch: false, blue: 0, red: 0, revision: 1, snapshotTimer: null };
+      players: new Map(), builds: [], nuclearPlatform: null, lastNuclearLaunch: null, nuclearDetonation: null,
+      nuclearDetonationTimer: null, explosions: [], projectiles: [], inMatch: false, blue: 0, red: 0, revision: 1, snapshotTimer: null };
     rooms.set(id, r); socket.join(id); socketRoom.set(socket.id, id);
     const p = { id: socket.id, name: safeName(data?.name, 'جندي'), team: 'blue', slot: 0, mode, ready: false,
       x: 0, y: 0, z: 20, yaw: 0, hp: 100, dead: false, lastShot: 0, lastMove: 0, action: 'idle', weapon: 'rifle' };
@@ -113,7 +119,7 @@ io.on('connection', socket => {
       Object.assign(p, spawn);
       p.yaw = p.team === 'blue' ? Math.PI : 0;
       socket.emit('world:enter', worldSnapshot(r));
-      // Notify every existing visitor that this player has entered the same world.
+      // A visitor and every existing player receive the same canonical roster.
       io.to(r.id).emit('player:joined-world', { id:p.id, name:p.name, team:p.team, x:p.x, y:p.y, z:p.z, yaw:p.yaw, hp:p.hp, dead:p.dead, action:p.action, weapon:p.weapon });
       broadcastWorldState(r);
     }
@@ -148,9 +154,15 @@ io.on('connection', socket => {
     }
     io.to(r.id).emit('match:start', worldSnapshot(r));
     clearInterval(r.snapshotTimer);
+    let worldSyncTick = 0;
     r.snapshotTimer = setInterval(() => {
       if (!r.inMatch) return;
-      io.to(r.id).emit('players:snapshot', [...r.players.values()].map(p => ({ id: p.id, name: p.name, team: p.team, x: p.x, y: p.y, z: p.z, yaw: p.yaw, dead: p.dead, action: p.action, weapon: p.weapon })));
+      const players = [...r.players.values()].map(p => ({ id: p.id, name: p.name, team: p.team, x: p.x, y: p.y, z: p.z, yaw: p.yaw, hp: p.hp, dead: p.dead, action: p.action, weapon: p.weapon }));
+      r.projectiles=(r.projectiles||[]).filter(q=>now()-q.at<3000);
+      io.to(r.id).emit('players:snapshot', players);
+      // Full canonical state every second repairs missed build/effect packets without
+      // flooding mobile clients with the complete structure list on every movement tick.
+      if (++worldSyncTick >= 20) { worldSyncTick = 0; io.to(r.id).emit('world:state', worldSnapshot(r)); }
     }, 50);
     broadcastRoom(r);
   });
@@ -181,8 +193,14 @@ io.on('connection', socket => {
     if(Math.hypot(ox-shooter.x, oz-shooter.z)>9 || Math.abs(oy-(shooter.y+1.0))>8) return;
     shooter.weapon = weapon;
     shooter.action = 'fire';
+    const shotEvent={id:shooter.id,weapon,ox,oy,oz,dx,dy,dz,at:t};
+    if(weapon==='rpg'){
+      shotEvent.shotId=crypto.randomBytes(6).toString('hex');
+      r.projectiles.push({shotId:shotEvent.shotId,ownerId:shooter.id,weapon:'rpg',origin:{x:ox,y:oy,z:oz},direction:{x:dx,y:dy,z:dz},at:t});
+      if(r.projectiles.length>40)r.projectiles.shift();
+    }
     socket.to(r.id).emit('player:action',{id:shooter.id,action:'fire',weapon});
-    socket.to(r.id).emit('player:shot',{id:shooter.id,weapon,ox,oy,oz,dx,dy,dz});
+    socket.to(r.id).emit('player:shot',shotEvent);
     setTimeout(() => {
       if (r.players.get(shooter.id) === shooter && shooter.action === 'fire') {
         shooter.action = 'idle';
@@ -237,20 +255,38 @@ io.on('connection', socket => {
     const x=Number(data.x),y=Number(data.y),z=Number(data.z);
     if(![x,y,z].every(Number.isFinite)||Math.hypot(x-p.x,z-p.z)>1200||Math.abs(y)>40)return;
     r.nuclearPlatform={x,y,z,ownerId:p.id};
-    r.revision=(r.revision||0)+1;
+    broadcastWorldState(r);
     socket.to(r.id).emit('nuclear:platform',r.nuclearPlatform);
   });
 
   socket.on('nuclear:launch', data => {
     const r=getRoom(socket,data?.roomId); if(!r||!r.inMatch)return;
     const p=r.players.get(socket.id); if(!p||p.dead)return;
-    if(!r.nuclearPlatform&&data?.platform){const px=Number(data.platform.x),py=Number(data.platform.y),pz=Number(data.platform.z);if([px,py,pz].every(Number.isFinite))r.nuclearPlatform={x:px,y:py,z:pz,ownerId:p.id};}
+    if(!r.nuclearPlatform&&data?.platform){
+      const px=Number(data.platform.x),py=Number(data.platform.y),pz=Number(data.platform.z);
+      if([px,py,pz].every(Number.isFinite)&&Math.abs(px)<=1000&&Math.abs(pz)<=1000&&Math.abs(py)<=40)
+        r.nuclearPlatform={x:px,y:py,z:pz,ownerId:p.id};
+    }
     if(!r.nuclearPlatform)return;
     const x=Number(data?.target?.x),y=Number(data?.target?.y),z=Number(data?.target?.z);
     if(![x,y,z].every(Number.isFinite)||Math.abs(x)>1000||Math.abs(z)>1000||Math.abs(y)>100)return;
-    const event={ownerId:p.id,target:{x,y,z},platform:r.nuclearPlatform,launchId:crypto.randomBytes(6).toString('hex')};
-    r.lastNuclearLaunch=event; r.revision=(r.revision||0)+1;
-    socket.to(r.id).emit('nuclear:launch',event);
+    const event={ownerId:p.id,target:{x,y,z},platform:{...r.nuclearPlatform},launchId:crypto.randomBytes(6).toString('hex'),at:now()};
+    r.lastNuclearLaunch=event; r.nuclearDetonation=null; r.revision=(r.revision||0)+1;
+    clearTimeout(r.nuclearDetonationTimer);
+    // Missile timing matches the client sequence: opening + ascent + transit + dive.
+    r.nuclearDetonationTimer=setTimeout(()=>{
+      if(rooms.get(r.id)!==r || !r.inMatch || r.lastNuclearLaunch?.launchId!==event.launchId)return;
+      const detonation={launchId:event.launchId,ownerId:event.ownerId,target:{...event.target},at:now()};
+      r.nuclearDetonation=detonation;
+      // Nuclear blast destroys structures in the authoritative room state.
+      r.builds=r.builds.filter(b=>Math.hypot(b.x-x,b.z-z)>24);
+      r.revision=(r.revision||0)+1;
+      io.to(r.id).emit('nuclear:detonate',detonation);
+      broadcastWorldState(r);
+    },6300);
+    // Include the shooter too: clients use this packet as the shared event identity.
+    io.to(r.id).emit('nuclear:launch',event);
+    broadcastWorldState(r);
   });
 
   socket.on('world:build', data => {
@@ -259,8 +295,14 @@ io.on('connection', socket => {
     const allowed = ['wall','roof','roof_square','door','block','mortar'];
     const x=Number(data.x), y=Number(data.y), z=Number(data.z), yaw=Number(data.yaw)||0;
     if (!allowed.includes(data.type) || ![x,y,z,yaw].every(Number.isFinite) || Math.hypot(x-p.x,z-p.z)>35 || Math.abs(y)>40) return;
+    if(data.type==='door'){
+      const removed=r.builds.filter(b=>b.type==='wall'&&Math.abs(b.x-x)<0.3&&Math.abs(b.z-z)<0.3).map(b=>b.id);
+      if(removed.length){r.builds=r.builds.filter(b=>!removed.includes(b.id));io.to(r.id).emit('world:remove-build',{ids:removed,type:'wall',x,z});}
+    }
     const build={ id: crypto.randomBytes(6).toString('hex'), type:data.type, x, y, z, yaw, color:['white','black','navy'].includes(data.color)?data.color:'white', owner:p.id };
-    r.builds.push(build); r.revision=(r.revision||0)+1; socket.to(r.id).emit('world:build',build);
+    r.builds.push(build); r.revision=(r.revision||0)+1;
+    socket.emit('world:build:accepted',build);
+    socket.to(r.id).emit('world:build',build);
   });
 
   socket.on('world:explosion', data => {
@@ -268,8 +310,13 @@ io.on('connection', socket => {
     const p = r.players.get(socket.id); if (!p || p.dead) return;
     const x=Number(data.x),y=Number(data.y),z=Number(data.z);
     if (![x,y,z].every(Number.isFinite) || Math.hypot(x-p.x,z-p.z)>150 || Math.abs(y)>100) return;
-    const event={x,y,z,source:p.id,at:now()}; r.lastExplosion=event; r.revision=(r.revision||0)+1;
-    socket.to(r.id).emit('world:explosion',event);
+    const event={id:crypto.randomBytes(6).toString('hex'),x,y,z,source:p.id,at:now()};
+    r.explosions.push(event); if(r.explosions.length>60)r.explosions.shift();
+    // The server owns the persistent build list; destroyed structures stay gone for late visitors.
+    r.builds=r.builds.filter(b=>Math.hypot(b.x-x,b.z-z)>15);
+    r.revision=(r.revision||0)+1;
+    io.to(r.id).emit('world:explosion',event);
+    broadcastWorldState(r);
   });
 
   socket.on('player:dead', data => { const r=getRoom(socket,data?.roomId); if(!r)return; const p=r.players.get(socket.id); if(p)p.dead=true; });
@@ -283,7 +330,7 @@ io.on('connection', socket => {
   });
   socket.on('match:return', data => {
     const r=getRoom(socket,data?.roomId); if(!r)return;
-    r.inMatch=false;r.blue=0;r.red=0;r.builds=[];r.nuclearPlatform=null;clearInterval(r.snapshotTimer);r.snapshotTimer=null;
+    r.inMatch=false;r.blue=0;r.red=0;r.builds=[];r.nuclearPlatform=null;r.lastNuclearLaunch=null;r.nuclearDetonation=null;r.explosions=[];r.projectiles=[];clearTimeout(r.nuclearDetonationTimer);r.nuclearDetonationTimer=null;clearInterval(r.snapshotTimer);r.snapshotTimer=null;
     for(const p of r.players.values()){p.ready=false;p.dead=false;p.hp=100;}
     io.to(r.id).emit('match:reset');broadcastRoom(r);
   });

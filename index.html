@@ -1293,18 +1293,34 @@ function setSensOpen(open){
 // لا يوجد حقل رابط سيرفر للاعبين؛ الاتصال يتم تلقائياً من هذا الإعداد.
 const ONLINE_SERVER_URL = 'https://man-1-3q9y.onrender.com'; // سيرفر MAIN LINE المنشور
 let onlineSocket = null, onlineRoomId = null, onlineIsHost = false, onlineMyId = null, onlineMyTeam = null, onlineReady = false, onlineMode = '1v1', onlinePlayers = new Map(), onlineStarted = false;
+let onlineReconnectRoomId = null, onlineWorldRevision = -1;
 const remoteActors = new Map();
+// Event IDs make persistent world snapshots safe to replay without duplicating effects.
+const seenWorldExplosionIds = new Set();
+const seenNuclearLaunchIds = new Set();
+const seenNuclearDetonationIds = new Set();
+const seenRemoteShotIds = new Set();
 const lobbyEl=document.getElementById('online-lobby'), roomListEl=document.getElementById('online-room-list');
 const onlineNameEl=document.getElementById('online-name'), onlineModeEl=document.getElementById('online-mode'), onlineRoomNameEl=document.getElementById('online-room-name');
 const scoreBoardEl=document.getElementById('team-scoreboard');
 function onlineSetHint(t){const el=document.getElementById('online-room-hint');if(el)el.textContent=t;}
 function onlineConnect(){
-  if(onlineSocket && onlineSocket.connected) return;
+  if(onlineSocket){if(!onlineSocket.connected)onlineSocket.connect();return;}
   if(!window.io){document.getElementById('online-connection').textContent='تعذر تحميل مكتبة الاتصال';const c=document.getElementById('online-create-connection');if(c)c.textContent='تعذر تحميل مكتبة الاتصال';return;}
   if(!ONLINE_SERVER_URL || !/^https?:\/\//i.test(ONLINE_SERVER_URL)){const msg='بانتظار إضافة رابط سيرفر MAIN LINE داخل إعدادات اللعبة';document.getElementById('online-connection').textContent=msg;const c=document.getElementById('online-create-connection');if(c)c.textContent=msg;return;}
   onlineSocket=io(ONLINE_SERVER_URL,{transports:['websocket','polling'],reconnection:true,timeout:12000});
-  onlineSocket.on('connect',()=>{document.getElementById('online-connection').textContent='متصل بالسيرفر';const c=document.getElementById('online-create-connection');if(c)c.textContent='متصل بالسيرفر ✓';onlineSocket.emit('rooms:list');const inviteRoom=new URLSearchParams(location.search).get('room');if(inviteRoom)onlineSocket.emit('room:join',{roomId:inviteRoom,name:onlineNameEl.value.trim()||'جندي'});});
-  onlineSocket.on('disconnect',()=>{document.getElementById('online-connection').textContent='انقطع الاتصال — إعادة المحاولة';const c=document.getElementById('online-create-connection');if(c)c.textContent='انقطع الاتصال — إعادة المحاولة';});
+  onlineSocket.on('connect',()=>{
+    document.getElementById('online-connection').textContent='متصل بالسيرفر';const c=document.getElementById('online-create-connection');if(c)c.textContent='متصل بالسيرفر ✓';
+    onlineSocket.emit('rooms:list');
+    const inviteRoom=new URLSearchParams(location.search).get('room');
+    const resumeRoom=onlineReconnectRoomId||inviteRoom;
+    if(resumeRoom){onlineReconnectRoomId=null;onlineSocket.emit('room:join',{roomId:resumeRoom,name:onlineNameEl.value.trim()||'جندي'});}
+  });
+  onlineSocket.on('disconnect',()=>{
+    if(onlineRoomId)onlineReconnectRoomId=onlineRoomId;
+    onlineStarted=false;
+    document.getElementById('online-connection').textContent='انقطع الاتصال — إعادة المحاولة';const c=document.getElementById('online-create-connection');if(c)c.textContent='انقطع الاتصال — إعادة المحاولة';
+  });
   onlineSocket.on('connect_error',()=>{document.getElementById('online-connection').textContent='تعذر الاتصال بالسيرفر';const c=document.getElementById('online-create-connection');if(c)c.textContent='تعذر الاتصال بالسيرفر';});
   onlineSocket.on('rooms:list',renderOnlineRooms);
   onlineSocket.on('room:joined',data=>{onlineRoomId=data.room.id;onlineMyId=data.player.id;onlineIsHost=data.room.hostId===onlineMyId;onlineMode=data.room.mode;onlineReady=false;onlineMyTeam=(data.room.players.find(p=>p.id===onlineMyId)||{}).team||null;document.getElementById('online-lobby-room').style.display='block';document.getElementById('online-current-room').textContent=data.room.name+' — '+data.room.mode+' — '+data.room.id;document.getElementById('online-start-btn').style.display=onlineIsHost?'inline-block':'none';document.getElementById('online-ready-btn').style.display='inline-block';document.getElementById('online-ready-btn').textContent='أنا جاهز';renderOnlinePlayers(data.room);});
@@ -1329,24 +1345,98 @@ function onlineConnect(){
     }
   });
   onlineSocket.on('world:build',d=>receiveRemoteBuild(d));
+  onlineSocket.on('world:build:accepted',d=>{
+    if(!d)return;
+    let match=builtStructures.find(st=>!st.netId&&st.type===d.type&&Math.abs(st.pos.x-d.x)<0.3&&Math.abs(st.pos.y-d.y)<0.3&&Math.abs(st.pos.z-d.z)<0.3);
+    if(match)match.netId=d.id;else receiveRemoteBuild(d);
+  });
+  onlineSocket.on('world:remove-build',d=>{
+    if(!d)return;
+    for(let i=builtStructures.length-1;i>=0;i--){const st=builtStructures[i];if((d.ids&&d.ids.includes(st.netId))||(d.type==='wall'&&st.type==='wall'&&Math.abs(st.pos.x-d.x)<0.3&&Math.abs(st.pos.z-d.z)<0.3)){scene.remove(st.mesh);disposeObject3D(st.mesh);builtStructures.splice(i,1);}}
+  });
   onlineSocket.on('nuclear:platform',d=>receiveRemoteNuclearPlatform(d));
-  onlineSocket.on('nuclear:launch',d=>{if(!d||d.ownerId===onlineMyId)return;if(d.platform)receiveRemoteNuclearPlatform(d.platform);if(d.target&&[d.target.x,d.target.y,d.target.z].every(Number.isFinite)){const target=new THREE.Vector3(d.target.x,d.target.y,d.target.z);selectedTarget.copy(target);beginLaunchSequence(target);}});
-  onlineSocket.on('player:shot',d=>{if(!d||d.id===onlineMyId)return;const m=remoteActors.get(d.id);if(m){const st=m.userData.netState||(m.userData.netState={});st.action='fire';st.weapon=d.weapon||'rifle';st.flashUntil=performance.now()+170;updateRemoteActor({...onlinePlayers.get(d.id),action:'fire',weapon:st.weapon});}const origin=new THREE.Vector3(d.ox,d.oy,d.oz),dir=new THREE.Vector3(d.dx,d.dy,d.dz);if(![origin.x,origin.y,origin.z,dir.x,dir.y,dir.z].every(Number.isFinite))return;dir.normalize();if(d.weapon==='rpg'){const start=origin.clone();const rocket=createRpgProjectileMesh();rocket.position.copy(start);rocket.lookAt(start.clone().add(dir));scene.add(rocket);remoteRpgProjectiles.push({mesh:rocket,velocity:dir.multiplyScalar(72),age:0,maxAge:3.0});}else{spawnBulletTracerBeam(origin,origin.clone().addScaledVector(dir,68));}});
-  onlineSocket.on('world:explosion',d=>{if(d&&Number.isFinite(d.x)&&Number.isFinite(d.y)&&Number.isFinite(d.z))detonateRpgStrongAt(new THREE.Vector3(d.x,d.y,d.z));});
-  onlineSocket.on('player:action',d=>{const m=remoteActors.get(d.id);if(m){const st=m.userData.netState||{};st.action=d.action||'idle';st.weapon=d.weapon||st.weapon||'rifle';if(st.action==='fire')st.flashUntil=performance.now()+170;m.userData.netState=st;const p=onlinePlayers.get(d.id)||{};updateRemoteActor({...p,id:d.id,action:st.action,weapon:st.weapon});}});
+  onlineSocket.on('nuclear:launch',d=>{
+    if(!d||!d.launchId)return;
+    seenNuclearLaunchIds.add(d.launchId);
+    if(d.ownerId===onlineMyId)return; // the launching device already runs its local missile sequence
+    if(d.platform)receiveRemoteNuclearPlatform(d.platform);
+    if(d.target&&[d.target.x,d.target.y,d.target.z].every(Number.isFinite)){
+      const target=new THREE.Vector3(d.target.x,d.target.y,d.target.z);selectedTarget.copy(target);beginLaunchSequence(target);
+    }
+  });
+  onlineSocket.on('nuclear:detonate',d=>{
+    if(!d||!d.launchId||seenNuclearDetonationIds.has(d.launchId))return;
+    seenNuclearDetonationIds.add(d.launchId);
+    // Clients that saw the launch have already run the same timed sequence.
+    // A late visitor has not, so apply the persistent crater and current blast if recent.
+    if(!seenNuclearLaunchIds.has(d.launchId))applyPersistentNuclearDetonation(d);
+  });
+  onlineSocket.on('player:shot',d=>{
+    if(!d||d.id===onlineMyId)return;
+    const actorData=onlinePlayers.get(d.id)||{id:d.id,x:0,y:baseGroundY,z:0,weapon:d.weapon||'rifle'};
+    actorData.weapon=d.weapon||actorData.weapon;actorData.action='fire';onlinePlayers.set(d.id,actorData);updateRemoteActor(actorData);
+    const m=remoteActors.get(d.id);if(m){const st=m.userData.netState||(m.userData.netState={});st.action='fire';st.weapon=d.weapon||'rifle';st.flashUntil=performance.now()+170;}
+    const origin=new THREE.Vector3(d.ox,d.oy,d.oz),dir=new THREE.Vector3(d.dx,d.dy,d.dz);if(![origin.x,origin.y,origin.z,dir.x,dir.y,dir.z].every(Number.isFinite))return;dir.normalize();
+    if(d.weapon==='rpg')spawnRemoteRpgProjectile(d);
+    else spawnBulletTracerBeam(origin,origin.clone().addScaledVector(dir,68));
+  });
+  onlineSocket.on('world:explosion',d=>{
+    if(!d||!Number.isFinite(d.x)||!Number.isFinite(d.y)||!Number.isFinite(d.z))return;
+    if(d.id)seenWorldExplosionIds.add(d.id);
+    if(d.source!==onlineMyId)detonateRpgStrongAt(new THREE.Vector3(d.x,d.y,d.z));
+  });
+  onlineSocket.on('player:action',d=>{
+    if(!d||!d.id||d.id===onlineMyId)return;
+    const p=onlinePlayers.get(d.id)||{id:d.id,x:0,y:baseGroundY,z:0};
+    p.action=d.action||'idle';p.weapon=d.weapon||p.weapon||'rifle';onlinePlayers.set(d.id,p);
+    updateRemoteActor(p);
+    const m=remoteActors.get(d.id);if(m){const st=m.userData.netState||{};st.action=p.action;st.weapon=p.weapon;if(st.action==='fire')st.flashUntil=performance.now()+170;m.userData.netState=st;}
+  });
   onlineSocket.on('player:left',d=>{removeRemoteActor(d.id);onlinePlayers.delete(d.id);});
   onlineSocket.on('player:hit',d=>{if(d.targetId===onlineMyId){const amount=d.damage>=100?10:Math.max(1,Math.ceil(d.damage/10));damagePlayerHalfHeart('أصابك لاعب من الفريق الخصم',amount);if(isPlayerDead)onlineSocket.emit('player:dead',{roomId:onlineRoomId});}});
   onlineSocket.on('player:respawned',d=>{if(d.id===onlineMyId){isPlayerDead=false;halfHearts=MAX_HALF_HEARTS;renderHeartsBar();playerGroup.position.set(d.x,baseGroundY,d.z);playerVelY=0;deathOverlay.classList.remove('active');status.textContent='عدت إلى المعركة';}});
   onlineSocket.on('score:update',sc=>{document.getElementById('blue-team-kills').textContent=sc.blue;document.getElementById('red-team-kills').textContent=sc.red;});
   onlineSocket.on('match:end',d=>{onlineStarted=false;document.getElementById('online-match-result').textContent=d.winner===onlineMyTeam?'انتصرت!':'خسرت المعركة';document.getElementById('online-match-final-score').textContent='الأزرق '+d.blue+' — '+d.red+' الأحمر';document.getElementById('online-match-end').style.display='flex';});
-  onlineSocket.on('match:reset',()=>{document.getElementById('online-match-end').style.display='none';scoreBoardEl.style.display='none';for(const id of [...remoteActors.keys()])removeRemoteActor(id);onlineStarted=false;lobbyEl.style.display='flex';document.getElementById('online-lobby-room').style.display='block';onlineSocket.emit('rooms:list');});
+  onlineSocket.on('match:reset',()=>{document.getElementById('online-match-end').style.display='none';scoreBoardEl.style.display='none';for(const id of [...remoteActors.keys()])removeRemoteActor(id);seenWorldExplosionIds.clear();seenNuclearLaunchIds.clear();seenNuclearDetonationIds.clear();seenRemoteShotIds.clear();onlinePlayers.clear();onlineWorldRevision=-1;onlineStarted=false;lobbyEl.style.display='flex';document.getElementById('online-lobby-room').style.display='block';onlineSocket.emit('rooms:list');});
 }
+function applyPersistentNuclearDetonation(d){
+  if(!d||!d.target||![d.target.x,d.target.y,d.target.z].every(Number.isFinite))return;
+  const center=new THREE.Vector3(d.target.x,d.target.y,d.target.z);
+  // The crater and destroyed structures are persistent world state. Old visual
+  // particle bursts are not replayed for a visitor arriving much later.
+  excavateTrenchAndDestroyBlocks(center);
+  if(!d.at||Date.now()-d.at<12000)startDetonationAt(center);
+}
+function applyPersistentWorldEffects(data){
+  if(Array.isArray(data.projectiles))for(const q of data.projectiles)spawnRemoteRpgProjectile(q);
+  if(Array.isArray(data.explosions)){
+    for(const e of data.explosions){
+      if(!e||!e.id||seenWorldExplosionIds.has(e.id))continue;
+      seenWorldExplosionIds.add(e.id);
+      if(e.source!==onlineMyId&&[e.x,e.y,e.z].every(Number.isFinite))detonateRpgStrongAt(new THREE.Vector3(e.x,e.y,e.z));
+    }
+  }
+  const det=data.nuclearDetonation;
+  if(det&&det.launchId&&!seenNuclearDetonationIds.has(det.launchId)){
+    seenNuclearDetonationIds.add(det.launchId);
+    if(!seenNuclearLaunchIds.has(det.launchId))applyPersistentNuclearDetonation(det);
+  }else if(data.lastNuclearLaunch&&data.lastNuclearLaunch.launchId&&!seenNuclearLaunchIds.has(data.lastNuclearLaunch.launchId)){
+    const launch=data.lastNuclearLaunch;seenNuclearLaunchIds.add(launch.launchId);
+    if(launch.ownerId!==onlineMyId&&(!launch.at||Date.now()-launch.at<6300)){
+      if(launch.platform)receiveRemoteNuclearPlatform(launch.platform);
+      if(launch.target&&[launch.target.x,launch.target.y,launch.target.z].every(Number.isFinite))beginLaunchSequence(new THREE.Vector3(launch.target.x,launch.target.y,launch.target.z));
+    }
+  }
+}
+
 function enterOnlineWorld(data){
   if(!data||!Array.isArray(data.players))return;
+  onlineWorldRevision=Number.isFinite(data.revision)?data.revision:onlineWorldRevision;
   onlineStarted=true;
   onlinePlayers=new Map(data.players.map(p=>[p.id,p]));
-  if(Array.isArray(data.builds))data.builds.forEach(receiveRemoteBuild);
+  if(Array.isArray(data.builds))reconcileBuildsFromServer(data.builds);
   if(data.nuclearPlatform)receiveRemoteNuclearPlatform(data.nuclearPlatform);
+  applyPersistentWorldEffects(data);
   if(data.score){document.getElementById('blue-team-kills').textContent=String(data.score.blue||0);document.getElementById('red-team-kills').textContent=String(data.score.red||0);}
   lobbyEl.style.display='none';
   forceLandscapeOrientation();
@@ -1364,6 +1454,8 @@ function enterOnlineWorld(data){
 }
 function reconcileOnlineWorld(data){
   if(!data||!Array.isArray(data.players))return;
+  if(Number.isFinite(data.revision)&&data.revision<onlineWorldRevision)return;
+  if(Number.isFinite(data.revision))onlineWorldRevision=data.revision;
   // Do not reset the local camera/player on a routine resync. Rebuild only
   // missing remote actors and update every actor from the server's room state.
   onlineStarted=true;
@@ -1374,8 +1466,9 @@ function reconcileOnlineWorld(data){
   }
   const present=new Set(data.players.map(p=>p.id));
   for(const id of [...remoteActors.keys()])if(!present.has(id))removeRemoteActor(id);
-  if(Array.isArray(data.builds))data.builds.forEach(receiveRemoteBuild);
+  if(Array.isArray(data.builds))reconcileBuildsFromServer(data.builds);
   if(data.nuclearPlatform)receiveRemoteNuclearPlatform(data.nuclearPlatform);
+  applyPersistentWorldEffects(data);
   if(data.score){document.getElementById('blue-team-kills').textContent=String(data.score.blue||0);document.getElementById('red-team-kills').textContent=String(data.score.red||0);}
 }
 
@@ -1383,6 +1476,22 @@ function renderOnlineRooms(rooms){roomListEl.innerHTML='';if(!rooms.length){room
 function renderOnlinePlayers(room){const list=document.getElementById('online-player-list');list.innerHTML='';const cap=room.capacity||({ '1v1':2,'2v2':4,'2v3':5 }[room.mode]);document.getElementById('online-player-count').textContent=room.players.length+'/'+cap;for(const p of room.players){const row=document.createElement('div');row.className='online-player';const dot=document.createElement('span');dot.className='online-dot';dot.style.background=p.team==='blue'?'#3b82f6':'#ef4444';const label=document.createElement('span');label.textContent=p.name+(p.id===room.hostId?' ★':'')+(p.ready?' — جاهز':' — ينتظر');row.append(dot,label);list.append(row);}const start=document.getElementById('online-start-btn');start.disabled=!onlineIsHost||room.players.length!==cap||!room.players.every(p=>p.ready);onlineSetHint(start.disabled?'يجب اكتمال العدد واستعداد جميع اللاعبين قبل البدء':'جميع اللاعبين جاهزون — ابدأ المعركة');}
 function updateRemoteRpgProjectiles(dt){
   for(let i=remoteRpgProjectiles.length-1;i>=0;i--){const p=remoteRpgProjectiles[i];p.age+=dt;p.mesh.position.addScaledVector(p.velocity,dt);p.mesh.lookAt(p.mesh.position.clone().add(p.velocity));if(p.age>=p.maxAge){scene.remove(p.mesh);disposeObject3D(p.mesh);remoteRpgProjectiles.splice(i,1);}}
+}
+function spawnRemoteRpgProjectile(d){
+  if(!d)return;
+  const id=d.shotId||d.id;
+  if(id&&seenRemoteShotIds.has(id))return;
+  const origin=d.origin?new THREE.Vector3(d.origin.x,d.origin.y,d.origin.z):new THREE.Vector3(d.ox,d.oy,d.oz);
+  const direction=d.direction?new THREE.Vector3(d.direction.x,d.direction.y,d.direction.z):new THREE.Vector3(d.dx,d.dy,d.dz);
+  if(![origin.x,origin.y,origin.z,direction.x,direction.y,direction.z].every(Number.isFinite)||direction.lengthSq()<0.01)return;
+  if(id)seenRemoteShotIds.add(id);
+  direction.normalize();
+  const age=Math.max(0,Math.min(3,(Date.now()-(Number(d.at)||Date.now()))/1000));
+  if(age>=3)return;
+  const rocket=createRpgProjectileMesh(),velocity=direction.multiplyScalar(72);
+  rocket.position.copy(origin).addScaledVector(velocity,age);
+  rocket.lookAt(rocket.position.clone().add(velocity));scene.add(rocket);
+  remoteRpgProjectiles.push({id,mesh:rocket,velocity,age,maxAge:3.0});
 }
 function createRemoteActors(players){for(const p of players){if(p.id!==onlineMyId)makeRemoteActor(p);} }
 function makeRemoteActor(p){
@@ -1392,10 +1501,15 @@ function makeRemoteActor(p){
   // Keep the same soldier model, skin, uniform, vest and equipment materials as the local game.
   // Team identity is shown in the HUD/nameplate, never by repainting the soldier red or blue.
   const limbs=model.userData||{};
-  if(limbs.handRifle)limbs.handRifle.visible=true;
-  if(limbs.handRpg)limbs.handRpg.visible=false;
-  model.userData.netState={lastX:p.x,lastZ:p.z,walkPhase:0,flashUntil:0,action:p.action||'idle',weapon:p.weapon||'rifle'};
+  const initialWeapon=p.weapon||'rifle';
+  if(limbs.handRifle)limbs.handRifle.visible=initialWeapon!=='rpg';
+  if(limbs.handRpg)limbs.handRpg.visible=initialWeapon==='rpg';
+  model.userData.netState={lastX:p.x,lastZ:p.z,walkPhase:0,flashUntil:0,action:p.action||'idle',weapon:initialWeapon};
+  model.visible=!p.dead;
   scene.add(model); remoteActors.set(p.id,model);
+  // Apply the initial weapon and pose immediately, before the next network snapshot.
+  if(limbs.leftArmPivot&&(p.action==='aim'||p.action==='fire'))limbs.leftArmPivot.rotation.x=-0.82;
+  if(limbs.rightArmPivot&&(p.action==='aim'||p.action==='fire'))limbs.rightArmPivot.rotation.x=-0.92;
 }
 function updateRemoteActor(p){
   let m=remoteActors.get(p.id); if(!m){makeRemoteActor(p);m=remoteActors.get(p.id);}
@@ -1422,11 +1536,26 @@ function updateRemoteActor(p){
 function removeRemoteActor(id){const m=remoteActors.get(id);if(m){scene.remove(m);m.traverse(o=>{if(o.isMesh){o.geometry?.dispose();if(Array.isArray(o.material))o.material.forEach(x=>x.dispose());else o.material?.dispose();}});remoteActors.delete(id);}}
 function receiveRemoteNuclearPlatform(d){
   if(!d||![d.x,d.y,d.z].every(Number.isFinite))return;
-  padAnchorPos.set(d.x,d.y,d.z);launchPad.position.copy(padAnchorPos);launchPad.visible=true;parkedMissile.position.set(d.x,d.y-0.9,d.z);parkedMissile.visible=false;isPadPlaced=true;
+  const unchanged=isPadPlaced&&Math.abs(padAnchorPos.x-d.x)<0.01&&Math.abs(padAnchorPos.y-d.y)<0.01&&Math.abs(padAnchorPos.z-d.z)<0.01;
+  if(unchanged)return;
+  padAnchorPos.set(d.x,d.y,d.z);launchPad.position.copy(padAnchorPos);launchPad.visible=true;
+  if(missilePhase==='idle'){parkedMissile.position.set(d.x,d.y-0.9,d.z);parkedMissile.visible=false;}
+  isPadPlaced=true;
+}
+function reconcileBuildsFromServer(builds){
+  if(!Array.isArray(builds))return;
+  for(const b of builds)receiveRemoteBuild(b);
+  const ids=new Set(builds.map(b=>b&&b.id).filter(Boolean));
+  for(let i=builtStructures.length-1;i>=0;i--){
+    const st=builtStructures[i];
+    if(st.netId&&!ids.has(st.netId)){scene.remove(st.mesh);disposeObject3D(st.mesh);builtStructures.splice(i,1);}
+  }
 }
 function receiveRemoteBuild(d){
   if(!d||!['wall','roof','roof_square','door','block','mortar'].includes(d.type)||!Number.isFinite(d.x)||!Number.isFinite(d.z))return;
   if(builtStructures.some(s=>s.netId===d.id))return;
+  const localMatch=builtStructures.find(s=>!s.netId&&s.type===d.type&&Math.abs(s.pos.x-d.x)<0.3&&Math.abs(s.pos.y-d.y)<0.3&&Math.abs(s.pos.z-d.z)<0.3);
+  if(localMatch){localMatch.netId=d.id;return;}
   let mesh;
   if(d.type==='wall')mesh=createWoodenWallMesh(false);
   else if(d.type==='roof')mesh=createWoodenRoofMesh(false);
@@ -1457,7 +1586,7 @@ document.getElementById('online-copy-invite').onclick=async()=>{if(!onlineRoomId
 document.getElementById('create-room-btn').onclick=()=>{onlineConnect();if(!onlineSocket){const c=document.getElementById('online-create-connection');if(c)c.textContent='أضف رابط السيرفر داخل ثابت ONLINE_SERVER_URL أولاً';return;}const payload={name:onlineNameEl.value.trim()||'جندي',roomName:onlineRoomNameEl.value.trim(),mode:onlineModeEl.value};if(onlineSocket.connected)onlineSocket.emit('room:create',payload);else onlineSocket.once('connect',()=>onlineSocket.emit('room:create',payload));};
 document.getElementById('online-ready-btn').onclick=()=>{if(!onlineRoomId)return;onlineReady=!onlineReady;onlineSocket.emit('room:ready',{roomId:onlineRoomId,ready:onlineReady});document.getElementById('online-ready-btn').textContent=onlineReady?'إلغاء الجاهزية':'أنا جاهز';};
 document.getElementById('online-start-btn').onclick=()=>{if(onlineRoomId)onlineSocket.emit('match:start',{roomId:onlineRoomId});};
-document.getElementById('online-leave-btn').onclick=()=>{if(onlineSocket&&onlineRoomId)onlineSocket.emit('room:leave',{roomId:onlineRoomId});onlineRoomId=null;document.getElementById('online-lobby-room').style.display='none';onlineSocket?.emit('rooms:list');};
+document.getElementById('online-leave-btn').onclick=()=>{if(onlineSocket&&onlineRoomId)onlineSocket.emit('room:leave',{roomId:onlineRoomId});onlineRoomId=null;onlineReconnectRoomId=null;onlineWorldRevision=-1;document.getElementById('online-lobby-room').style.display='none';onlineSocket?.emit('rooms:list');};
 document.getElementById('online-return-btn').onclick=()=>{document.getElementById('online-match-end').style.display='none';if(onlineSocket&&onlineRoomId)onlineSocket.emit('match:return',{roomId:onlineRoomId});};
 setInterval(()=>{if(onlineSocket?.connected&&onlineRoomId&&onlineStarted&&!isPlayerDead){onlineSocket.emit('player:move',{roomId:onlineRoomId,x:playerGroup.position.x,y:playerGroup.position.y,z:playerGroup.position.z,yaw:playerYaw});}},50);
 
