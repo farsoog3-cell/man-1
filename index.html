@@ -577,53 +577,6 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
 @media(max-height:420px){#move-pad{width:108px!important;height:108px!important}#joystick-knob{width:44px!important;height:44px!important}#fire-weapon-btn{bottom:76px!important;width:58px!important;height:58px!important}#jump-btn{bottom:12px!important;width:54px!important;height:54px!important}#aim-weapon-btn{bottom:15px!important;width:44px!important;height:44px!important;right:82px!important}}
 </style>
 
-
-<style id="pubg-mobile-responsive-v3">
-.hud-btn,.mid-action-btn,#jump-btn,#fire-weapon-btn,#aim-weapon-btn,#nearby-mortar-btn{font-family:Arial,Tahoma,sans-serif;letter-spacing:.2px}
-.hud-btn{border:1px solid rgba(255,255,255,.55);border-radius:9px;background:linear-gradient(145deg,rgba(66,83,91,.88),rgba(16,27,35,.9));box-shadow:inset 0 1px 0 #ffffff44,0 3px 8px #0006;padding:clamp(5px,.8vw,9px) clamp(7px,1vw,12px);font-size:clamp(9px,1vw,12px)}
-.hud-btn.active{background:linear-gradient(145deg,#477b45,#183c2b);box-shadow:inset 0 1px 0 #ffffff55,0 3px 8px #0007}
-#move-pad{border:2px solid #dbe7ed88!important;background:radial-gradient(circle,#dce8ed25 0 26%,#16263155 28% 64%,#dce8ed20 66% 100%)!important;box-shadow:inset 0 0 0 5px #07131a55,0 4px 15px #0008!important}
-#joystick-knob{background:radial-gradient(circle at 35% 28%,#eaf6ffbb,#526b7b99 65%,#14232ecc)!important;border:2px solid #e5f1f5aa!important;box-shadow:0 3px 10px #0009,inset 0 1px 5px #fff6!important}
-#jump-btn,#fire-weapon-btn,#aim-weapon-btn,#nearby-mortar-btn{border:2px solid #e5edf2aa!important;background:linear-gradient(145deg,#526a77cc,#14232dcc)!important;box-shadow:inset 0 1px 0 #ffffff66,0 4px 10px #0008!important;border-radius:50%!important;font-weight:900!important}
-#fire-weapon-btn{background:linear-gradient(145deg,#c94c3dcc,#651e20dd)!important;border-color:#ffb7a6!important}
-#aim-weapon-btn.active{background:linear-gradient(145deg,#3984bddd,#163e65ee)!important}
-#jump-btn.flying{background:linear-gradient(145deg,#3984bd,#163e65)!important}
-#bag-menu{width:min(328px,44vw);max-height:min(78dvh,520px);top:clamp(42px,7vh,58px);right:clamp(6px,1.2vw,14px);border:1px solid #d8e5ed88;border-radius:12px;background:linear-gradient(155deg,#273b49f2,#101c26f5);box-shadow:0 12px 32px #0009;overflow:hidden}
-.bag-header{padding:clamp(6px,.8vw,9px);font-size:clamp(10px,1.1vw,13px);background:#263d4b;border-bottom:1px solid #9eb5c455}
-.bag-scroll-body{padding:clamp(6px,.8vw,10px);overscroll-behavior:contain}
-.bag-item{padding:clamp(5px,.8vw,8px);border:1px solid #a9c0cc66;border-radius:8px;background:linear-gradient(145deg,#435967,#1a2a35);box-shadow:inset 0 1px 0 #ffffff25;margin-bottom:5px;gap:7px}
-.bag-item-icon{width:clamp(30px,4vw,40px);height:clamp(30px,4vw,40px);border:1px solid #b9ccd477;background:#15232c}
-.bag-item-title{font-size:clamp(10px,1vw,12px)}.bag-item-sub{font-size:clamp(9px,.9vw,10px)}
-#sens-panel{width:min(255px,42vw);max-height:78dvh;overflow:auto;top:clamp(42px,7vh,58px);left:clamp(6px,1.2vw,14px);padding:clamp(8px,1vw,12px);border-radius:12px}
-#hud-status{bottom:clamp(5px,1vh,10px);font-size:clamp(8px,.9vw,11px);max-width:38vw;padding:5px 9px}
-#team-scoreboard{top:clamp(4px,.8vh,8px);padding:5px 9px;gap:9px;border-radius:8px;background:#07131de8}
-.online-panel,.nuclear-target-panel{box-sizing:border-box}
-@media(max-width:900px){
- #bag-menu{width:min(290px,48vw)}
- .top-bar{top:5px;left:6px;right:6px;gap:4px}.top-group{gap:4px}
- .res-counter{padding:4px 6px;font-size:clamp(9px,1.2vw,11px)}
-}
-@media(orientation:landscape) and (max-height:500px){
- #bag-menu{top:38px;max-height:calc(100dvh - 46px);width:min(270px,38vw)}
- #sens-panel{top:38px;max-height:calc(100dvh - 46px);width:min(230px,34vw)}
- #move-pad{width:clamp(92px,18vh,126px)!important;height:clamp(92px,18vh,126px)!important;bottom:7px!important;left:9px!important}
- #joystick-knob{width:clamp(40px,8vh,52px)!important;height:clamp(40px,8vh,52px)!important}
- #fire-weapon-btn{width:clamp(54px,12vh,68px)!important;height:clamp(54px,12vh,68px)!important;right:clamp(14px,3vw,32px)!important;bottom:calc(env(safe-area-inset-bottom,0px) + 68px)!important}
- #jump-btn{width:clamp(48px,10vh,58px)!important;height:clamp(48px,10vh,58px)!important;right:clamp(18px,4vw,38px)!important;bottom:7px!important}
- #aim-weapon-btn{width:clamp(42px,9vh,54px)!important;height:clamp(42px,9vh,54px)!important;right:clamp(78px,14vw,110px)!important;bottom:8px!important}
- #nearby-mortar-btn{right:clamp(78px,14vw,110px)!important;bottom:65px!important;min-width:82px!important;padding:8px!important}
- .action-bar-mid{bottom:7px!important}.mid-action-btn{padding:5px 8px!important;font-size:9px!important}
- #hud-status{bottom:5px!important;max-width:32vw!important}
- .online-panel{max-height:96dvh!important;padding:9px!important}.online-room-list{max-height:25dvh!important}
-}
-@media(orientation:portrait){
- #bag-menu{width:min(82vw,330px);max-height:78dvh}
- #sens-panel{width:min(76vw,255px)}
- #hud-status{max-width:45vw!important}
-}
-@media(max-width:390px){.hud-btn{padding:5px 6px;font-size:9px}.res-counter{font-size:9px;padding:3px 5px}#team-scoreboard{gap:5px;padding:4px 6px}}
-</style>
-
 </head>
 <body>
 <div id="game-wrapper">
@@ -1337,7 +1290,7 @@ function setSensOpen(open){
 // ===== ONLINE MULTIPLAYER CLIENT =====
 // ضع رابط سيرفر MAIN LINE المنشور هنا لاحقاً، مثال: https://your-mainline-server.onrender.com
 // لا يوجد حقل رابط سيرفر للاعبين؛ الاتصال يتم تلقائياً من هذا الإعداد.
-const ONLINE_SERVER_URL = 'https://tank-game-server-o650.onrender.com'; // MAIN LINE multiplayer server
+const ONLINE_SERVER_URL = 'https://man-1-3q9y.onrender.com'; // سيرفر MAIN LINE المنشور
 let onlineSocket = null, onlineRoomId = null, onlineIsHost = false, onlineMyId = null, onlineMyTeam = null, onlineReady = false, onlineMode = '1v1', onlinePlayers = new Map(), onlineStarted = false;
 const remoteActors = new Map();
 const lobbyEl=document.getElementById('online-lobby'), roomListEl=document.getElementById('online-room-list');
@@ -1345,38 +1298,22 @@ const onlineNameEl=document.getElementById('online-name'), onlineModeEl=document
 const scoreBoardEl=document.getElementById('team-scoreboard');
 function onlineSetHint(t){const el=document.getElementById('online-room-hint');if(el)el.textContent=t;}
 function onlineConnect(){
-  // Keep one Socket.IO instance. A disconnected socket reconnects itself;
-  // creating a new instance on every menu tap can leave stale connections behind.
-  if(onlineSocket) return;
-  const setConnectionText=(msg)=>{const a=document.getElementById('online-connection');if(a)a.textContent=msg;const b=document.getElementById('online-create-connection');if(b)b.textContent=msg;};
-  if(!window.io){setConnectionText('تعذر تحميل مكتبة الاتصال — تحقق من الإنترنت');return;}
-  if(!ONLINE_SERVER_URL || !/^https?:\/\//i.test(ONLINE_SERVER_URL)){setConnectionText('رابط السيرفر غير صحيح');return;}
-  setConnectionText('جارٍ الاتصال بالسيرفر...');
-  onlineSocket=io(ONLINE_SERVER_URL,{
-    path:'/socket.io/',
-    // Render/proxy environments are often more reliable with polling first.
-    // Socket.IO will upgrade to WebSocket automatically when supported.
-    transports:['polling','websocket'],
-    upgrade:true,
-    rememberUpgrade:false,
-    reconnection:true,
-    reconnectionAttempts:Infinity,
-    reconnectionDelay:1000,
-    reconnectionDelayMax:5000,
-    timeout:25000,
-    forceNew:false
-  });
-  onlineSocket.on('connect',()=>{setConnectionText('متصل بالسيرفر ✓');onlineSocket.emit('rooms:list');const inviteRoom=new URLSearchParams(location.search).get('room');if(inviteRoom)onlineSocket.emit('room:join',{roomId:inviteRoom,name:onlineNameEl.value.trim()||'جندي'});});
-  onlineSocket.on('disconnect',(reason)=>{setConnectionText('انقطع الاتصال ('+reason+') — إعادة المحاولة');});
-  onlineSocket.on('connect_error',(err)=>{const detail=(err&&err.message)?String(err.message):'خطأ غير معروف';setConnectionText('فشل الاتصال: '+detail);console.error('[MAIN LINE] Socket.IO connect_error:',err);});
+  if(onlineSocket && onlineSocket.connected) return;
+  if(!window.io){document.getElementById('online-connection').textContent='تعذر تحميل مكتبة الاتصال';const c=document.getElementById('online-create-connection');if(c)c.textContent='تعذر تحميل مكتبة الاتصال';return;}
+  if(!ONLINE_SERVER_URL || !/^https?:\/\//i.test(ONLINE_SERVER_URL)){const msg='بانتظار إضافة رابط سيرفر MAIN LINE داخل إعدادات اللعبة';document.getElementById('online-connection').textContent=msg;const c=document.getElementById('online-create-connection');if(c)c.textContent=msg;return;}
+  onlineSocket=io(ONLINE_SERVER_URL,{transports:['websocket','polling'],reconnection:true,timeout:12000});
+  onlineSocket.on('connect',()=>{document.getElementById('online-connection').textContent='متصل بالسيرفر';const c=document.getElementById('online-create-connection');if(c)c.textContent='متصل بالسيرفر ✓';onlineSocket.emit('rooms:list');const inviteRoom=new URLSearchParams(location.search).get('room');if(inviteRoom)onlineSocket.emit('room:join',{roomId:inviteRoom,name:onlineNameEl.value.trim()||'جندي'});});
+  onlineSocket.on('disconnect',()=>{document.getElementById('online-connection').textContent='انقطع الاتصال — إعادة المحاولة';const c=document.getElementById('online-create-connection');if(c)c.textContent='انقطع الاتصال — إعادة المحاولة';});
+  onlineSocket.on('connect_error',()=>{document.getElementById('online-connection').textContent='تعذر الاتصال بالسيرفر';const c=document.getElementById('online-create-connection');if(c)c.textContent='تعذر الاتصال بالسيرفر';});
   onlineSocket.on('rooms:list',renderOnlineRooms);
   onlineSocket.on('room:joined',data=>{onlineRoomId=data.room.id;onlineMyId=data.player.id;onlineIsHost=data.room.hostId===onlineMyId;onlineMode=data.room.mode;onlineReady=false;onlineMyTeam=(data.room.players.find(p=>p.id===onlineMyId)||{}).team||null;document.getElementById('online-lobby-room').style.display='block';document.getElementById('online-current-room').textContent=data.room.name+' — '+data.room.mode+' — '+data.room.id;document.getElementById('online-start-btn').style.display=onlineIsHost?'inline-block':'none';document.getElementById('online-ready-btn').style.display='inline-block';document.getElementById('online-ready-btn').textContent='أنا جاهز';renderOnlinePlayers(data.room);});
   onlineSocket.on('room:update',room=>{if(room.id!==onlineRoomId)return;onlineIsHost=room.hostId===onlineMyId;document.getElementById('online-start-btn').style.display=onlineIsHost?'inline-block':'none';renderOnlinePlayers(room);});
   onlineSocket.on('room:error',m=>{alert(m.message||'تعذر تنفيذ العملية');});
-  onlineSocket.on('match:start',data=>{onlineStarted=true;onlinePlayers=new Map(data.players.map(p=>[p.id,p]));document.getElementById('blue-team-kills').textContent='0';document.getElementById('red-team-kills').textContent='0';lobbyEl.style.display='none';forceLandscapeOrientation();gameEntered=true;startScreen.classList.add('hidden');gameHud.classList.add('active');scoreBoardEl.style.display='flex';const me=data.players.find(p=>p.id===onlineMyId);if(me){onlineMyTeam=me.team;playerGroup.position.set(me.x,baseGroundY,me.z);playerYaw=me.yaw||0;}updateWeaponAimHudState();status.textContent='بدأت المعركة الجماعية — الهدف 40 قتلة للفريق';createRemoteActors(data.players);});
+  onlineSocket.on('match:start',data=>{onlineStarted=true;onlinePlayers=new Map(data.players.map(p=>[p.id,p]));if(Array.isArray(data.builds))data.builds.forEach(receiveRemoteBuild);document.getElementById('blue-team-kills').textContent='0';document.getElementById('red-team-kills').textContent='0';lobbyEl.style.display='none';forceLandscapeOrientation();gameEntered=true;startScreen.classList.add('hidden');gameHud.classList.add('active');scoreBoardEl.style.display='flex';const me=data.players.find(p=>p.id===onlineMyId);if(me){onlineMyTeam=me.team;playerGroup.position.set(me.x,baseGroundY,me.z);playerYaw=me.yaw||0;}updateWeaponAimHudState();status.textContent='بدأت المعركة الجماعية — الهدف 40 قتلة للفريق';createRemoteActors(data.players);});
   onlineSocket.on('players:snapshot',players=>{for(const p of players){if(p.id===onlineMyId)continue;onlinePlayers.set(p.id,p);updateRemoteActor(p);}});
-  onlineSocket.on('player:action',a=>{if(a.id===onlineMyId)return;const m=remoteActors.get(a.id);if(!m)return;if(a.action==='fire'){m.userData.remoteFireTimer=.14;const l=m.userData;if(l.muzzleFlashMesh)l.muzzleFlashMesh.visible=true;if(l.rightArmPivot)l.rightArmPivot.rotation.x-=.18;}});
-  onlineSocket.on('player:killed',d=>{const m=remoteActors.get(d.targetId);if(m)m.visible=false;});
+  onlineSocket.on('world:build',d=>receiveRemoteBuild(d));
+  onlineSocket.on('world:explosion',d=>{if(d&&Number.isFinite(d.x)&&Number.isFinite(d.y)&&Number.isFinite(d.z))detonateRpgStrongAt(new THREE.Vector3(d.x,d.y,d.z));});
+  onlineSocket.on('player:action',d=>{const m=remoteActors.get(d.id);if(m){const st=m.userData.netState||{};st.action=d.action||'idle';st.weapon=d.weapon||st.weapon||'rifle';st.flashUntil=performance.now()+130;m.userData.netState=st;}});
   onlineSocket.on('player:left',d=>{removeRemoteActor(d.id);onlinePlayers.delete(d.id);});
   onlineSocket.on('player:hit',d=>{if(d.targetId===onlineMyId){const amount=d.damage>=100?10:Math.max(1,Math.ceil(d.damage/10));damagePlayerHalfHeart('أصابك لاعب من الفريق الخصم',amount);if(isPlayerDead)onlineSocket.emit('player:dead',{roomId:onlineRoomId});}});
   onlineSocket.on('player:respawned',d=>{if(d.id===onlineMyId){isPlayerDead=false;halfHearts=MAX_HALF_HEARTS;renderHeartsBar();playerGroup.position.set(d.x,baseGroundY,d.z);playerVelY=0;deathOverlay.classList.remove('active');status.textContent='عدت إلى المعركة';}});
@@ -1386,62 +1323,55 @@ function onlineConnect(){
 }
 function renderOnlineRooms(rooms){roomListEl.innerHTML='';if(!rooms.length){roomListEl.innerHTML='<div class="online-empty">لا توجد غرف حالياً — أنشئ أول غرفة</div>';return;}for(const r of rooms){const el=document.createElement('div');el.className='online-room-item';const info=document.createElement('div');const title=document.createElement('strong');title.textContent=r.name;const sub=document.createElement('small');sub.textContent=r.mode+' • '+r.count+'/'+r.capacity+' لاعبين • '+(r.inMatch?'داخل المعركة':'بانتظار اللاعبين');info.append(title,sub);const btn=document.createElement('button');btn.textContent='انضمام';btn.disabled=r.inMatch||r.count>=r.capacity;btn.onclick=()=>onlineSocket.emit('room:join',{roomId:r.id,name:onlineNameEl.value.trim()||'جندي'});el.append(info,btn);roomListEl.append(el);}}
 function renderOnlinePlayers(room){const list=document.getElementById('online-player-list');list.innerHTML='';const cap=room.capacity||({ '1v1':2,'2v2':4,'2v3':5 }[room.mode]);document.getElementById('online-player-count').textContent=room.players.length+'/'+cap;for(const p of room.players){const row=document.createElement('div');row.className='online-player';const dot=document.createElement('span');dot.className='online-dot';dot.style.background=p.team==='blue'?'#3b82f6':'#ef4444';const label=document.createElement('span');label.textContent=p.name+(p.id===room.hostId?' ★':'')+(p.ready?' — جاهز':' — ينتظر');row.append(dot,label);list.append(row);}const start=document.getElementById('online-start-btn');start.disabled=!onlineIsHost||room.players.length!==cap||!room.players.every(p=>p.ready);onlineSetHint(start.disabled?'يجب اكتمال العدد واستعداد جميع اللاعبين قبل البدء':'جميع اللاعبين جاهزون — ابدأ المعركة');}
-function createRemoteActors(players){for(const p of players){if(p.id!==onlineMyId)makeRemoteActor(p);}}
+function createRemoteActors(players){for(const p of players){if(p.id!==onlineMyId)makeRemoteActor(p);} }
 function makeRemoteActor(p){
   if(remoteActors.has(p.id))return;
   const model=createHumanCharacter();
-  model.position.set(p.x,p.y||baseGroundY,p.z);model.rotation.y=p.yaw||0;
-  // Keep the soldier's original skin, uniform, vest and equipment materials.
-  // Identify teams with a small shoulder patch instead of repainting the whole body.
+  model.position.set(p.x,p.y||baseGroundY,p.z); model.rotation.y=p.yaw||0;
+  // Keep the same soldier model, skin, uniform, vest and equipment materials as the local game.
+  // Team identity is shown in the HUD/nameplate, never by repainting the soldier red or blue.
   const limbs=model.userData||{};
-  // The first-person weapon rig is scene-mounted for the local camera; remote soldiers do not need a duplicate rig.
-  if(limbs.fpViewRig){scene.remove(limbs.fpViewRig);limbs.fpViewRig.traverse(o=>{if(o.isMesh){o.geometry?.dispose();if(Array.isArray(o.material))o.material.forEach(v=>v.dispose());else o.material?.dispose();}});}
-  const patchMat=new THREE.MeshStandardMaterial({color:p.team==='blue'?0x287bd4:0xd6a52b,roughness:.72,metalness:.05});
-  const patch=new THREE.Mesh(new THREE.BoxGeometry(.16,.11,.035),patchMat);
-  patch.position.set(-.365,1.69,.19);patch.rotation.z=-.12;
-  if(limbs.bodyPivot)limbs.bodyPivot.add(patch);else model.add(patch);
-  model.userData.remoteTeam=p.team;
-  model.userData.remoteWalkPhase=0;
-  model.userData.remoteLastPos=new THREE.Vector3(p.x,p.y||baseGroundY,p.z);
-  model.userData.remoteFireTimer=0;
-  scene.add(model);remoteActors.set(p.id,model);
-  updateRemoteActor(p);
+  if(limbs.handRifle)limbs.handRifle.visible=true;
+  if(limbs.handRpg)limbs.handRpg.visible=false;
+  model.userData.netState={lastX:p.x,lastZ:p.z,walkPhase:0,flashUntil:0,action:p.action||'idle',weapon:p.weapon||'rifle'};
+  scene.add(model); remoteActors.set(p.id,model);
 }
 function updateRemoteActor(p){
-  let m=remoteActors.get(p.id);if(!m){makeRemoteActor(p);m=remoteActors.get(p.id);}
+  let m=remoteActors.get(p.id); if(!m){makeRemoteActor(p);m=remoteActors.get(p.id);}
   if(!m)return;
-  const ud=m.userData, limbs=ud;
-  const target=new THREE.Vector3(p.x,p.y||baseGroundY,p.z);
-  const moved=m.position.distanceTo(target)>.035;
-  m.position.lerp(target,.62);m.rotation.y=p.yaw||0;
-  m.visible=!p.dead;
-  const weapon=p.weapon==='rifle'?'rifle':p.weapon==='rpg'?'rpg':p.weapon==='hammer'?'hammer':'none';
-  if(limbs.handRifle)limbs.handRifle.visible=weapon==='rifle';
-  if(limbs.leftHandRpg)limbs.leftHandRpg.visible=weapon==='rpg';
-  if(limbs.handHammer)limbs.handHammer.visible=weapon==='hammer';
-  const running=!!p.running, moving=!!p.moving||moved, phase=(ud.remoteWalkPhase||0)+ (moving?(running?14:9)*.05:0);
-  ud.remoteWalkPhase=phase;
-  if(limbs.leftLegPivot)limbs.leftLegPivot.rotation.x=moving?Math.sin(phase)*(running?.82:.48):0;
-  if(limbs.rightLegPivot)limbs.rightLegPivot.rotation.x=moving?-Math.sin(phase)*(running?.82:.48):0;
-  if(limbs.leftKneePivot)limbs.leftKneePivot.rotation.x=moving?Math.max(0,-Math.cos(phase))*(running?.72:.42):0;
-  if(limbs.rightKneePivot)limbs.rightKneePivot.rotation.x=moving?Math.max(0,Math.cos(phase))*(running?.72:.42):0;
-  const aiming=!!p.aiming, bob=moving?Math.sin(phase*2)*.035:0, pitch=Math.max(-.55,Math.min(.55,Number(p.pitch)||0));
-  if(weapon==='rifle'){
-    if(limbs.rightArmPivot)limbs.rightArmPivot.rotation.x=-Math.PI*.5-pitch*.45+(aiming?-.12:0)+bob-(p.reloading?.35:0);
-    if(limbs.leftArmPivot)limbs.leftArmPivot.rotation.x=-Math.PI*.5-pitch*.45+(aiming?-.12:0)-bob-(p.reloading?.25:0);
-    if(limbs.rightElbowPivot)limbs.rightElbowPivot.rotation.x=-.18;
-    if(limbs.leftElbowPivot)limbs.leftElbowPivot.rotation.x=-.22;
-  }else if(weapon==='rpg'){
-    if(limbs.rightArmPivot)limbs.rightArmPivot.rotation.x=-Math.PI*.44+bob;
-    if(limbs.leftArmPivot)limbs.leftArmPivot.rotation.x=-Math.PI*.48-bob;
-  }else if(moving){
-    if(limbs.leftArmPivot)limbs.leftArmPivot.rotation.x=Math.sin(phase+Math.PI)*.42;
-    if(limbs.rightArmPivot)limbs.rightArmPivot.rotation.x=Math.sin(phase)*.42;
-  }
-  if(ud.remoteFireTimer>0){ud.remoteFireTimer=Math.max(0,ud.remoteFireTimer-.05);if(limbs.muzzleFlashMesh)limbs.muzzleFlashMesh.visible=ud.remoteFireTimer>0;}
-  ud.remoteLastPos.copy(target);
+  const st=m.userData.netState||(m.userData.netState={lastX:p.x,lastZ:p.z,walkPhase:0,flashUntil:0});
+  const dx=p.x-st.lastX,dz=p.z-st.lastZ, moving=Math.hypot(dx,dz)>.035;
+  st.lastX=p.x;st.lastZ=p.z;st.action=p.action||'idle';st.weapon=p.weapon||'rifle';
+  m.position.lerp(new THREE.Vector3(p.x,p.y||baseGroundY,p.z),.62);m.rotation.y=p.yaw||0;
+  const limbs=m.userData, phase=st.walkPhase;
+  if(moving){st.walkPhase+=.48;}
+  const swing=moving?Math.sin(st.walkPhase)*.62:0;
+  if(limbs.leftLegPivot)limbs.leftLegPivot.rotation.x=swing;
+  if(limbs.rightLegPivot)limbs.rightLegPivot.rotation.x=-swing;
+  if(limbs.leftArmPivot)limbs.leftArmPivot.rotation.x=-swing*.38;
+  if(limbs.rightArmPivot)limbs.rightArmPivot.rotation.x=swing*.38;
+  if(limbs.handRifle)limbs.handRifle.visible=st.weapon!=='rpg';
+  if(limbs.handRpg)limbs.handRpg.visible=st.weapon==='rpg';
+  if(limbs.muzzleFlashMesh)limbs.muzzleFlashMesh.visible=performance.now()<((st.flashUntil)||0);
+  if(p.dead)m.visible=false;else m.visible=true;
 }
 function removeRemoteActor(id){const m=remoteActors.get(id);if(m){scene.remove(m);m.traverse(o=>{if(o.isMesh){o.geometry?.dispose();if(Array.isArray(o.material))o.material.forEach(x=>x.dispose());else o.material?.dispose();}});remoteActors.delete(id);}}
+function receiveRemoteBuild(d){
+  if(!d||!['wall','roof','roof_square','door','block','mortar'].includes(d.type)||!Number.isFinite(d.x)||!Number.isFinite(d.z))return;
+  if(builtStructures.some(s=>s.netId===d.id))return;
+  let mesh;
+  if(d.type==='wall')mesh=createWoodenWallMesh(false);
+  else if(d.type==='roof')mesh=createWoodenRoofMesh(false);
+  else if(d.type==='roof_square')mesh=createSquareRoofMesh(false);
+  else if(d.type==='door')mesh=createWoodenDoorMesh(false);
+  else if(d.type==='mortar')mesh=createMortarMesh(false);
+  else {const prev=selectedBlockColor;selectedBlockColor=d.color||'white';mesh=createStoneBlockMesh(false);selectedBlockColor=prev;}
+  mesh.position.set(d.x,d.y||baseGroundY,d.z);mesh.rotation.y=Number(d.yaw)||0;scene.add(mesh);
+  builtStructures.push({type:d.type,mesh,pos:mesh.position.clone(),isOpen:false,openProgress:0,netId:d.id});
+}
+function emitOnlineBuild(type,pos,yaw,color){
+  if(onlineSocket?.connected&&onlineRoomId&&onlineStarted)onlineSocket.emit('world:build',{roomId:onlineRoomId,type,x:pos.x,y:pos.y,z:pos.z,yaw:yaw||0,color:color||'white'});
+}
 function showOnlineSection(section){
   const create=section==='create';
   document.getElementById('online-create-section').style.display=create?'block':'none';
@@ -1461,12 +1391,7 @@ document.getElementById('online-ready-btn').onclick=()=>{if(!onlineRoomId)return
 document.getElementById('online-start-btn').onclick=()=>{if(onlineRoomId)onlineSocket.emit('match:start',{roomId:onlineRoomId});};
 document.getElementById('online-leave-btn').onclick=()=>{if(onlineSocket&&onlineRoomId)onlineSocket.emit('room:leave',{roomId:onlineRoomId});onlineRoomId=null;document.getElementById('online-lobby-room').style.display='none';onlineSocket?.emit('rooms:list');};
 document.getElementById('online-return-btn').onclick=()=>{document.getElementById('online-match-end').style.display='none';if(onlineSocket&&onlineRoomId)onlineSocket.emit('match:return',{roomId:onlineRoomId});};
-setInterval(()=>{if(onlineSocket?.connected&&onlineRoomId&&onlineStarted&&!isPlayerDead){
-  const moving=playerHorizontalVelocity.length()>.45||Math.abs(joystickAnalogForward)>.08||Math.abs(joystickAnalogStrafe)>.08;
-  const weapon=['rifle','rpg','hammer'].includes(placeMode)?placeMode:'none';
-  onlineSocket.emit('player:move',{roomId:onlineRoomId,x:playerGroup.position.x,y:playerGroup.position.y,z:playerGroup.position.z,yaw:playerYaw,
-    moving,running:moving&&moveHoldTime>.42,jumping:!isGrounded,weapon,aiming:!!isAimingWeapon,firing:!!isFiringRifle,reloading:!!isReloading,pitch:playerPitch});
-}},50);
+setInterval(()=>{if(onlineSocket?.connected&&onlineRoomId&&onlineStarted&&!isPlayerDead){onlineSocket.emit('player:move',{roomId:onlineRoomId,x:playerGroup.position.x,y:playerGroup.position.y,z:playerGroup.position.z,yaw:playerYaw});}},50);
 
 
 
@@ -2350,7 +2275,7 @@ function getRpgMuzzleWorldPoint(){
 
 function fireRifleShot(){
   if(isPlayerDead || isReloading || rifleFireCooldown > 0) return;
-  if(onlineSocket?.connected && onlineRoomId && onlineStarted){const r=getCenterAimRay(raycaster);onlineSocket.emit('player:shoot',{roomId:onlineRoomId,weapon:'rifle',ox:r.origin.x,oy:r.origin.y,oz:r.origin.z,dx:r.direction.x,dy:r.direction.y,dz:r.direction.z});}
+  if(onlineSocket?.connected && onlineRoomId && onlineStarted){const r=getCenterAimRay(raycaster);onlineSocket.emit('player:shoot',{roomId:onlineRoomId,weapon:'rifle',ox:r.origin.x,oy:r.origin.y,oz:r.origin.z,dx:r.direction.x,dy:r.direction.y,dz:r.direction.z});onlineSocket.emit('player:action',{roomId:onlineRoomId,action:'fire',weapon:'rifle'});}
 
   if(rifleAmmo <= 0){
     startRifleReload();
@@ -2489,7 +2414,7 @@ function createRpgProjectileMesh(){
 
 function launchRpgRocketTowards(targetPoint){
   if(isPlayerDead || isReloading || rpgCooldown > 0) return;
-  if(onlineSocket?.connected && onlineRoomId && onlineStarted){const r=getCenterAimRay(raycaster);onlineSocket.emit('player:shoot',{roomId:onlineRoomId,weapon:'rpg',ox:r.origin.x,oy:r.origin.y,oz:r.origin.z,dx:r.direction.x,dy:r.direction.y,dz:r.direction.z});}
+  if(onlineSocket?.connected && onlineRoomId && onlineStarted){const r=getCenterAimRay(raycaster);onlineSocket.emit('player:shoot',{roomId:onlineRoomId,weapon:'rpg',ox:r.origin.x,oy:r.origin.y,oz:r.origin.z,dx:r.direction.x,dy:r.direction.y,dz:r.direction.z});onlineSocket.emit('player:action',{roomId:onlineRoomId,action:'fire',weapon:'rpg'});}
   rpgCooldown = 0.75;
 
   const startPos = getRpgMuzzleWorldPoint();
@@ -2659,6 +2584,7 @@ function updateRpgProjectiles(dt){
       scene.remove(pr.mesh);
       disposeObject3D(pr.mesh);
       activeRpgProjectiles.splice(i, 1);
+      if(onlineSocket?.connected&&onlineRoomId&&onlineStarted)onlineSocket.emit('world:explosion',{roomId:onlineRoomId,x:impactPt.x,y:impactPt.y,z:impactPt.z});
       detonateRpgStrongAt(impactPt);
       continue;
     }
@@ -5516,6 +5442,7 @@ renderer.domElement.addEventListener('pointerup', (e)=>{
     const mesh=createMortarMesh(false);
     const pos=new THREE.Vector3(h.point.x,getTerrainSurfaceHeight(h.point.x,h.point.z),h.point.z);
     mesh.position.copy(pos); scene.add(mesh);
+    emitOnlineBuild('mortar',pos,0);
     activeMortar={mesh,pos:pos.clone(),recoil:0,hp:3}; placedMortars.push(activeMortar);
     mesh.userData.mortarIndex=placedMortars.length-1;
     ghostMortar.visible=false;
@@ -5566,6 +5493,7 @@ renderer.domElement.addEventListener('pointerup', (e)=>{
       isOpen: false,
       openProgress: 0
     });
+    emitOnlineBuild(placeMode,pos,buildYaw,selectedBlockColor);
 
     if(placeMode==='block') storedStones-=cost; else storedWood-=cost;
     updateResourceDisplay();

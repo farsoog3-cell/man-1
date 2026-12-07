@@ -1,17 +1,10 @@
 {
-  "name": "mainline-online-server",
+  "name": "syria-game-multiplayer-server",
   "version": "1.0.0",
   "private": true,
-  "description": "MAIN LINE multiplayer room and game server",
+  "description": "Socket.IO room and real-time multiplayer backend for the supplied Three.js arena game",
   "main": "server.js",
-  "scripts": {
-    "start": "node server.js"
-  },
-  "engines": {
-    "node": ">=18"
-  },
-  "dependencies": {
-    "express": "^4.21.2",
-    "socket.io": "^4.8.1"
-  }
+  "scripts": { "start": "node server.js", "dev": "node --watch server.js" },
+  "engines": { "node": ">=20" },
+  "dependencies": { "express": "^4.21.2", "socket.io": "^4.8.1" }
 }
