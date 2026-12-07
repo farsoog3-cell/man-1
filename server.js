@@ -25,9 +25,15 @@ app.get("/health", (_req, res) => res.json({
 
 const server = http.createServer(app);
 const io = new Server(server, {
-  cors: { origin: process.env.CORS_ORIGIN || "*", methods: ["GET", "POST"] },
-  transports: ["polling", "websocket"],
-  allowUpgrades: true,
+  path: "/socket.io/",
+  cors: {
+    origin: process.env.CORS_ORIGIN ? process.env.CORS_ORIGIN.split(",").map(v => v.trim()) : "*",
+    methods: ["GET", "POST"],
+    credentials: false
+  },
+  // WebSocket-only: avoid XHR polling failures behind reverse proxies.
+  transports: ["websocket"],
+  allowUpgrades: false,
   pingInterval: 20000,
   pingTimeout: 30000,
   connectTimeout: 20000,

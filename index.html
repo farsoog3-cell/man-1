@@ -2319,11 +2319,21 @@ class Studio3DEngine {
             setStatus('تعذر تحميل مكتبة الاتصال Socket.IO');
             return;
         }
+        // Prefer a direct WebSocket handshake first. This avoids the XHR polling
+        // handshake that is currently failing on some Render/proxy deployments.
+        // Socket.IO falls back to polling if WebSocket cannot be established.
+        // Render supports WebSocket connections. Use WebSocket ONLY so the
+        // browser never falls back to the failing XHR polling transport.
         this.socket = window.io('https://tank-game-server-o650.onrender.com', {
-            transports: ['polling', 'websocket'],
+            path: '/socket.io/',
+            transports: ['websocket'],
+            upgrade: false,
             reconnection: true,
             reconnectionAttempts: Infinity,
-            timeout: 20000
+            reconnectionDelay: 1500,
+            reconnectionDelayMax: 6000,
+            timeout: 30000,
+            autoConnect: true
         });
 
         this.socket.on('connect', () => {
@@ -2336,7 +2346,19 @@ class Studio3DEngine {
             this.networkReady = false;
             setStatus('انقطع الاتصال بالخادم، جارٍ إعادة الاتصال…');
         });
-        this.socket.on('connect_error', err => setStatus(`تعذر الاتصال: ${err?.message || 'تحقق من عنوان الخادم وتشغيله'}`));
+        this.socket.on('connect_error', err => {
+            this.networkReady = false;
+            const reason = err?.message || 'خطأ غير معروف';
+            const detail = err?.description?.message || err?.context?.statusText || '';
+            setStatus(`فشل WebSocket: ${reason}${detail ? ' · ' + detail : ''} — تأكد من نشر الخادم على Render`);
+            this.renderRoomsList();
+            console.error('[ONLINE CONNECT ERROR]', {
+                message: err?.message,
+                description: err?.description,
+                context: err?.context,
+                transport: this.socket?.io?.engine?.transport?.name
+            });
+        });
         this.socket.on('rooms:list', rooms => {
             this.rooms = Array.isArray(rooms) ? rooms : [];
             this.renderRoomsList();
