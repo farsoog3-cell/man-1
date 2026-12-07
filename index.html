@@ -1312,8 +1312,22 @@ function onlineConnect(){
   onlineSocket.on('room:error',m=>{alert(m.message||'تعذر تنفيذ العملية');});
   onlineSocket.on('match:start',data=>enterOnlineWorld(data));
   onlineSocket.on('world:enter',data=>enterOnlineWorld(data));
-  onlineSocket.on('player:joined-world',p=>{if(!p||!p.id||p.id===onlineMyId)return;onlinePlayers.set(p.id,p);makeRemoteActor(p);});
-  onlineSocket.on('players:snapshot',players=>{for(const p of players){if(p.id===onlineMyId)continue;onlinePlayers.set(p.id,p);updateRemoteActor(p);}});
+  // The server is the authority for the room world. Reconcile a complete state
+  // snapshot instead of relying on a one-time join event that could be missed.
+  onlineSocket.on('world:state',data=>reconcileOnlineWorld(data));
+  onlineSocket.on('player:joined-world',p=>{
+    if(!p||!p.id||p.id===onlineMyId)return;
+    onlinePlayers.set(p.id,p);
+    updateRemoteActor(p);
+  });
+  onlineSocket.on('players:snapshot',players=>{
+    if(!Array.isArray(players))return;
+    for(const p of players){
+      if(!p||!p.id||p.id===onlineMyId)continue;
+      onlinePlayers.set(p.id,p);
+      updateRemoteActor(p); // also creates an actor if the initial join packet was missed
+    }
+  });
   onlineSocket.on('world:build',d=>receiveRemoteBuild(d));
   onlineSocket.on('nuclear:platform',d=>receiveRemoteNuclearPlatform(d));
   onlineSocket.on('nuclear:launch',d=>{if(!d||d.ownerId===onlineMyId)return;if(d.platform)receiveRemoteNuclearPlatform(d.platform);if(d.target&&[d.target.x,d.target.y,d.target.z].every(Number.isFinite)){const target=new THREE.Vector3(d.target.x,d.target.y,d.target.z);selectedTarget.copy(target);beginLaunchSequence(target);}});
@@ -1346,6 +1360,23 @@ function enterOnlineWorld(data){
   createRemoteActors(data.players);
   updateWeaponAimHudState();
   status.textContent='أنت داخل العالم المشترك — جميع اللاعبين في الغرفة نفسها';
+  if(onlineSocket?.connected&&onlineRoomId)onlineSocket.emit('world:resync',{roomId:onlineRoomId});
+}
+function reconcileOnlineWorld(data){
+  if(!data||!Array.isArray(data.players))return;
+  // Do not reset the local camera/player on a routine resync. Rebuild only
+  // missing remote actors and update every actor from the server's room state.
+  onlineStarted=true;
+  for(const p of data.players){
+    if(!p||!p.id)continue;
+    onlinePlayers.set(p.id,p);
+    if(p.id!==onlineMyId)updateRemoteActor(p);
+  }
+  const present=new Set(data.players.map(p=>p.id));
+  for(const id of [...remoteActors.keys()])if(!present.has(id))removeRemoteActor(id);
+  if(Array.isArray(data.builds))data.builds.forEach(receiveRemoteBuild);
+  if(data.nuclearPlatform)receiveRemoteNuclearPlatform(data.nuclearPlatform);
+  if(data.score){document.getElementById('blue-team-kills').textContent=String(data.score.blue||0);document.getElementById('red-team-kills').textContent=String(data.score.red||0);}
 }
 
 function renderOnlineRooms(rooms){roomListEl.innerHTML='';if(!rooms.length){roomListEl.innerHTML='<div class="online-empty">لا توجد غرف حالياً — أنشئ أول غرفة</div>';return;}for(const r of rooms){const el=document.createElement('div');el.className='online-room-item';const info=document.createElement('div');const title=document.createElement('strong');title.textContent=r.name;const sub=document.createElement('small');sub.textContent=r.mode+' • '+r.count+'/'+r.capacity+' لاعبين • '+(r.inMatch?'داخل المعركة':'بانتظار اللاعبين');info.append(title,sub);const btn=document.createElement('button');btn.textContent=r.inMatch?'دخول العالم':'انضمام';btn.disabled=r.count>=r.capacity;btn.onclick=()=>onlineSocket.emit('room:join',{roomId:r.id,name:onlineNameEl.value.trim()||'جندي'});el.append(info,btn);roomListEl.append(el);}}
