@@ -782,6 +782,21 @@
             background: linear-gradient(180deg, #38bdf8 0 8px, transparent 8px 16px, #38bdf8 16px 24px);
         }
 
+        /* The whole game uses a landscape design even when the phone is held upright.
+           The game viewport is rotated as a single surface; the menu itself stays horizontal. */
+        #start-menu-overlay {
+            align-items: center;
+            justify-content: center;
+            padding: 8px;
+        }
+        #start-menu-card {
+            width: min(760px, 92vw);
+            max-height: 94vh;
+        }
+        #menu-scroll-body {
+            min-height: 0;
+            overscroll-behavior: contain;
+        }
         @media (orientation: portrait) {
             #viewport-container {
                 width: 100vh;
@@ -792,18 +807,12 @@
                 top: 0;
                 left: 100vw;
             }
+            #start-menu-card {
+                width: min(760px, 92vh);
+                max-height: 94vw;
+            }
         }
-    
-        #online-mode-panel input {
-            width:100%; margin:8px 0 12px; padding:12px 14px; border-radius:10px;
-            border:1px solid rgba(255,255,255,.18); background:rgba(0,0,0,.35);
-            color:#fff; font:inherit; outline:none;
-        }
-        #online-mode-panel .action-grid-2 { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
-        #online-mode-panel .action-grid-2 button { min-height:44px; }
-        #online-mode-panel .sub-drawer { display:none; }
-        #online-mode-panel .sub-drawer.open { display:block; }
-</style>
+    </style>
 </head>
 <body>
 
@@ -895,87 +904,100 @@
             </div>
 
             <div id="menu-scroll-body">
-                <div class="mode-tabs" style="display:none">
-                <button id="tab-offline-btn" class="mode-tab-btn offline">أوفلاين</button>
-                <button id="tab-online-btn" class="mode-tab-btn online active">أونلاين</button>
-            </div>
-            <div id="offline-mode-panel" class="mode-panel"></div>
-            <div id="online-mode-panel" class="mode-panel active">
-                <div id="online-main-actions" class="glass-card">
-                    <div class="card-title">اللعب الجماعي</div>
-                    <div class="card-sub">اختر طريقة اللعب عبر الإنترنت</div>
-                    <div class="action-grid-2">
-                        <button id="open-rooms-list-btn" class="soft-btn primary-blue">انضمام إلى غرفة</button>
-                        <button id="open-create-room-btn" class="soft-btn">إنشاء غرفة</button>
-                        <button id="open-player-profile-btn" class="soft-btn">لون اللاعب وكلمة المرور</button>
+                <div class="mode-tabs">
+                    <button id="tab-offline-btn" class="mode-tab-btn offline active">أوفلاين</button>
+                    <button id="tab-online-btn" class="mode-tab-btn online">أونلاين</button>
+                </div>
+
+                <div id="offline-mode-panel" class="mode-panel active">
+                    <div class="glass-card">
+                        <div class="card-title">بطاقة المواجهة (أوفلاين)</div>
+                        <div class="card-sub">القتال متوقف في الخلفية حتى تضغط «بدء اللعب»</div>
+                        <div class="num-strip-3">
+                            <button class="num-chip amber" data-team-size="1">1 ضد 1</button>
+                            <button class="num-chip amber" data-team-size="2">2 ضد 2</button>
+                            <button class="num-chip amber selected" data-team-size="3">3 ضد 3</button>
+                        </div>
+
+                        <div id="offline-vs-squares" class="vs-board">
+                            <div class="vs-side">
+                                <span class="vs-side-label">فريقك</span>
+                                <div id="ally-squares-row" class="vs-squares-row"></div>
+                            </div>
+                            <span class="vs-badge">ضد</span>
+                            <div class="vs-side">
+                                <span class="vs-side-label">الخصم</span>
+                                <div id="enemy-squares-row" class="vs-squares-row"></div>
+                            </div>
+                        </div>
                     </div>
                 </div>
 
-                <div id="create-room-panel" class="glass-card sub-drawer">
-                    <div class="card-title">إنشاء غرفة جديدة</div>
-                    <div class="card-sub">حدد العدد الأقصى للاعبين، ثم انتظر انضمامهم</div>
-                    <div class="num-strip-6">
-                        <button class="num-chip blue" data-count="2">2</button>
-                        <button class="num-chip blue selected" data-count="3">3</button>
-                        <button class="num-chip blue" data-count="4">4</button>
-                        <button class="num-chip blue" data-count="5">5</button>
-                        <button class="num-chip blue" data-count="6">6</button>
+                <div id="online-mode-panel" class="mode-panel">
+                    <div class="glass-card">
+                        <div class="card-title">بطاقة الغرف (أونلاين)</div>
+                        <div class="action-grid-2">
+                            <button id="open-create-room-btn" class="soft-btn primary-blue">إنشاء غرفة</button>
+                            <button id="open-rooms-list-btn" class="soft-btn">قائمة الغرف</button>
+                        </div>
                     </div>
-                    <label class="card-sub" for="room-password-input">كلمة مرور الغرفة (اختياري)</label>
-                    <input id="room-password-input" type="password" maxlength="32" placeholder="ضع كلمة مرور للغرفة" autocomplete="new-password">
-                    <div class="action-grid-2">
-                        <button id="confirm-create-room-btn" class="soft-btn primary-blue">إنشاء وانتظار اللاعبين</button>
-                        <button id="back-online-main-btn" class="soft-btn">رجوع</button>
+
+                    <div id="create-room-panel" class="glass-card sub-drawer">
+                        <div class="card-title">عدد لاعبي الغرفة (1 إلى 6):</div>
+                        <div class="num-strip-6">
+                            <button class="num-chip blue" data-count="1">1</button>
+                            <button class="num-chip blue selected" data-count="2">2</button>
+                            <button class="num-chip blue" data-count="3">3</button>
+                            <button class="num-chip blue" data-count="4">4</button>
+                            <button class="num-chip blue" data-count="5">5</button>
+                            <button class="num-chip blue" data-count="6">6</button>
+                        </div>
+                        <div class="action-grid-2">
+                            <button id="confirm-create-room-btn" class="soft-btn">إنشاء الغرفة</button>
+                            <button id="create-and-start-btn" class="soft-btn primary-blue">دخول فوري</button>
+                        </div>
+                    </div>
+
+                    <div id="rooms-list-panel" class="glass-card sub-drawer">
+                        <div class="card-title">بطاقات الغرف المتاحة:</div>
+                        <div id="rooms-list" class="rooms-stack"></div>
+                        <div id="online-room-status" class="card-sub">اتصل بالخادم لعرض الغرف الحقيقية</div>
+                        <div id="online-room-members" class="rooms-stack"></div>
+                        <div class="action-grid-2">
+                            <button id="online-ready-btn" class="soft-btn">جاهز</button>
+                            <button id="online-start-btn" class="soft-btn primary-blue">بدء المباراة</button>
+                            <button id="online-leave-btn" class="soft-btn">مغادرة الغرفة</button>
+                        </div>
                     </div>
                 </div>
 
-                <div id="rooms-list-panel" class="glass-card sub-drawer">
-                    <div class="card-title">الغرف المتاحة للانضمام</div>
-                    <div id="rooms-list" class="rooms-stack"></div>
-                    <div id="online-room-status" class="card-sub">جارٍ الاتصال بالخادم...</div>
-                    <div id="online-room-members" class="rooms-stack"></div>
-                    <div class="action-grid-2">
-                        <button id="online-ready-btn" class="soft-btn">جاهز</button>
-                        <button id="online-start-btn" class="soft-btn primary-blue">بدء اللعبة</button>
-                        <button id="online-leave-btn" class="soft-btn">مغادرة الغرفة</button>
-                        <button id="back-from-rooms-btn" class="soft-btn">رجوع</button>
-                    </div>
-                </div>
-
-                <div id="player-profile-panel" class="glass-card sub-drawer">
-                    <div class="card-title">اختيار لون اللاعب</div>
+                <div class="glass-card">
+                    <div class="card-title">بطاقة لون ملابس اللاعب (معاينة على اليسار)</div>
                     <div class="color-row">
-                        <button class="color-pill selected" data-color="#2563eb" data-color-name="أزرق"><span class="color-swatch" style="background:#2563eb"></span><span>أزرق</span></button>
-                        <button class="color-pill" data-color="#0891b2" data-color-name="سماوي"><span class="color-swatch" style="background:#0891b2"></span><span>سماوي</span></button>
-                        <button class="color-pill" data-color="#16a34a" data-color-name="أخضر"><span class="color-swatch" style="background:#16a34a"></span><span>أخضر</span></button>
-                        <button class="color-pill" data-color="#dc2626" data-color-name="أحمر"><span class="color-swatch" style="background:#dc2626"></span><span>أحمر</span></button>
-                        <button class="color-pill" data-color="#18181b" data-color-name="أسود"><span class="color-swatch" style="background:#18181b"></span><span>أسود</span></button>
-                        <button class="color-pill" data-color="#eab308" data-color-name="أصفر"><span class="color-swatch" style="background:#eab308"></span><span>أصفر</span></button>
+                        <button class="color-pill selected" data-color="#2563eb" data-color-name="أزرق">
+                            <span class="color-swatch" style="background: #2563eb;"></span>
+                            <span>أزرق</span>
+                        </button>
+                        <button class="color-pill" data-color="#0891b2" data-color-name="سماوي">
+                            <span class="color-swatch" style="background: #0891b2;"></span>
+                            <span>سماوي</span>
+                        </button>
+                        <button class="color-pill" data-color="#16a34a" data-color-name="أخضر">
+                            <span class="color-swatch" style="background: #16a34a;"></span>
+                            <span>أخضر</span>
+                        </button>
+                        <button class="color-pill" data-color="#18181b" data-color-name="أسود">
+                            <span class="color-swatch" style="background: #18181b;"></span>
+                            <span>أسود</span>
+                        </button>
                     </div>
-                    <label class="card-sub" for="player-password-input">كلمة مرورك المحفوظة (اختياري)</label>
-                    <input id="player-password-input" type="password" maxlength="32" placeholder="كلمة المرور" autocomplete="current-password">
-                    <div class="action-grid-2">
-                        <button id="save-player-profile-btn" class="soft-btn primary-blue">حفظ اللون وكلمة المرور</button>
-                        <button id="back-from-profile-btn" class="soft-btn">رجوع</button>
-                    </div>
-                    <div id="profile-save-status" class="card-sub">يتم حفظ اللون وكلمة المرور على هذا الجهاز</div>
                 </div>
-            </div>
 
-            <div class="glass-card" style="display:none">
-                <div class="card-title">بطاقة لون ملابس اللاعب</div>
-                <div class="color-row">
-                    <button class="color-pill selected" data-color="#2563eb" data-color-name="أزرق"><span class="color-swatch" style="background:#2563eb"></span><span>أزرق</span></button>
-                    <button class="color-pill" data-color="#0891b2" data-color-name="سماوي"><span class="color-swatch" style="background:#0891b2"></span><span>سماوي</span></button>
-                    <button class="color-pill" data-color="#16a34a" data-color-name="أخضر"><span class="color-swatch" style="background:#16a34a"></span><span>أخضر</span></button>
-                    <button class="color-pill" data-color="#18181b" data-color-name="أسود"><span class="color-swatch" style="background:#18181b"></span><span>أسود</span></button>
+                <div class="action-grid-2">
+                    <button id="menu-open-results-btn" class="soft-btn">النتائج</button>
+                    <button id="reset-scroll-btn" class="soft-btn">أعلى البطاقات</button>
+                    <button id="start-play-btn" class="soft-btn primary-green">بدء اللعب</button>
                 </div>
-            </div>
-            <div class="action-grid-2" style="display:none">
-                <button id="menu-open-results-btn" class="soft-btn">النتائج</button>
-                <button id="reset-scroll-btn" class="soft-btn">أعلى البطاقات</button>
-                <button id="start-play-btn" class="soft-btn primary-green">بدء اللعب</button>
-            </div>
             </div>
         </div>
         <div id="character-preview-badge">الشخصية على اليسار — اللون: أزرق (اللعب متوقف حتى بدء اللعب)</div>
@@ -1088,7 +1110,7 @@ class Studio3DEngine {
         this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
         this.inStartMenu = true;
-        this.menuTab = 'online';
+        this.menuTab = 'offline';
         this.isDead = false;
         this.isScorePopupOpen = false;
         this.isFirstPerson = false;
@@ -1182,11 +1204,15 @@ class Studio3DEngine {
             }
         } catch (e) {}
 
+        // Orientation lock is only a best-effort enhancement. The CSS landscape
+        // viewport below remains active on phones where the browser rejects lock().
         try {
-            if (screen.orientation && screen.orientation.lock) {
-                screen.orientation.lock('landscape').catch(() => {});
+            if (screen.orientation && typeof screen.orientation.lock === 'function') {
+                const lockResult = screen.orientation.lock('landscape');
+                if (lockResult && typeof lockResult.catch === 'function') lockResult.catch(() => {});
             }
         } catch (e) {}
+        this.onResize();
     }
 
     setupMenuScrollControls() {
@@ -2264,12 +2290,22 @@ class Studio3DEngine {
             const card = document.createElement('div');
             card.className = 'room-card-item';
             const info = document.createElement('span');
-            info.textContent = `${room.name} · ${room.players}/${room.capacity} · ${room.passwordRequired ? '🔒 محمية' : 'مفتوحة'} · ${room.status === 'playing' ? 'بدأت' : 'انتظار'}`;
+            info.textContent = `${room.name} · ${room.players}/${room.capacity} · ${room.status === 'playing' ? 'بدأت' : 'انتظار'}`;
             const joinBtn = document.createElement('button');
             joinBtn.className = 'join-chip';
             joinBtn.textContent = 'انضمام';
             joinBtn.disabled = room.status !== 'waiting' || room.players >= room.capacity;
-            joinBtn.addEventListener('click', () => this.joinRoom(room.id));
+            joinBtn.addEventListener('click', () => {
+                joinBtn.disabled = true;
+                joinBtn.textContent = 'جارٍ الدخول…';
+                this.joinRoom(room.id);
+                window.setTimeout(() => {
+                    if (joinBtn.isConnected) {
+                        joinBtn.disabled = room.status !== 'waiting' || room.players >= room.capacity;
+                        joinBtn.textContent = 'انضمام';
+                    }
+                }, 2500);
+            });
             card.append(info, joinBtn);
             this.roomsListEl.appendChild(card);
         });
@@ -2283,7 +2319,7 @@ class Studio3DEngine {
             setStatus('تعذر تحميل مكتبة الاتصال Socket.IO');
             return;
         }
-        this.socket = window.io('https://man-1-3q9y.onrender.com', {
+        this.socket = window.io('https://tank-game-server-o650.onrender.com', {
             transports: ['websocket', 'polling'],
             reconnection: true,
             reconnectionAttempts: Infinity,
@@ -2309,9 +2345,6 @@ class Studio3DEngine {
             this.onlineRoomSnapshot = room;
             this.currentRoom = room;
             this.renderOnlineRoom(room);
-            if (room.status === 'waiting' && !this.inStartMenu) {
-                this.activeRoomBadgeEl.textContent = `${room.name} · بانتظار لاعب (${room.count}/${room.capacity})`;
-            }
         });
         this.socket.on('player:joined', player => this.addRemotePlayer(player));
         this.socket.on('player:left', data => this.removeRemotePlayer(data.playerId));
@@ -2320,7 +2353,7 @@ class Studio3DEngine {
             this.onlineRoomSnapshot = room;
             this.currentRoom = room;
             this.onlineMode = true;
-            this.enterGameplay();
+            if (this.inStartMenu) this.enterGameplay();
             this.spawnRoomPlayers(room);
         });
         this.socket.on('player:damaged', data => {
@@ -2367,21 +2400,13 @@ class Studio3DEngine {
                 members.appendChild(row);
             });
         }
-        this.isRoomHost = !!(room.players || []).length && room.players[0].id === this.localPlayerId;
+        this.isRoomHost = room.hostId
+            ? room.hostId === this.localPlayerId
+            : (!!(room.players || []).length && room.players[0].id === this.localPlayerId);
         const start = document.getElementById('online-start-btn');
-        const everyoneReady = (room.players || []).length === room.capacity &&
-            (room.players || []).every(p => !!p.ready);
         if (start) {
-            start.disabled = !this.isRoomHost || !everyoneReady || room.status === 'playing';
-            start.textContent = this.isRoomHost
-                ? (everyoneReady ? 'بدء اللعبة' : 'بانتظار اكتمال العدد والجاهزية')
-                : 'بانتظار المضيف';
-        }
-        const readyBtn = document.getElementById('online-ready-btn');
-        const me = (room.players || []).find(p => p.id === this.localPlayerId);
-        if (readyBtn) {
-            readyBtn.disabled = !!me?.ready || room.status === 'playing';
-            readyBtn.textContent = me?.ready ? 'أنت جاهز ✓' : 'جاهز';
+            start.disabled = !this.isRoomHost || room.count < 2 || room.status === 'playing';
+            start.textContent = this.isRoomHost ? 'بدء المباراة' : 'بانتظار المضيف';
         }
         this.renderRoomsList();
     }
@@ -2397,38 +2422,30 @@ class Studio3DEngine {
             capacity: clamped,
             roomName: `غرفة ${this.onlinePlayerName}`,
             name: this.onlinePlayerName,
-            color: this.selectedArmorColor,
-            password: document.getElementById('room-password-input')?.value || ''
+            color: this.selectedArmorColor
         }, result => {
             if (!result?.ok) {
                 document.getElementById('online-room-status').textContent = result?.error || 'فشل إنشاء الغرفة';
                 return;
             }
             this.currentRoom = result.room;
-            this.isRoomHost = true;
             this.onlineRoomSnapshot = result.room;
+            this.isRoomHost = true;
             this.renderOnlineRoom(result.room);
-            document.getElementById('rooms-list-panel').classList.remove('open');
-            // Enter the live map immediately; the host waits here for a real player.
+            // The host enters the battlefield immediately; the room remains joinable.
             this.enterGameplay();
-            this.activeRoomBadgeEl.textContent = `${result.room.name} · بانتظار لاعب`;
-            document.getElementById('online-room-status').textContent = 'دخلت ساحة اللعب. بانتظار انضمام لاعب آخر لبدء المباراة تلقائياً.';
-            if (startImmediately) {
-                document.getElementById('online-room-status').textContent = 'دخلت ساحة اللعب. ستبدأ المباراة تلقائياً عند انضمام لاعب آخر.';
-            }
+            const status = document.getElementById('online-room-status');
+            if (status) status.textContent = 'دخلت المباراة. بانتظار انضمام لاعب آخر إلى غرفتك…';
         });
     }
 
     joinRoom(roomId) {
         if (!this.socket?.connected) return;
         this.onlineMode = true;
-        const savedPass = document.getElementById('player-password-input')?.value || '';
-        const password = savedPass || (prompt('أدخل كلمة مرور الغرفة إن كانت محمية:') || '');
         this.socket.emit('room:join', {
             roomId,
             name: this.onlinePlayerName,
-            color: this.selectedArmorColor,
-            password
+            color: this.selectedArmorColor
         }, result => {
             if (!result?.ok) {
                 document.getElementById('online-room-status').textContent = result?.error || 'تعذر الانضمام';
@@ -2438,8 +2455,14 @@ class Studio3DEngine {
             this.onlineRoomSnapshot = result.room;
             this.isRoomHost = !!result.isHost;
             this.renderOnlineRoom(result.room);
-            this.roomsListPanelEl.classList.add('open');
-            document.getElementById('online-room-status').textContent = 'انضممت إلى الردهة. اضغط «جاهز» وانتظر بدء المضيف للمباراة.';
+            if (result.room && result.room.status === 'playing') {
+                this.onlineMode = true;
+                this.enterGameplay();
+                this.spawnRoomPlayers(result.room);
+            } else {
+                const status = document.getElementById('online-room-status');
+                if (status) status.textContent = 'تم الانضمام. جارٍ تجهيز المباراة…';
+            }
         });
     }
 
@@ -2615,7 +2638,9 @@ class Studio3DEngine {
                     document.getElementById('online-room-status').textContent = 'أنشئ غرفة أو انضم إلى غرفة أولاً';
                     return;
                 }
-                document.getElementById('online-room-status').textContent = 'تبدأ المباراة تلقائياً عند انضمام لاعب آخر إلى الغرفة.';
+                this.socket.emit('game:start', result => {
+                    if (!result?.ok) document.getElementById('online-room-status').textContent = result?.error || 'تعذر بدء المباراة';
+                });
             } else {
                 this.onlineMode = false;
                 this.enterGameplay();
@@ -2623,33 +2648,16 @@ class Studio3DEngine {
         });
 
         document.getElementById('open-create-room-btn').addEventListener('click', () => {
-            this.createRoomPanelEl.classList.add('open');
+            const open = !this.createRoomPanelEl.classList.contains('open');
+            this.createRoomPanelEl.classList.toggle('open', open);
             this.roomsListPanelEl.classList.remove('open');
-            document.getElementById('player-profile-panel').classList.remove('open');
         });
+
         document.getElementById('open-rooms-list-btn').addEventListener('click', () => {
-            this.roomsListPanelEl.classList.add('open');
+            const open = !this.roomsListPanelEl.classList.contains('open');
+            this.roomsListPanelEl.classList.toggle('open', open);
             this.createRoomPanelEl.classList.remove('open');
-            document.getElementById('player-profile-panel').classList.remove('open');
             this.renderRoomsList();
-            this.socket?.emit('rooms:request');
-        });
-        document.getElementById('open-player-profile-btn').addEventListener('click', () => {
-            document.getElementById('player-profile-panel').classList.add('open');
-            this.createRoomPanelEl.classList.remove('open');
-            this.roomsListPanelEl.classList.remove('open');
-        });
-        document.getElementById('back-online-main-btn').addEventListener('click', () => this.createRoomPanelEl.classList.remove('open'));
-        document.getElementById('back-from-rooms-btn').addEventListener('click', () => this.roomsListPanelEl.classList.remove('open'));
-        document.getElementById('back-from-profile-btn').addEventListener('click', () => document.getElementById('player-profile-panel').classList.remove('open'));
-        document.getElementById('save-player-profile-btn').addEventListener('click', () => {
-            const pass = document.getElementById('player-password-input').value || '';
-            try {
-                localStorage.setItem('rts_player_color', this.selectedArmorColor);
-                localStorage.setItem('rts_player_color_name', this.selectedArmorColorName || '');
-                localStorage.setItem('rts_player_password', pass);
-            } catch(e) {}
-            document.getElementById('profile-save-status').textContent = 'تم حفظ اللون وكلمة المرور على هذا الجهاز';
         });
 
         document.querySelectorAll('[data-count]').forEach(btn => {
@@ -2661,27 +2669,14 @@ class Studio3DEngine {
         });
 
         document.getElementById('confirm-create-room-btn').addEventListener('click', () => {
-            this.createRoom(this.selectedRoomCapacity, false);
+            this.createRoom(this.selectedRoomCapacity, true);
             this.createRoomPanelEl.classList.remove('open');
-            this.roomsListPanelEl.classList.add('open');
         });
 
-        const obsoleteCreateStart = document.getElementById('create-and-start-btn');
-        if (obsoleteCreateStart) obsoleteCreateStart.remove();
+        document.getElementById('create-and-start-btn').addEventListener('click', () => {
+            this.createRoom(this.selectedRoomCapacity, true);
+        });
 
-        try {
-            const savedColor = localStorage.getItem('rts_player_color');
-            const savedColorName = localStorage.getItem('rts_player_color_name') || '';
-            const savedPassword = localStorage.getItem('rts_player_password') || '';
-            if (savedColor) {
-                this.applyArmorColor(savedColor, savedColorName);
-                document.querySelectorAll('.color-pill').forEach(b => {
-                    b.classList.toggle('selected', b.dataset.color === savedColor);
-                });
-            }
-            const passInput = document.getElementById('player-password-input');
-            if (passInput) passInput.value = savedPassword;
-        } catch(e) {}
         document.querySelectorAll('.color-pill').forEach(btn => {
             btn.addEventListener('click', () => {
                 this.autoFullscreenAndLandscape();
