@@ -64,7 +64,7 @@ io.on('connection', socket => {
     const mode = MODES[data?.mode] ? data.mode : '1v1';
     const id = crypto.randomBytes(4).toString('hex').toUpperCase();
     const r = { id, name: safeRoomName(data?.roomName), mode, capacity: MODES[mode].capacity, hostId: socket.id,
-      players: new Map(), builds: [], inMatch: false, blue: 0, red: 0, snapshotTimer: null };
+      players: new Map(), builds: [], nuclearPlatform: null, inMatch: false, blue: 0, red: 0, snapshotTimer: null };
     rooms.set(id, r); socket.join(id); socketRoom.set(socket.id, id);
     const p = { id: socket.id, name: safeName(data?.name, 'جندي'), team: 'blue', slot: 0, mode, ready: false,
       x: 0, y: 0, z: 20, yaw: 0, hp: 100, dead: false, lastShot: 0, lastMove: 0, action: 'idle', weapon: 'rifle' };
@@ -106,7 +106,7 @@ io.on('connection', socket => {
       const spawn = spawnFor({ ...p, mode: r.mode }); Object.assign(p, spawn);
       p.yaw = p.team === 'blue' ? Math.PI : 0;
     }
-    io.to(r.id).emit('match:start', { players: [...r.players.values()].map(p => ({ id: p.id, name: p.name, team: p.team, x: p.x, y: p.y, z: p.z, yaw: p.yaw, action: p.action, weapon: p.weapon })), builds: r.builds });
+    io.to(r.id).emit('match:start', { players: [...r.players.values()].map(p => ({ id: p.id, name: p.name, team: p.team, x: p.x, y: p.y, z: p.z, yaw: p.yaw, action: p.action, weapon: p.weapon })), builds: r.builds, nuclearPlatform: r.nuclearPlatform });
     clearInterval(r.snapshotTimer);
     r.snapshotTimer = setInterval(() => {
       if (!r.inMatch) return;
@@ -139,6 +139,7 @@ io.on('connection', socket => {
     const len=Math.hypot(dx,dy,dz); if(len<.5||len>1.5) return; dx/=len;dy/=len;dz/=len;
     // Accept only a firing origin close to the shooter's authoritative position.
     if(Math.hypot(ox-shooter.x, oz-shooter.z)>9 || Math.abs(oy-(shooter.y+1.0))>8) return;
+    socket.to(r.id).emit('player:shot',{id:shooter.id,weapon,ox,oy,oz,dx,dy,dz});
     let best=null, bestAlong=weapon==='rpg'?115:90;
     for(const target of r.players.values()){
       if(target.id===shooter.id||target.team===shooter.team||target.dead) continue;
@@ -171,6 +172,26 @@ io.on('connection', socket => {
     if (action === 'fire') setTimeout(() => { if (r.players.get(p.id) === p && p.action === 'fire') { p.action = 'idle'; socket.to(r.id).emit('player:action', { id: p.id, action: 'idle', weapon: p.weapon }); } }, 150);
   });
 
+  socket.on('nuclear:platform', data => {
+    const r=getRoom(socket,data?.roomId); if(!r||!r.inMatch)return;
+    const p=r.players.get(socket.id); if(!p||p.dead)return;
+    const x=Number(data.x),y=Number(data.y),z=Number(data.z);
+    if(![x,y,z].every(Number.isFinite)||Math.hypot(x-p.x,z-p.z)>1200||Math.abs(y)>40)return;
+    r.nuclearPlatform={x,y,z,ownerId:p.id};
+    socket.to(r.id).emit('nuclear:platform',r.nuclearPlatform);
+  });
+
+  socket.on('nuclear:launch', data => {
+    const r=getRoom(socket,data?.roomId); if(!r||!r.inMatch)return;
+    const p=r.players.get(socket.id); if(!p||p.dead)return;
+    if(!r.nuclearPlatform&&data?.platform){const px=Number(data.platform.x),py=Number(data.platform.y),pz=Number(data.platform.z);if([px,py,pz].every(Number.isFinite))r.nuclearPlatform={x:px,y:py,z:pz,ownerId:p.id};}
+    if(!r.nuclearPlatform)return;
+    const x=Number(data?.target?.x),y=Number(data?.target?.y),z=Number(data?.target?.z);
+    if(![x,y,z].every(Number.isFinite)||Math.abs(x)>1000||Math.abs(z)>1000||Math.abs(y)>100)return;
+    const event={ownerId:p.id,target:{x,y,z},platform:r.nuclearPlatform,launchId:crypto.randomBytes(6).toString('hex')};
+    socket.to(r.id).emit('nuclear:launch',event);
+  });
+
   socket.on('world:build', data => {
     const r = getRoom(socket, data?.roomId); if (!r || !r.inMatch) return;
     const p = r.players.get(socket.id); if (!p || p.dead || r.builds.length >= 250) return;
@@ -200,7 +221,7 @@ io.on('connection', socket => {
   });
   socket.on('match:return', data => {
     const r=getRoom(socket,data?.roomId); if(!r)return;
-    r.inMatch=false;r.blue=0;r.red=0;r.builds=[];clearInterval(r.snapshotTimer);r.snapshotTimer=null;
+    r.inMatch=false;r.blue=0;r.red=0;r.builds=[];r.nuclearPlatform=null;clearInterval(r.snapshotTimer);r.snapshotTimer=null;
     for(const p of r.players.values()){p.ready=false;p.dead=false;p.hp=100;}
     io.to(r.id).emit('match:reset');broadcastRoom(r);
   });
