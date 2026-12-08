@@ -6,7 +6,12 @@ const crypto = require('crypto');
 const app = express();
 app.use(express.json());
 app.get('/', (_req, res) => res.json({ ok: true, service: 'MAIN LINE online server', maxPlayersPerRoom: 5 }));
-app.get('/health', (_req, res) => res.json({ ok: true, rooms: rooms.size }));
+app.get('/health', (_req, res) => res.json({
+  ok: true,
+  service: 'MAIN LINE online server',
+  rooms: rooms.size,
+  activePlayers: [...rooms.values()].reduce((sum, room) => sum + room.players.size, 0)
+}));
 const server = http.createServer(app);
 const io = new Server(server, {
   cors: { origin: process.env.ALLOWED_ORIGIN ? process.env.ALLOWED_ORIGIN.split(',') : '*', methods: ['GET', 'POST'] },
@@ -81,6 +86,10 @@ function removePlayer(socket, roomId) {
 function finishIfNeeded(r) {
   if (r.blue < 40 && r.red < 40) return;
   r.inMatch = false;
+  if (r.snapshotTimer) {
+    clearInterval(r.snapshotTimer);
+    r.snapshotTimer = null;
+  }
   const winner = r.blue >= 40 ? 'blue' : 'red';
   io.to(r.id).emit('match:end', { winner, blue: r.blue, red: r.red });
   broadcastRoom(r);
@@ -91,6 +100,11 @@ io.on('connection', socket => {
   socket.on('rooms:list', () => broadcastRooms());
 
   socket.on('room:create', data => {
+    // A socket may belong to only one room. Remove its previous membership first
+    // so old rooms do not retain ghost players after creating another room.
+    const previousRoomId = socketRoom.get(socket.id);
+    if (previousRoomId) removePlayer(socket, previousRoomId);
+
     const mode = MODES[data?.mode] ? data.mode : '1v1';
     const id = crypto.randomBytes(4).toString('hex').toUpperCase();
     const r = { id, name: safeRoomName(data?.roomName), mode, capacity: MODES[mode].capacity, hostId: socket.id,
@@ -109,7 +123,11 @@ io.on('connection', socket => {
     if (!r) return socket.emit('room:error', { message: 'الغرفة غير موجودة' });
     if (r.players.size >= r.capacity || r.players.size >= 5) return socket.emit('room:error', { message: 'الغرفة مكتملة — الحد الأقصى 5 لاعبين' });
     if (socketRoom.has(socket.id)) removePlayer(socket, socketRoom.get(socket.id));
-    const slot = r.players.size, team = assignTeam(r, slot);
+    const occupiedSlots = new Set([...r.players.values()].map(player => player.slot));
+    let slot = 0;
+    while (occupiedSlots.has(slot) && slot < r.capacity) slot++;
+    if (slot >= r.capacity) return socket.emit('room:error', { message: 'الغرفة مكتملة' });
+    const team = assignTeam(r, slot);
     const p = { id: socket.id, name: safeName(data?.name, 'جندي'), team, slot, mode: r.mode, ready: false,
       x: team === 'blue' ? 0 : 0, y: 0, z: team === 'blue' ? 20 : -20, yaw: team === 'blue' ? Math.PI : 0,
       hp: 100, dead: false, lastShot: 0, lastMove: 0, action: 'idle', weapon: 'rifle' };
@@ -147,9 +165,8 @@ io.on('connection', socket => {
     if (r.players.size !== r.capacity) return socket.emit('room:error', { message: `يجب اكتمال الغرفة (${r.capacity} لاعبين)` });
     if ([...r.players.values()].some(p => !p.ready)) return socket.emit('room:error', { message: 'يجب أن يكون جميع اللاعبين جاهزين' });
     r.inMatch = true; r.blue = 0; r.red = 0; r.revision=(r.revision||0)+1;
-    let i = 0;
     for (const p of r.players.values()) {
-      p.slot = i++; p.hp = 100; p.dead = false;
+      p.hp = 100; p.dead = false;
       const spawn = spawnFor({ ...p, mode: r.mode }); Object.assign(p, spawn);
       p.yaw = p.team === 'blue' ? Math.PI : 0;
     }
@@ -200,7 +217,6 @@ io.on('connection', socket => {
       r.projectiles.push({shotId:shotEvent.shotId,ownerId:shooter.id,weapon:'rpg',origin:{x:ox,y:oy,z:oz},direction:{x:dx,y:dy,z:dz},at:t});
       if(r.projectiles.length>40)r.projectiles.shift();
     }
-    socket.to(r.id).emit('player:weapon',{id:shooter.id,weapon,action:'fire'});
     socket.to(r.id).emit('player:action',{id:shooter.id,action:'fire',weapon});
     socket.to(r.id).emit('player:shot',shotEvent);
     setTimeout(() => {
@@ -238,7 +254,6 @@ io.on('connection', socket => {
     if (!weapon) return;
     p.weapon = weapon;
     p.action = 'idle';
-    socket.to(r.id).emit('player:weapon', { id:p.id, action:'idle', weapon:p.weapon });
     socket.to(r.id).emit('player:action', { id:p.id, action:'idle', weapon:p.weapon });
   });
 
@@ -246,7 +261,7 @@ io.on('connection', socket => {
     const r = getRoom(socket, data?.roomId); if (!r || !r.inMatch) return;
     const p = r.players.get(socket.id); if (!p || p.dead) return;
     const action = ['idle','fire','reload','jump','crouch','build','aim'].includes(data?.action) ? data.action : 'idle';
-    const weapon = data?.weapon === 'rpg' ? 'rpg' : data?.weapon === 'rifle' ? 'rifle' : (p.weapon || 'rifle');
+    const weapon = data?.weapon === 'rpg' ? 'rpg' : 'rifle';
     p.action = action; p.weapon = weapon;
     socket.to(r.id).emit('player:action', { id: p.id, action, weapon });
     if (action === 'fire') setTimeout(() => { if (r.players.get(p.id) === p && p.action === 'fire') { p.action = 'idle'; socket.to(r.id).emit('player:action', { id: p.id, action: 'idle', weapon: p.weapon }); } }, 150);
@@ -372,4 +387,13 @@ io.on('connection', socket => {
 const PORT = process.env.PORT || 3000;
 server.listen(PORT, () => console.log(`MAIN LINE online server listening on ${PORT}`));
 
-// test
+function shutdown() {
+  for (const room of rooms.values()) {
+    if (room.snapshotTimer) clearInterval(room.snapshotTimer);
+    if (room.nuclearDetonationTimer) clearTimeout(room.nuclearDetonationTimer);
+  }
+  server.close(() => process.exit(0));
+  setTimeout(() => process.exit(1), 5000).unref();
+}
+process.on('SIGINT', shutdown);
+process.on('SIGTERM', shutdown);

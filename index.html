@@ -1375,18 +1375,14 @@ function onlineConnect(){
   onlineSocket.on('player:shot',d=>{
     if(!d||d.id===onlineMyId)return;
     const actorData=onlinePlayers.get(d.id)||{id:d.id,x:0,y:baseGroundY,z:0,weapon:d.weapon||'rifle'};
-    actorData.weapon=d.weapon==='rpg'?'rpg':'rifle';actorData.action='fire';onlinePlayers.set(d.id,actorData);updateRemoteActor(actorData);
-    const m=remoteActors.get(d.id);if(m){const st=m.userData.netState||(m.userData.netState={});st.action='fire';setRemoteActorWeapon(m,actorData.weapon);st.flashUntil=performance.now()+230;st.recoilUntil=performance.now()+140;}
+    actorData.weapon=d.weapon||actorData.weapon;actorData.action='fire';onlinePlayers.set(d.id,actorData);updateRemoteActor(actorData);
+    const m=remoteActors.get(d.id);if(m){const st=m.userData.netState||(m.userData.netState={});st.action='fire';st.weapon=d.weapon||'rifle';st.flashUntil=performance.now()+170;}
     const origin=new THREE.Vector3(d.ox,d.oy,d.oz),dir=new THREE.Vector3(d.dx,d.dy,d.dz);if(![origin.x,origin.y,origin.z,dir.x,dir.y,dir.z].every(Number.isFinite))return;dir.normalize();
-    if(d.weapon==='rpg'){
-      // A distinct orange launch flame and expanding grey exhaust are visible to every client.
-      spawnWeaponSmokePuff(origin.clone(),dir.clone().multiplyScalar(2.4).add(new THREE.Vector3(0,.35,0)),.34,.22,true,0);
-      for(let k=0;k<4;k++)spawnWeaponSmokePuff(origin.clone().add(new THREE.Vector3((Math.random()-.5)*.24,(Math.random()-.5)*.18,(Math.random()-.5)*.24)),dir.clone().multiplyScalar(-.7).add(new THREE.Vector3((Math.random()-.5)*.65,.65+Math.random()*.55,(Math.random()-.5)*.65)),.22+Math.random()*.12,.75+Math.random()*.35,false,-.2);
-      spawnRemoteRpgProjectile(d);
-    }else{
+    if(d.weapon==='rpg')spawnRemoteRpgProjectile(d);
+    else {
       spawnBulletTracerBeam(origin,origin.clone().addScaledVector(dir,68));
-      spawnWeaponSmokePuff(origin,dir.clone().multiplyScalar(1.8).add(new THREE.Vector3(0,0.8,0)),0.2,0.16,true,0);
-      for(let k=0;k<3;k++)spawnWeaponSmokePuff(origin.clone(),dir.clone().multiplyScalar(1.2).add(new THREE.Vector3((Math.random()-.5)*.8,1+Math.random(),(Math.random()-.5)*.8)),0.17,0.62,false,-0.2);
+      spawnWeaponSmokePuff(origin,dir.clone().multiplyScalar(1.8).add(new THREE.Vector3(0,0.8,0)),0.16,0.12,true,0);
+      for(let k=0;k<2;k++)spawnWeaponSmokePuff(origin.clone(),dir.clone().multiplyScalar(1.2).add(new THREE.Vector3((Math.random()-.5)*.8,1+Math.random(),(Math.random()-.5)*.8)),0.16,0.48,false,-0.2);
     }
   });
   onlineSocket.on('world:environment',d=>applyRemoteEnvironmentEvent(d));
@@ -1395,17 +1391,10 @@ function onlineConnect(){
     if(d.id)seenWorldExplosionIds.add(d.id);
     if(d.source!==onlineMyId)detonateRpgStrongAt(new THREE.Vector3(d.x,d.y,d.z));
   });
-  onlineSocket.on('player:weapon',d=>{
-    if(!d||!d.id||d.id===onlineMyId)return;
-    const p=onlinePlayers.get(d.id)||{id:d.id,x:0,y:baseGroundY,z:0};
-    p.weapon=d.weapon==='rpg'?'rpg':'rifle';p.action=d.action||'idle';onlinePlayers.set(d.id,p);
-    const m=remoteActors.get(d.id);if(m)setRemoteActorWeapon(m,p.weapon);
-    updateRemoteActor(p);
-  });
   onlineSocket.on('player:action',d=>{
     if(!d||!d.id||d.id===onlineMyId)return;
     const p=onlinePlayers.get(d.id)||{id:d.id,x:0,y:baseGroundY,z:0};
-    p.action=d.action||'idle';p.weapon=d.weapon==='rpg'?'rpg':(d.weapon==='rifle'?'rifle':(p.weapon||'rifle'));onlinePlayers.set(d.id,p);
+    p.action=d.action||'idle';p.weapon=d.weapon||p.weapon||'rifle';onlinePlayers.set(d.id,p);
     updateRemoteActor(p);
     const m=remoteActors.get(d.id);if(m){const st=m.userData.netState||{};st.action=p.action;st.weapon=p.weapon;if(st.action==='fire')st.flashUntil=performance.now()+170;m.userData.netState=st;}
   });
@@ -1528,62 +1517,33 @@ function makeRemoteActor(p){
   if(limbs.handRifle)limbs.handRifle.visible=initialWeapon!=='rpg';
   if(limbs.handRpg)limbs.handRpg.visible=initialWeapon==='rpg';
   model.userData.netState={lastX:p.x,lastZ:p.z,walkPhase:0,flashUntil:0,action:p.action||'idle',weapon:initialWeapon};
-  setRemoteActorWeapon(model,initialWeapon);
   model.visible=!p.dead;
   scene.add(model); remoteActors.set(p.id,model);
   // Apply the initial weapon and pose immediately, before the next network snapshot.
   if(limbs.leftArmPivot&&(p.action==='aim'||p.action==='fire'))limbs.leftArmPivot.rotation.x=-0.82;
   if(limbs.rightArmPivot&&(p.action==='aim'||p.action==='fire'))limbs.rightArmPivot.rotation.x=-0.92;
 }
-function setRemoteActorWeapon(actor, weapon){
-  if(!actor)return;
-  const st=actor.userData.netState||(actor.userData.netState={});
-  st.weapon=weapon==='rpg'?'rpg':'rifle';
-  const limbs=actor.userData||{};
-  if(limbs.handRifle)limbs.handRifle.visible=st.weapon==='rifle';
-  if(limbs.handRpg)limbs.handRpg.visible=st.weapon==='rpg';
-  // RPG is supported by both hands; rifle is held on the right.
-  if(st.weapon==='rpg'){
-    if(limbs.leftArmPivot)limbs.leftArmPivot.rotation.x=-0.94;
-    if(limbs.rightArmPivot)limbs.rightArmPivot.rotation.x=-0.78;
-    if(limbs.leftElbowPivot)limbs.leftElbowPivot.rotation.x=-0.42;
-    if(limbs.rightElbowPivot)limbs.rightElbowPivot.rotation.x=-0.25;
-  }
-}
 function updateRemoteActor(p){
-  if(!p||!p.id||![p.x,p.z].every(Number.isFinite))return;
   let m=remoteActors.get(p.id); if(!m){makeRemoteActor(p);m=remoteActors.get(p.id);}
   if(!m)return;
-  const st=m.userData.netState||(m.userData.netState={lastX:p.x,lastZ:p.z,walkPhase:0,flashUntil:0,action:'idle',weapon:'rifle'});
-  const dx=p.x-st.lastX,dz=p.z-st.lastZ, distance=Math.hypot(dx,dz), moving=distance>.006;
-  st.lastX=p.x;st.lastZ=p.z;
-  st.action=p.action||'idle';
-  setRemoteActorWeapon(m,p.weapon||st.weapon||'rifle');
-  m.position.lerp(new THREE.Vector3(p.x,Number.isFinite(p.y)?p.y:baseGroundY,p.z),.72);
-  m.rotation.y=Number.isFinite(p.yaw)?p.yaw:0;
-  const limbs=m.userData;
-  if(moving)st.walkPhase+=Math.min(.9,distance*8.5);
-  const swing=moving?Math.sin(st.walkPhase)*.78:0;
+  const st=m.userData.netState||(m.userData.netState={lastX:p.x,lastZ:p.z,walkPhase:0,flashUntil:0});
+  const dx=p.x-st.lastX,dz=p.z-st.lastZ, moving=Math.hypot(dx,dz)>.035;
+  st.lastX=p.x;st.lastZ=p.z;st.action=p.action||'idle';st.weapon=p.weapon||'rifle';
+  m.position.lerp(new THREE.Vector3(p.x,p.y||baseGroundY,p.z),.62);m.rotation.y=p.yaw||0;
+  const limbs=m.userData, phase=st.walkPhase;
+  if(moving){st.walkPhase+=.48;}
+  const swing=moving?Math.sin(st.walkPhase)*.62:0;
   if(limbs.leftLegPivot)limbs.leftLegPivot.rotation.x=swing;
   if(limbs.rightLegPivot)limbs.rightLegPivot.rotation.x=-swing;
-  if(limbs.leftKneePivot)limbs.leftKneePivot.rotation.x=moving?Math.max(0,-Math.cos(st.walkPhase))*.48:0;
-  if(limbs.rightKneePivot)limbs.rightKneePivot.rotation.x=moving?Math.max(0,Math.cos(st.walkPhase))*.48:0;
   const aiming=st.action==='aim'||st.action==='fire';
-  const recoil=performance.now()<(st.recoilUntil||0)?-0.22:0;
-  if(st.weapon==='rpg'){
-    if(limbs.leftArmPivot)limbs.leftArmPivot.rotation.x=aiming?-0.94+recoil:-swing*.24-0.25;
-    if(limbs.rightArmPivot)limbs.rightArmPivot.rotation.x=aiming?-0.78+recoil:swing*.24-0.18;
-    if(limbs.leftElbowPivot)limbs.leftElbowPivot.rotation.x=aiming?-0.42:-0.12;
-    if(limbs.rightElbowPivot)limbs.rightElbowPivot.rotation.x=aiming?-0.25:0;
-  }else{
-    if(limbs.leftArmPivot)limbs.leftArmPivot.rotation.x=aiming?-0.82+recoil:-swing*.38;
-    if(limbs.rightArmPivot)limbs.rightArmPivot.rotation.x=aiming?-0.92+recoil:swing*.38;
-    if(limbs.leftElbowPivot)limbs.leftElbowPivot.rotation.x=aiming?-0.34:0;
-    if(limbs.rightElbowPivot)limbs.rightElbowPivot.rotation.x=aiming?-0.28:0;
-  }
-  if(limbs.bodyPivot)limbs.bodyPivot.position.y=moving?Math.abs(Math.sin(st.walkPhase*2))*.045:0;
-  if(limbs.muzzleFlashMesh)limbs.muzzleFlashMesh.visible=performance.now()<(st.flashUntil||0);
-  m.visible=!p.dead;
+  if(limbs.leftArmPivot)limbs.leftArmPivot.rotation.x=aiming?-0.82:-swing*.38;
+  if(limbs.rightArmPivot)limbs.rightArmPivot.rotation.x=aiming?-0.92:swing*.38;
+  if(limbs.leftElbowPivot)limbs.leftElbowPivot.rotation.x=aiming?-0.34:0;
+  if(limbs.rightElbowPivot)limbs.rightElbowPivot.rotation.x=aiming?-0.28:0;
+  if(limbs.handRifle)limbs.handRifle.visible=st.weapon!=='rpg';
+  if(limbs.handRpg)limbs.handRpg.visible=st.weapon==='rpg';
+  if(limbs.muzzleFlashMesh)limbs.muzzleFlashMesh.visible=performance.now()<((st.flashUntil)||0);
+  if(p.dead)m.visible=false;else m.visible=true;
 }
 function removeRemoteActor(id){const m=remoteActors.get(id);if(m){scene.remove(m);m.traverse(o=>{if(o.isMesh){o.geometry?.dispose();if(Array.isArray(o.material))o.material.forEach(x=>x.dispose());else o.material?.dispose();}});remoteActors.delete(id);}}
 function receiveRemoteNuclearPlatform(d){
@@ -2546,7 +2506,7 @@ function getRpgMuzzleWorldPoint(){
 
 function fireRifleShot(){
   if(isPlayerDead || isReloading || rifleFireCooldown > 0) return;
-  if(onlineSocket?.connected && onlineRoomId && onlineStarted){const r=getCenterAimRay(raycaster);const muzzle=getRifleMuzzleWorldPoint();const aim=getAimTargetPointInScene(raycaster,85);const dir=new THREE.Vector3().subVectors(aim,muzzle).normalize();onlineSocket.emit('player:shoot',{roomId:onlineRoomId,weapon:'rifle',ox:muzzle.x,oy:muzzle.y,oz:muzzle.z,dx:dir.x,dy:dir.y,dz:dir.z});}
+  if(onlineSocket?.connected && onlineRoomId && onlineStarted){const r=getCenterAimRay(raycaster);onlineSocket.emit('player:shoot',{roomId:onlineRoomId,weapon:'rifle',ox:r.origin.x,oy:r.origin.y,oz:r.origin.z,dx:r.direction.x,dy:r.direction.y,dz:r.direction.z});onlineSocket.emit('player:action',{roomId:onlineRoomId,action:'fire',weapon:'rifle'});}
 
   if(rifleAmmo <= 0){
     startRifleReload();
@@ -2687,7 +2647,7 @@ function createRpgProjectileMesh(){
 
 function launchRpgRocketTowards(targetPoint){
   if(isPlayerDead || isReloading || rpgCooldown > 0) return;
-  if(onlineSocket?.connected && onlineRoomId && onlineStarted){const r=getCenterAimRay(raycaster);const muzzle=getRpgMuzzleWorldPoint();const dir=r.direction.clone().normalize();onlineSocket.emit('player:shoot',{roomId:onlineRoomId,weapon:'rpg',ox:muzzle.x,oy:muzzle.y,oz:muzzle.z,dx:dir.x,dy:dir.y,dz:dir.z});}
+  if(onlineSocket?.connected && onlineRoomId && onlineStarted){const r=getCenterAimRay(raycaster);onlineSocket.emit('player:shoot',{roomId:onlineRoomId,weapon:'rpg',ox:r.origin.x,oy:r.origin.y,oz:r.origin.z,dx:r.direction.x,dy:r.direction.y,dz:r.direction.z});onlineSocket.emit('player:action',{roomId:onlineRoomId,action:'fire',weapon:'rpg'});}
   rpgCooldown = 0.75;
 
   const startPos = getRpgMuzzleWorldPoint();
