@@ -177,7 +177,25 @@ io.on('connection', socket => {
     const dt = Math.min(.25, Math.max(.035, (t - (p.lastAcceptedMove || t - 50))/1000));
     const dist = Math.hypot(nx-p.x, nz-p.z);
     if (dist > 22 * dt + 2.5) return;
-    p.x = Math.max(-1000, Math.min(1000, nx)); p.y = Math.max(-20, Math.min(100, ny)); p.z = Math.max(-1000, Math.min(1000, nz));
+    let safeX = Math.max(-1000, Math.min(1000, nx));
+    let safeZ = Math.max(-1000, Math.min(1000, nz));
+    // Server-side horizontal soldier collision: keep every player capsule separated.
+    // The client also performs local blocking for immediate touch-control feedback.
+    const playerRadius = 1.05;
+    for (const other of r.players.values()) {
+      if (other.id === p.id || other.dead) continue;
+      const dx = safeX - other.x, dz = safeZ - other.z;
+      const d = Math.hypot(dx, dz);
+      if (d < playerRadius) {
+        const nxSafe = d > 0.001 ? dx / d : Math.sin(yaw || 0);
+        const nzSafe = d > 0.001 ? dz / d : Math.cos(yaw || 0);
+        safeX = other.x + nxSafe * playerRadius;
+        safeZ = other.z + nzSafe * playerRadius;
+      }
+    }
+    p.x = Math.max(-1000, Math.min(1000, safeX));
+    p.y = Math.max(-20, Math.min(100, ny));
+    p.z = Math.max(-1000, Math.min(1000, safeZ));
     p.yaw = yaw; p.lastAcceptedMove = t;
   });
 
@@ -221,7 +239,7 @@ io.on('connection', socket => {
     if(!best) return;
     const damage=weapon==='rpg'?100:35;
     best.hp=Math.max(0,best.hp-damage);
-    io.to(best.id).emit('player:hit',{targetId:best.id,damage,from:shooter.id,weapon});
+    io.to(r.id).emit('player:hit',{targetId:best.id,damage,from:shooter.id,weapon});
     if(best.hp<=0&&!best.dead){
       best.dead=true;
       if(shooter.team==='blue')r.blue++;else r.red++;
@@ -302,7 +320,9 @@ io.on('connection', socket => {
       const removed=r.builds.filter(b=>b.type==='wall'&&Math.abs(b.x-x)<0.3&&Math.abs(b.z-z)<0.3).map(b=>b.id);
       if(removed.length){r.builds=r.builds.filter(b=>!removed.includes(b.id));io.to(r.id).emit('world:remove-build',{ids:removed,type:'wall',x,z});}
     }
-    const build={ id: crypto.randomBytes(6).toString('hex'), type:data.type, x, y, z, yaw, color:['white','black','navy'].includes(data.color)?data.color:'white', owner:p.id };
+    const build={ id: crypto.randomBytes(6).toString('hex'), type:data.type, x, y, z, yaw,
+      color:['white','black','navy','sand','red','green','yellow','gray'].includes(data.color)?data.color:'white',
+      shape:['cube','slab','pillar','wide'].includes(data.shape)?data.shape:'cube', owner:p.id };
     r.builds.push(build); r.revision=(r.revision||0)+1;
     socket.emit('world:build:accepted',build);
     socket.to(r.id).emit('world:build',build);

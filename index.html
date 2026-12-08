@@ -433,6 +433,8 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
   box-shadow:inset -3px -3px 0 #14532d, inset 3px 3px 0 #4ade80, 0 4px 0 #111;
 }
 
+#touch-look-hint{position:absolute;top:58px;left:50%;transform:translateX(-50%);z-index:6;pointer-events:none;padding:6px 11px;border:1px solid rgba(255,255,255,.24);border-radius:18px;background:rgba(8,16,24,.34);color:#fff;font:11px Arial,Tahoma,sans-serif;text-shadow:0 1px 3px #000;backdrop-filter:blur(4px);white-space:nowrap;opacity:.82}
+@media(min-width:900px){#touch-look-hint{opacity:.55}}
 #hud-status{
   position:absolute;bottom:10px;left:50%;transform:translateX(-50%);
   padding:6px 14px;border-radius:5px;
@@ -497,6 +499,19 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
   #online-lobby .online-entry-tabs button{min-height:42px;font-size:12px}
 }
 
+
+#offline-lobby{position:fixed;inset:0;z-index:10035;display:none;align-items:center;justify-content:center;padding:12px;background:#020912ed;color:#fff;font-family:Arial,sans-serif}
+#offline-lobby .offline-panel{width:min(94vw,620px);max-height:92dvh;overflow:auto;padding:20px;border:1px solid #5c829b;border-radius:16px;background:linear-gradient(145deg,#142333,#07131e);box-shadow:0 18px 60px #000a}
+#offline-lobby h2{margin:0 0 7px;font-size:clamp(20px,3vw,28px)}
+#offline-lobby p{color:#b7c8d5;font-size:12px;line-height:1.6}
+#offline-lobby label{display:block;margin:16px 0 7px;font-weight:800;font-size:13px}
+#offline-bot-count{width:100%;accent-color:#38bdf8}
+#offline-bot-value{font-size:24px;color:#7dd3fc;font-weight:900;margin-inline-start:8px}
+.offline-actions{display:flex;gap:9px;margin-top:18px}
+.offline-actions button{flex:1;min-height:46px;border:1px solid #3b9fc5;border-radius:9px;background:linear-gradient(135deg,#17678a,#123d59);color:#fff;font-weight:900}
+.offline-actions button.secondary{background:#293744;border-color:#607080}
+#offline-bot-info{padding:10px;border:1px solid #35536a;border-radius:8px;background:#0b1722;color:#d8e8f2;font-size:11px;line-height:1.7}
+#enter-offline-btn{margin-top:8px;background:linear-gradient(135deg,#17633f,#12452f)!important;border-color:#4ade80!important}
 </style>
 
 <style id="mainline-targeting-styles">
@@ -616,6 +631,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
     <h1 class="game-title">MAIN LINE</h1>
     <p class="game-sub">SURVIVE • BUILD • FIGHT</p>
     <button id="enter-game-btn">اللعب أونلاين</button>
+    <button id="enter-offline-btn">اللعب بدون إنترنت</button>
     <p style="margin:12px 0 0;color:#cbd5e1;font-size:11px">غرف مباشرة • حتى 5 لاعبين • قتال جماعي</p>
   </div>
 
@@ -652,10 +668,24 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
       </div>
     </div>
   </div>
+  <div id="offline-lobby">
+    <div class="offline-panel">
+      <small style="color:#7dd3fc;font-weight:900;letter-spacing:1px">MAIN LINE // OFFLINE SKIRMISH</small>
+      <h2>معركة بدون إنترنت</h2>
+      <p>ابدأ معركة محلية ضد بوتات مستقلة. لا يحتاج هذا الوضع إلى اتصال بالسيرفر.</p>
+      <label for="offline-friend-count">عدد الأصدقاء معك <span id="offline-friend-value">2</span></label>
+      <input id="offline-friend-count" type="range" min="0" max="8" step="1" value="2">
+      <label for="offline-enemy-count">عدد الأعداء <span id="offline-enemy-value">4</span></label>
+      <input id="offline-enemy-count" type="range" min="1" max="8" step="1" value="4">
+      <div id="offline-bot-info">اختر عدد جنود فريقك والأعداء قبل بدء المعركة. الأصدقاء بالزي الأسود والأحمر، والأعداء بالزي الأحمر. يعمل هذا الوضع محلياً دون إنترنت.</div>
+      <div class="offline-actions"><button id="offline-start-btn">ابدأ المعركة</button><button id="offline-back-btn" class="secondary">رجوع</button></div>
+    </div>
+  </div>
   <div id="team-scoreboard" style="display:none"><div><span>الفريق الأزرق</span><b id="blue-team-kills">0</b></div><i>—</i><div><span>الفريق الأحمر</span><b id="red-team-kills">0</b></div><small>الهدف 40 قتلة</small></div>
   <div id="online-match-end" style="display:none"><div><h2 id="online-match-result">انتهت المعركة</h2><p id="online-match-final-score"></p><button id="online-return-btn">العودة إلى الغرف</button></div></div>
 
   <div id="game-hud">
+  <div id="touch-look-hint">اسحب بإصبعك لتوجيه الكاميرا — حتى أثناء المشي</div>
     <div class="top-bar">
       <div class="top-group">
         <button class="hud-btn" id="bag-toggle-btn">
@@ -673,6 +703,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
           <span>صخور:</span>
           <span id="stone-count-val">15</span>
         </div>
+        <div class="res-counter" id="weapon-type-indicator"><span>السلاح: رشاش آلي</span></div>
         <div class="res-counter ammo">
           <span>الرشاش:</span>
           <span id="rifle-ammo-val">30/30</span>
@@ -736,67 +767,13 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
             </div>
             <div>
               <div class="bag-item-title">مطرقة صخر وهدم</div>
-              <div class="bag-item-sub">تكسير الصخور وهدم الجدران والسقف والأبواب لجمع الخشب والصخور</div>
-            </div>
-          </button>
-
-          <button class="bag-item" id="select-wall-item">
-            <div class="bag-item-icon">
-              <svg width="30" height="30" viewBox="0 0 64 64" fill="none">
-                <rect x="12" y="10" width="40" height="44" rx="2" fill="#b47b44" stroke="#1e1e1e" stroke-width="2.5"/>
-                <line x1="12" y1="24" x2="52" y2="24" stroke="#6b421c" stroke-width="2.5"/>
-                <line x1="12" y1="38" x2="52" y2="38" stroke="#6b421c" stroke-width="2.5"/>
-              </svg>
-            </div>
-            <div>
-              <div class="bag-item-title">جدار / حائط خشبي (3 خشب)</div>
-              <div class="bag-item-sub">خيال أزرق للبناء — يُحسب بالخشب</div>
+              <div class="bag-item-sub">تكسير الصخور والبلوكات وجمع المواد</div>
             </div>
           </button>
 
           <button class="bag-item" id="select-block-item"><div class="bag-item-icon">🧱</div><div><div class="bag-item-title">بلوك صغير جداً (2 صخر)</div><div class="bag-item-sub">بلوكات صغيرة متلاصقة وقابلة للتكديس والهدم</div></div></button>
-          <div style="display:flex;align-items:center;gap:8px;margin:-1px 0 9px;padding:7px;background:#505050;border:1px solid #292929;border-radius:5px;color:#fff;font-size:11px"><span>لون البلوك:</span><select id="block-color-select" style="flex:1;min-width:0;padding:6px;border-radius:4px;background:#20252b;color:#fff;border:1px solid #999"><option value="white">أبيض</option><option value="black">أسود</option><option value="navy">كحلي</option></select></div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;margin:-1px 0 9px;padding:8px;background:#505050;border:1px solid #292929;border-radius:5px;color:#fff;font-size:11px"><label>شكل البلوك<select id="block-shape-select" style="display:block;width:100%;margin-top:4px;padding:7px;border-radius:4px;background:#20252b;color:#fff;border:1px solid #999"><option value="cube">مكعب</option><option value="slab">لوح قصير</option><option value="pillar">عمود</option><option value="wide">بلوك عريض</option></select></label><label>لون البلوك<select id="block-color-select" style="display:block;width:100%;margin-top:4px;padding:7px;border-radius:4px;background:#20252b;color:#fff;border:1px solid #999"><option value="white">أبيض</option><option value="black">أسود</option><option value="navy">كحلي</option><option value="sand">رملي</option><option value="red">أحمر</option><option value="green">أخضر</option><option value="yellow">أصفر</option><option value="gray">رمادي</option></select></label></div>
 
-          <button class="bag-item" id="select-roof-item">
-            <div class="bag-item-icon">
-              <svg width="30" height="30" viewBox="0 0 64 64" fill="none">
-                <polygon points="8,36 32,14 56,36" fill="#c2864b" stroke="#1e1e1e" stroke-width="2.5"/>
-                <rect x="14" y="36" width="36" height="12" fill="#9a6432" stroke="#1e1e1e" stroke-width="2"/>
-              </svg>
-            </div>
-            <div>
-              <div class="bag-item-title">سقف خشبي (4 خشب)</div>
-              <div class="bag-item-sub">خيال أزرق لتغطية البناء — يُحسب بالخشب</div>
-            </div>
-          </button>
-
-          <button class="bag-item" id="select-square-roof-item">
-            <div class="bag-item-icon">
-              <svg width="30" height="30" viewBox="0 0 64 64" fill="none">
-                <path d="M8 20 L56 20 L50 27 L14 27 Z" fill="#d6a56b" stroke="#1e1e1e" stroke-width="2.5"/>
-                <path d="M14 27 L50 27 L50 42 L14 42 Z" fill="#9a6432" stroke="#1e1e1e" stroke-width="2.5"/>
-                <path d="M20 22 L20 40 M32 22 L32 40 M44 22 L44 40" stroke="#e7bd87" stroke-width="2"/>
-              </svg>
-            </div>
-            <div>
-              <div class="bag-item-title">سقف مربع مسطح (4 خشب)</div>
-              <div class="bag-item-sub">قطعة مربعة مسطحة لتغطية الغرفة — تثبيت على الجدران</div>
-            </div>
-          </button>
-
-          <button class="bag-item" id="select-door-item">
-            <div class="bag-item-icon">
-              <svg width="30" height="30" viewBox="0 0 64 64" fill="none">
-                <rect x="18" y="8" width="28" height="48" rx="2" fill="#9a6432" stroke="#1e1e1e" stroke-width="2.5"/>
-                <rect x="22" y="13" width="20" height="16" fill="#b47b44" stroke="#5c3818" stroke-width="2"/>
-                <circle cx="40" cy="34" r="2.8" fill="#fbbf24" stroke="#1e1e1e" stroke-width="1.5"/>
-              </svg>
-            </div>
-            <div>
-              <div class="bag-item-title">باب خشبي (2 خشب)</div>
-              <div class="bag-item-sub">خيال أزرق للبناء — يفتح ويُغلق عند لمسه</div>
-            </div>
-          </button>
         </div>
 
         <div id="food-bag-view" style="display:none"><button class="back-to-bag-btn" id="back-from-food-btn">→ رجوع إلى الحقيبة</button><div class="bag-section-label">الطعام المتوفر</div><div id="cooked-birds-list"></div></div>
@@ -890,6 +867,11 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
     <p style="margin:0;font-size:13px">نفدت جميع القلوب الحمراء</p>
     <button id="respawn-btn">إعادة إحياء الشخصية</button>
   </div>
+  <div id="offline-match-result" style="display:none;position:absolute;inset:0;z-index:31;align-items:center;justify-content:center;flex-direction:column;text-align:center;color:#fff;background:rgba(3,10,16,.88);backdrop-filter:blur(6px);padding:22px">
+    <h2 id="offline-result-title" style="font-size:30px;margin:0 0 10px">انتهت المعركة</h2>
+    <p id="offline-result-details" style="font-size:14px;line-height:1.8;max-width:440px"></p>
+    <button id="offline-result-return" style="pointer-events:auto;margin-top:14px;padding:12px 24px;border:1px solid #8bd5ff;border-radius:8px;background:#145078;color:#fff;font-weight:800">العودة إلى القائمة</button>
+  </div>
 </div>
 
   <div id="nuclear-target-screen" aria-hidden="true">
@@ -939,15 +921,11 @@ const host = document.getElementById('view'),
   cookedBirdsList = document.getElementById('cooked-birds-list'),
   selectRifleItem = document.getElementById('select-rifle-item'),
   selectHammerItem = document.getElementById('select-hammer-item'),
-  selectWallItem = document.getElementById('select-wall-item'),
   selectBlockItem = document.getElementById('select-block-item'),
   blockColorSelect = document.getElementById('block-color-select'),
   foodBagView = document.getElementById('food-bag-view'),
   openFoodBagBtn = document.getElementById('open-food-bag-btn'),
   backFromFoodBtn = document.getElementById('back-from-food-btn'),
-  selectRoofItem = document.getElementById('select-roof-item'),
-  selectSquareRoofItem = document.getElementById('select-square-roof-item'),
-  selectDoorItem = document.getElementById('select-door-item'),
   selectPadWeapon = document.getElementById('select-pad-weapon'),
   selectRpgWeapon = document.getElementById('select-rpg-weapon'),
   selectMortarWeapon = document.getElementById('select-mortar-weapon'),
@@ -1027,6 +1005,7 @@ let storedWood = 20;
 let storedStones = 15;
 let buildYaw = 0;
 let selectedBlockColor = 'white';
+let selectedBlockShape = 'cube';
 const STONE_BLOCK_SIZE = 1.2;
 const STONE_BLOCK_HEIGHT = 1.2;
 
@@ -1117,10 +1096,12 @@ function damagePlayerHalfHeart(reasonText, damageAmount){
   const damage = Math.max(1, Math.floor(damageAmount || 1));
   halfHearts = Math.max(0, halfHearts - damage);
   renderHeartsBar();
-  groundShakeIntensity = Math.max(groundShakeIntensity, 0.55);
+  groundShakeIntensity = Math.max(groundShakeIntensity, 0.42);
+  if(playerGroup?.userData){playerGroup.userData.hitUntil=performance.now()+300;playerGroup.userData.hitSide=Math.random()<.5?-1:1;}
   if(typeof playerVelY === 'number') playerVelY = Math.max(playerVelY, 3.2);
   if(halfHearts <= 0){
     isPlayerDead = true;
+    if(playerGroup?.userData)playerGroup.userData.localDeathAt=performance.now();
     isFiringRifle = false;
     isSwipingTurn = false;
     activeLookPointerId = null;
@@ -1135,12 +1116,13 @@ function damagePlayerHalfHeart(reasonText, damageAmount){
 respawnBtn.onclick = ()=>{
   if(onlineSocket?.connected && onlineRoomId && onlineStarted){onlineSocket.emit('player:respawn',{roomId:onlineRoomId});return;}
   isPlayerDead = false;
+  if(playerGroup?.userData){playerGroup.userData.localDeathAt=0;playerGroup.rotation.z=0;playerGroup.position.y=baseGroundY;}
   halfHearts = MAX_HALF_HEARTS;
   renderHeartsBar();
   playerGroup.position.set(0, baseGroundY, 24);
   playerVelY = 0;
   deathOverlay.classList.remove('active');
-  status.textContent = 'تمت إعادة إحياء الشخصية بقلوب كاملة';
+  status.textContent = offlineMode ? 'عدت إلى المعركة المحلية' : 'تمت إعادة إحياء الشخصية بقلوب كاملة';
 };
 
 function updateResourceDisplay(){
@@ -1180,7 +1162,9 @@ openWeaponsScreenBtn.onclick = (e)=>{
 backToBagBtn.onclick = (e)=>{e.stopPropagation();openMainBagSubScreen();};
 openFoodBagBtn.onclick=(e)=>{e.stopPropagation();openFoodBagSubScreen();};
 backFromFoodBtn.onclick=(e)=>{e.stopPropagation();openMainBagSubScreen();};
-blockColorSelect.onchange=()=>{selectedBlockColor=blockColorSelect.value;};
+blockColorSelect.onchange=()=>{selectedBlockColor=blockColorSelect.value;refreshGhostBlock();};
+const blockShapeSelect=document.getElementById('block-shape-select');
+if(blockShapeSelect)blockShapeSelect.onchange=()=>{selectedBlockShape=blockShapeSelect.value;refreshGhostBlock();};
 
 let isDraggingBag = false;
 let bagDragStartX = 0;
@@ -1246,9 +1230,9 @@ window.addEventListener('pointercancel', (e)=>{
   endBagDrag(e.pointerId);
 });
 
-let walkSensitivity = 1.0;
-let moveSensitivity = 1.0;
-let camSensitivity = 1.0;
+let walkSensitivity = 0.88;
+let moveSensitivity = 0.92;
+let camSensitivity = 0.82;
 
 document.getElementById('walk-sens').addEventListener('input', (e)=>{
   walkSensitivity = parseFloat(e.target.value);
@@ -1296,6 +1280,19 @@ const ONLINE_SERVER_URL = 'https://man-1-3q9y.onrender.com'; // سيرفر MAIN 
 let onlineSocket = null, onlineRoomId = null, onlineIsHost = false, onlineMyId = null, onlineMyTeam = null, onlineReady = false, onlineMode = '1v1', onlinePlayers = new Map(), onlineStarted = false;
 let onlineReconnectRoomId = null, onlineWorldRevision = -1;
 const remoteActors = new Map();
+let offlineMode=false;
+const offlineBots=new Map();
+let offlineBotThinkClock=0;
+let offlineMatchFinished=false, offlinePlayerKills=0;
+const OFFLINE_BOT_MAX_DEATHS=5, OFFLINE_BOT_RESPAWN_MS=2800;
+const offlineBotProfiles=[
+  {role:'المهاجم',aggression:1.25,build:0.45,speed:5.8,range:27,damage:1.2},
+  {role:'المدافع',aggression:0.75,build:1.35,speed:3.9,range:22,damage:1.0},
+  {role:'البنّاء',aggression:0.65,build:1.6,speed:4.2,range:19,damage:0.9},
+  {role:'الكشّاف',aggression:1.0,build:0.65,speed:6.8,range:31,damage:0.85},
+  {role:'القنّاص',aggression:0.9,build:0.35,speed:4.0,range:43,damage:1.45},
+  {role:'المناور',aggression:1.1,build:0.8,speed:5.4,range:25,damage:1.05}
+];
 // Event IDs make persistent world snapshots safe to replay without duplicating effects.
 const seenWorldExplosionIds = new Set();
 const seenNuclearLaunchIds = new Set();
@@ -1424,7 +1421,14 @@ function onlineConnect(){
     const m=remoteActors.get(d.id);if(m){const st=m.userData.netState||{};st.action=p.action;st.weapon=p.weapon;if(st.action==='fire')st.flashUntil=performance.now()+170;m.userData.netState=st;}
   });
   onlineSocket.on('player:left',d=>{removeRemoteActor(d.id);onlinePlayers.delete(d.id);});
-  onlineSocket.on('player:hit',d=>{if(d.targetId===onlineMyId){const amount=d.damage>=100?10:Math.max(1,Math.ceil(d.damage/10));damagePlayerHalfHeart('أصابك لاعب من الفريق الخصم',amount);if(isPlayerDead)onlineSocket.emit('player:dead',{roomId:onlineRoomId});}});
+  onlineSocket.on('player:hit',d=>{
+    if(d.targetId===onlineMyId){const amount=d.damage>=100?10:Math.max(1,Math.ceil(d.damage/10));damagePlayerHalfHeart('أصابك لاعب من الفريق الخصم',amount);if(isPlayerDead)onlineSocket.emit('player:dead',{roomId:onlineRoomId});}
+    else if(d.targetId){const a=remoteActors.get(d.targetId);if(a&&a.userData.netState){a.userData.netState.hitUntil=performance.now()+380;a.userData.netState.hitSide=Math.random()<.5?-1:1;}}
+  });
+  onlineSocket.on('player:killed',d=>{
+    if(!d||!d.targetId||d.targetId===onlineMyId)return;
+    const a=remoteActors.get(d.targetId);if(a){const st=a.userData.netState||(a.userData.netState={});st.dead=true;st.action='dead';st.deathAt=performance.now();}
+  });
   onlineSocket.on('player:respawned',d=>{if(d.id===onlineMyId){isPlayerDead=false;halfHearts=MAX_HALF_HEARTS;renderHeartsBar();playerGroup.position.set(d.x,baseGroundY,d.z);playerVelY=0;deathOverlay.classList.remove('active');status.textContent='عدت إلى المعركة';}});
   onlineSocket.on('score:update',sc=>{document.getElementById('blue-team-kills').textContent=sc.blue;document.getElementById('red-team-kills').textContent=sc.red;});
   onlineSocket.on('match:end',d=>{onlineStarted=false;document.getElementById('online-match-result').textContent=d.winner===onlineMyTeam?'انتصرت!':'خسرت المعركة';document.getElementById('online-match-final-score').textContent='الأزرق '+d.blue+' — '+d.red+' الأحمر';document.getElementById('online-match-end').style.display='flex';});
@@ -1465,6 +1469,7 @@ function applyPersistentWorldEffects(data){
 
 function enterOnlineWorld(data){
   if(!data||!Array.isArray(data.players))return;
+  offlineMode=false;offlineBots.clear();
   onlineWorldRevision=Number.isFinite(data.revision)?data.revision:onlineWorldRevision;
   onlineStarted=true;
   onlinePlayers=new Map(data.players.map(p=>[p.id,p]));
@@ -1479,7 +1484,7 @@ function enterOnlineWorld(data){
   gameHud.classList.add('active');
   scoreBoardEl.style.display='flex';
   const me=data.players.find(p=>p.id===onlineMyId);
-  if(me){onlineMyTeam=me.team;playerGroup.position.set(me.x,baseGroundY,me.z);playerYaw=me.yaw||0;}
+  if(me){onlineMyTeam=me.team;setCharacterTeamUniform(playerGroup,me.team);playerGroup.position.set(me.x,baseGroundY,me.z);playerYaw=me.yaw||0;}
   for(const id of [...remoteActors.keys()])removeRemoteActor(id);
   createRemoteActors(data.players);
   updateWeaponAimHudState();
@@ -1535,7 +1540,7 @@ function spawnRemoteRpgProjectile(d){
 function createRemoteActors(players){for(const p of players){if(p.id!==onlineMyId)makeRemoteActor(p);} }
 function makeRemoteActor(p){
   if(remoteActors.has(p.id))return;
-  const model=createHumanCharacter();
+  const model=createHumanCharacter(p.team||'red');
   const y=Number.isFinite(p.y)?p.y:baseGroundY;
   model.position.set(p.x,y,p.z);
   model.rotation.y=Number.isFinite(p.yaw)?p.yaw:0;
@@ -1544,7 +1549,7 @@ function makeRemoteActor(p){
   model.userData.netState={
     targetPosition:new THREE.Vector3(p.x,y,p.z), targetYaw:model.rotation.y,
     lastSnapshotAt:performance.now(), moveSpeed:0, walkPhase:0,
-    flashUntil:0, recoilUntil:0, action:p.action||'idle', weapon, dead:!!p.dead
+    flashUntil:0, recoilUntil:0, action:p.action||'idle', weapon, dead:!!p.dead, deathAt:0, hitUntil:0, hitSide:1
   };
   setRemoteActorWeapon(model,weapon);
   model.visible=!p.dead;
@@ -1576,9 +1581,10 @@ function updateRemoteActor(p){
   st.targetYaw=Number.isFinite(p.yaw)?p.yaw:0;
   st.lastSnapshotAt=now;
   st.action=p.action||'idle';
+  st.team=p.team||st.team||'red';
   st.dead=!!p.dead;
   setRemoteActorWeapon(m,p.weapon||st.weapon||'rifle');
-  m.visible=!st.dead;
+  m.visible=!st.dead || (!!st.deathAt && performance.now()-st.deathAt<950);
 }
 function updateRemoteActors(dt){
   const now=performance.now();
@@ -1592,7 +1598,7 @@ function updateRemoteActors(dt){
     while(yawDelta<-Math.PI)yawDelta+=Math.PI*2;
     m.rotation.y+=yawDelta*(1-Math.exp(-Math.max(0,dt)*14));
     const moving=!st.dead&&st.moveSpeed>.55;
-    const running=st.moveSpeed>8.5;
+    const running=st.moveSpeed>5.2;
     const limbs=m.userData;
     if(moving)st.walkPhase+=dt*(running?13.5:9.2);
     const swing=moving?Math.sin(st.walkPhase)*(running?.95:.62):0;
@@ -1601,7 +1607,23 @@ function updateRemoteActors(dt){
     if(limbs.leftKneePivot)limbs.leftKneePivot.rotation.x=moving?Math.max(0,-Math.cos(st.walkPhase))*(running?.62:.38):0;
     if(limbs.rightKneePivot)limbs.rightKneePivot.rotation.x=moving?Math.max(0,Math.cos(st.walkPhase))*(running?.62:.38):0;
     const aiming=st.action==='aim'||st.action==='fire';
-    const recoil=now<(st.recoilUntil||0)?-.22:0;
+    const recoil=now<(st.recoilUntil||0)?-.32:0;
+    const hitActive=now<(st.hitUntil||0);
+    const dying=!!st.deathAt && now-st.deathAt<950;
+    if(dying){
+      const t=Math.min(1,(now-st.deathAt)/820);
+      m.rotation.z=Math.sin(t*Math.PI*.5)*1.35;
+      m.position.y=baseGroundY-t*.72;
+      if(t>=1)m.visible=false;
+    }else{
+      m.rotation.z+=(0-m.rotation.z)*(1-Math.exp(-dt*9));
+      m.position.y+=(baseGroundY-m.position.y)*(1-Math.exp(-dt*12));
+    }
+    if(hitActive){
+      const pulse=Math.sin((st.hitUntil-now)*.045);
+      if(limbs.bodyPivot)limbs.bodyPivot.rotation.z=st.hitSide*.22*Math.max(0,pulse);
+    }else if(limbs.bodyPivot){limbs.bodyPivot.rotation.z+=(0-limbs.bodyPivot.rotation.z)*(1-Math.exp(-dt*12));}
+
     if(st.weapon==='rpg'){
       if(limbs.leftArmPivot)limbs.leftArmPivot.rotation.x=aiming?-.94+recoil:-swing*.24-.25;
       if(limbs.rightArmPivot)limbs.rightArmPivot.rotation.x=aiming?-.78+recoil:swing*.24-.18;
@@ -1613,7 +1635,15 @@ function updateRemoteActors(dt){
       if(limbs.leftElbowPivot)limbs.leftElbowPivot.rotation.x=aiming?-.34:0;
       if(limbs.rightElbowPivot)limbs.rightElbowPivot.rotation.x=aiming?-.28:0;
     }
-    if(limbs.bodyPivot)limbs.bodyPivot.position.y=moving?Math.abs(Math.sin(st.walkPhase*2))*(running?.065:.04):0;
+    if(limbs.bodyPivot){
+      limbs.bodyPivot.position.y=moving?Math.abs(Math.sin(st.walkPhase*2))*(running?.065:.04):0;
+      const lateral=st.strafe||0;
+      limbs.bodyPivot.rotation.z+=(Math.max(-1,Math.min(1,lateral))*.10-limbs.bodyPivot.rotation.z)*(1-Math.exp(-dt*10));
+    }
+    if(moving&&st.weapon==='rifle'){
+      if(limbs.leftArmPivot)limbs.leftArmPivot.rotation.z+=(Math.sin(st.walkPhase)*.055)*(1-Math.exp(-dt*12));
+      if(limbs.rightArmPivot)limbs.rightArmPivot.rotation.z+=(-Math.sin(st.walkPhase)*.045)*(1-Math.exp(-dt*12));
+    }
     if(limbs.muzzleFlashMesh)limbs.muzzleFlashMesh.visible=now<(st.flashUntil||0);
     // Snapshot packets arrive at 20 Hz; decay the measured speed between packets.
     st.moveSpeed*=Math.exp(-dt*2.2);
@@ -1670,7 +1700,7 @@ function receiveRemoteBuild(d){
   else if(d.type==='roof_square')mesh=createSquareRoofMesh(false);
   else if(d.type==='door')mesh=createWoodenDoorMesh(false);
   else if(d.type==='mortar')mesh=createMortarMesh(false);
-  else {const prev=selectedBlockColor;selectedBlockColor=d.color||'white';mesh=createStoneBlockMesh(false);selectedBlockColor=prev;}
+  else {const prevColor=selectedBlockColor,prevShape=selectedBlockShape;selectedBlockColor=d.color||'white';selectedBlockShape=d.shape||'cube';mesh=createStoneBlockMesh(false);selectedBlockColor=prevColor;selectedBlockShape=prevShape;}
   mesh.position.set(d.x,d.y||baseGroundY,d.z);mesh.rotation.y=Number(d.yaw)||0;scene.add(mesh);
   builtStructures.push({type:d.type,mesh,pos:mesh.position.clone(),isOpen:false,openProgress:0,netId:d.id});
 }
@@ -1689,6 +1719,184 @@ document.getElementById('online-show-create').onclick=()=>showOnlineSection('cre
 document.getElementById('online-show-rooms').onclick=()=>showOnlineSection('rooms');
 document.getElementById('online-refresh-rooms').onclick=()=>{onlineConnect();if(onlineSocket?.connected)onlineSocket.emit('rooms:list');};
 enterGameBtn.onclick=async()=>{lobbyEl.style.display='flex';showOnlineSection('rooms');onlineConnect();try{await forceLandscapeOrientation();}catch(_){}};
+const offlineLobbyEl=document.getElementById('offline-lobby');
+const offlineFriendCountEl=document.getElementById('offline-friend-count');
+const offlineEnemyCountEl=document.getElementById('offline-enemy-count');
+function syncOfflineCounts(){
+  document.getElementById('offline-friend-value').textContent=offlineFriendCountEl.value;
+  document.getElementById('offline-enemy-value').textContent=offlineEnemyCountEl.value;
+}
+offlineFriendCountEl.addEventListener('input',syncOfflineCounts);
+offlineEnemyCountEl.addEventListener('input',syncOfflineCounts);
+syncOfflineCounts();
+document.getElementById('enter-offline-btn').onclick=()=>{lobbyEl.style.display='none';offlineLobbyEl.style.display='flex';};
+document.getElementById('offline-back-btn').onclick=()=>{offlineLobbyEl.style.display='none';startScreen.classList.remove('hidden');};
+document.getElementById('offline-start-btn').onclick=()=>startOfflineMatch(Number(offlineFriendCountEl.value)||0,Number(offlineEnemyCountEl.value)||4);
+function startOfflineMatch(friendCount,enemyCount){
+  offlineMode=true;onlineStarted=false;onlineRoomId=null;onlineMyId=null;onlineMyTeam='blue';
+  if(onlineSocket&&onlineSocket.connected)onlineSocket.disconnect();
+  for(const id of [...remoteActors.keys()])removeRemoteActor(id);
+  offlineBots.clear();offlineMatchFinished=false;offlinePlayerKills=0;document.getElementById('offline-match-result').style.display='none';
+  // Return the player to the local spawn and restore the normal survival HUD.
+  isPlayerDead=false;halfHearts=MAX_HALF_HEARTS;renderHeartsBar();playerGroup.position.set(0,baseGroundY,24);playerVelY=0;playerYaw=0;
+  deathOverlay.classList.remove('active');offlineLobbyEl.style.display='none';lobbyEl.style.display='none';
+  startScreen.classList.add('hidden');gameHud.classList.add('active');scoreBoardEl.style.display='none';gameEntered=true;
+  const profiles=offlineBotProfiles.slice();
+  const roster=[...Array(friendCount).fill('blue'),...Array(enemyCount).fill('red')];
+  roster.forEach((team,i)=>{
+    const profile=profiles[i%profiles.length];
+    const sameTeamIndex=roster.slice(0,i).filter(t=>t===team).length;
+    const teamTotal=team==='blue'?friendCount:enemyCount;
+    const angle=(Math.PI*2*sameTeamIndex/Math.max(1,teamTotal))+(team==='blue'?Math.PI:0)+(Math.random()-.5)*.22;
+    const radius=(team==='blue'?13:35)+Math.random()*7;
+    const x=Math.cos(angle)*radius,z=24+Math.sin(angle)*radius;
+    const id='offline-bot-'+(i+1);
+    const bot={id,name:(team==='blue'?'ALLY ':'ENEMY ')+(sameTeamIndex+1),team,role:profile.role,profile,
+      x,z,yaw:Math.atan2(0-x,24-z),hp:100,maxHp:100,alive:true,wood:12+Math.floor(Math.random()*8),stone:8+Math.floor(Math.random()*8),blockColor:['sand','gray','red','green'][i%4],weapon:(profile.role==='القنّاص'?'rifle':((profile.role==='المناور'||profile.role==='المهاجم')&&team==='red'?'rpg':'rifle')),
+      thinkIn:Math.random()*.8,shootIn:1+Math.random()*2,buildIn:8+Math.random()*10,
+      targetX:x,targetZ:z,state:'search',strafe:Math.random()<.5?-1:1,walkPhase:0,kills:0,deaths:0,lives:OFFLINE_BOT_MAX_DEATHS,respawnAt:0,eliminated:false};
+    offlineBots.set(id,bot);
+    makeRemoteActor({id,x,y:getTerrainSurfaceHeight(x,z),z,yaw:bot.yaw,team,weapon:bot.weapon,action:'idle'});
+    const actor=remoteActors.get(id);if(actor){actor.userData.ai=bot;actor.userData.netState.weapon=bot.weapon;actor.userData.netState.team=team;setRemoteActorWeapon(actor,bot.weapon);}
+  });
+  status.textContent='بدأت المعركة دون إنترنت — أصدقاؤك يقاتلون إلى جانبك ضد الأعداء';
+  checkOfflineMatchEnd();
+  forceLandscapeOrientation();
+}
+function offlineDamageBot(bot,damage,killer=null){
+  if(!bot||!bot.alive||offlineMatchFinished)return;
+  bot.hp=Math.max(0,bot.hp-damage);
+  const hitActor=remoteActors.get(bot.id);if(hitActor&&hitActor.userData.netState){const hs=hitActor.userData.netState;hs.hitUntil=performance.now()+360;hs.hitSide=Math.random()<.5?-1:1;hs.action='hit';}
+  if(bot.hp<=0){
+    bot.alive=false;bot.deaths=(bot.deaths||0)+1;bot.lives=Math.max(0,OFFLINE_BOT_MAX_DEATHS-bot.deaths);
+    if(killer&&killer.isPlayer){offlinePlayerKills++;}
+    else if(killer&&killer!==bot){killer.kills=(killer.kills||0)+1;}
+    const actor=remoteActors.get(bot.id);if(actor){actor.visible=true;if(actor.userData.netState){actor.userData.netState.dead=true;actor.userData.netState.action='dead';actor.userData.netState.deathAt=performance.now();}}
+    bot.deathAt=performance.now();bot.target=null;bot.respawnAt=bot.deaths<OFFLINE_BOT_MAX_DEATHS?bot.deathAt+OFFLINE_BOT_RESPAWN_MS:0;
+    bot.eliminated=bot.deaths>=OFFLINE_BOT_MAX_DEATHS;
+    status.textContent=bot.name+' سقط — '+(bot.eliminated?'تم إقصاؤه بعد 5 مرات موت':('سيعود تلقائياً، المحاولات المتبقية: '+bot.lives));
+    checkOfflineMatchEnd();
+  }
+}
+function checkOfflineMatchEnd(){
+  if(!offlineMode||offlineMatchFinished)return;
+  const sideActive=team=>[...offlineBots.values()].some(b=>b.team===team&&(b.alive||(!b.eliminated&&b.respawnAt>0)));
+  const blueAlive=!isPlayerDead||sideActive('blue');
+  const redAlive=sideActive('red');
+  if(blueAlive&&redAlive)return;
+  offlineMatchFinished=true;
+  const panel=document.getElementById('offline-match-result');
+  const title=document.getElementById('offline-result-title');
+  const details=document.getElementById('offline-result-details');
+  if(blueAlive){title.textContent='فريقك انتصر!';details.textContent='تم القضاء على جميع الأعداء. قتلاتك: '+offlinePlayerKills+'.';}
+  else{title.textContent='فريق الأعداء انتصر';details.textContent='تم القضاء على فريقك. حاول مرة أخرى مع عدد أكبر من الأصدقاء.';}
+  panel.style.display='flex';
+}
+document.getElementById('offline-result-return').onclick=()=>{
+  document.getElementById('offline-match-result').style.display='none';
+  offlineMode=false;gameEntered=false;gameHud.classList.remove('active');startScreen.classList.remove('hidden');
+  for(const id of [...remoteActors.keys()])removeRemoteActor(id);offlineBots.clear();
+};
+function offlineBotBuild(bot){
+  if(bot.stone<2||bot.buildIn>0)return;
+  const toward=new THREE.Vector3(playerGroup.position.x-bot.x,0,playerGroup.position.z-bot.z);
+  if(toward.lengthSq()<.01)return;toward.normalize();
+  const side=new THREE.Vector3(-toward.z,0,toward.x).multiplyScalar((Math.random()<.5?-1:1)*1.7);
+  const pos=new THREE.Vector3(bot.x,0,bot.z).addScaledVector(toward,2.1).add(side);
+  pos.y=computeBuildPlacement(pos,'block').y;
+  const prevColor=selectedBlockColor, prevShape=selectedBlockShape;
+  selectedBlockColor=bot.blockColor||'gray';selectedBlockShape='cube';
+  const mesh=createStoneBlockMesh(false);selectedBlockColor=prevColor;selectedBlockShape=prevShape;
+  mesh.position.copy(pos);scene.add(mesh);
+  builtStructures.push({type:'block',mesh,pos:pos.clone(),isOpen:false,openProgress:0,offlineOwner:bot.id});
+  bot.stone-=2;bot.buildIn=15+Math.random()*14;
+}
+function offlineBotFire(bot,target){
+  const targetPos=target===playerGroup?playerGroup.position:new THREE.Vector3(target.x,baseGroundY,target.z);
+  const from=new THREE.Vector3(bot.x,baseGroundY+1.48,bot.z);
+  const aim=targetPos.clone().add(new THREE.Vector3(0,1.0,0));
+  const dir=aim.clone().sub(from);const dist=dir.length();if(dist<.01)return;dir.normalize();
+  const actor=remoteActors.get(bot.id);
+  const weapon=bot.weapon||'rifle';
+  if(actor){const st=actor.userData.netState||(actor.userData.netState={});st.weapon=weapon;st.action='fire';st.flashUntil=performance.now()+220;st.recoilUntil=performance.now()+190;setRemoteActorWeapon(actor,weapon);}
+  if(weapon==='rpg'&&dist>8){
+    const rocket=createRpgProjectileMesh();rocket.position.copy(from).addScaledVector(dir,1.15);rocket.lookAt(rocket.position.clone().add(dir));scene.add(rocket);
+    const velocity=dir.clone().multiplyScalar(39);activeRpgProjectiles.push({mesh:rocket,pos:rocket.position.clone(),vel:velocity,dest:aim.clone(),age:0,maxAge:Math.min(4,dist/30),offlineBotOwner:bot.id});
+    for(let k=0;k<3;k++)spawnWeaponSmokePuff(from.clone(),dir.clone().multiplyScalar(-.6).add(new THREE.Vector3(0,.5+k*.18,0)),.24,.9,false,-.15);
+    bot.shootIn=3.8+Math.random()*1.4;
+  }else if(bot.role==='المدافع'&&dist>12&&Math.random()<.18){
+    const shell=new THREE.Group();const mat=new THREE.MeshStandardMaterial({color:0x4b5548,metalness:.35,roughness:.7});const body=new THREE.Mesh(new THREE.CylinderGeometry(.11,.14,.48,8),mat);body.rotation.x=Math.PI/2;shell.add(body);shell.position.copy(from);shell.lookAt(aim);scene.add(shell);
+    const horizontal=new THREE.Vector3(aim.x-from.x,0,aim.z-from.z);const flight=Math.max(.8,Math.min(2.5,horizontal.length()/24));horizontal.normalize();const velocity=new THREE.Vector3(horizontal.x*24,(aim.y-from.y+8.75*flight*flight)/flight,horizontal.z*24);
+    activeMortarShells.push({mesh:shell,pos:from.clone(),vel:velocity,dest:aim.clone(),age:0,smokeTimer:0,offlineBotOwner:bot.id});bot.shootIn=4.8+Math.random()*1.5;
+  }else{
+    spawnBulletTracerBeam(from,aim);
+    spawnWeaponSmokePuff(from.clone(),dir.clone().multiplyScalar(1.2).add(new THREE.Vector3(0,.6,0)),.13,.12,true,0);
+    if(target===playerGroup){damagePlayerHalfHeart('أطلق عليك '+bot.name,Math.max(1,Math.round(bot.profile.damage)));}
+    else if(target&&target.id&&offlineBots.has(target.id))offlineDamageBot(offlineBots.get(target.id),bot.profile.damage*7,bot);
+    bot.shootIn=Math.max(.45,1.35/bot.profile.aggression)+Math.random()*.35;
+  }
+  bot.firePoseUntil=performance.now()+430;
+}
+function updateOfflineBots(dt){
+  if(!offlineMode||!gameEntered)return;
+  for(const bot of offlineBots.values()){
+    const actor=remoteActors.get(bot.id);if(!actor)continue;
+    if(!bot.alive){
+      if(!bot.eliminated&&bot.respawnAt&&performance.now()>=bot.respawnAt&&!offlineMatchFinished){
+        const angle=Math.random()*Math.PI*2,radius=34+Math.random()*18;
+        bot.x=Math.cos(angle)*radius;bot.z=24+Math.sin(angle)*radius;bot.hp=bot.maxHp;bot.alive=true;bot.respawnAt=0;bot.target=null;bot.targetX=bot.x;bot.targetZ=bot.z;bot.thinkIn=.25;bot.shootIn=1+Math.random()*1.5;
+        actor.position.set(bot.x,getTerrainSurfaceHeight(bot.x,bot.z),bot.z);actor.rotation.y=bot.yaw;actor.visible=true;
+        const state=actor.userData.netState||(actor.userData.netState={});state.dead=false;state.action='idle';state.weapon=bot.weapon;state.deathAt=0;actor.rotation.z=0;actor.position.y=getTerrainSurfaceHeight(bot.x,bot.z);state.team=bot.team;setRemoteActorWeapon(actor,bot.weapon);
+        status.textContent=bot.name+' عاد تلقائياً إلى المعركة ('+bot.lives+' محاولات متبقية)';
+      }
+      continue;
+    }
+    bot.thinkIn-=dt;bot.shootIn-=dt;bot.buildIn-=dt;
+    if(bot.thinkIn<=0){
+      bot.thinkIn=.42+Math.random()*.55;
+      let target=null,best=Infinity;
+      if(bot.team==='red'&&!isPlayerDead){const d=Math.hypot(playerGroup.position.x-bot.x,playerGroup.position.z-bot.z);if(d<best){best=d;target=playerGroup;}}
+      for(const other of offlineBots.values()){
+        if(!other.alive||other.id===bot.id||other.team===bot.team)continue;
+        const d=Math.hypot(other.x-bot.x,other.z-bot.z);if(d<best){best=d;target=other;}
+      }
+      // Friendly bots patrol and defend the player; hostile bots hunt, flank and build cover.
+      bot.target=target;
+      if(target){const tx=target===playerGroup?target.position.x:target.x,tz=target===playerGroup?target.position.z:target.z;const dx=tx-bot.x,dz=tz-bot.z;const d=Math.hypot(dx,dz)||1;bot.yaw=Math.atan2(dx,dz);
+        if(d>bot.profile.range*.72){const flank=bot.profile.role==='المناور'?bot.strafe*5:0;bot.targetX=tx-dx/d*bot.profile.range*.55+(-dz/d)*flank;bot.targetZ=tz-dz/d*bot.profile.range*.55+(dx/d)*flank;bot.state='advance';}
+        else if(d<bot.profile.range*.35){bot.targetX=bot.x-dx/d*5;bot.targetZ=bot.z-dz/d*5;bot.state='reposition';}
+        else{bot.targetX=bot.x;bot.targetZ=bot.z;bot.state='engage';}
+      }else{const anchor=bot.team==='blue'?playerGroup.position:{x:0,z:0};const a=Math.random()*Math.PI*2;bot.targetX=anchor.x+Math.cos(a)*(bot.team==='blue'?12:28);bot.targetZ=anchor.z+Math.sin(a)*(bot.team==='blue'?12:28);bot.state='patrol';}
+      if(bot.profile.build>.8&&bot.stone>=2&&Math.random()<.62)offlineBotBuild(bot);
+    }
+    const dx=bot.targetX-bot.x,dz=bot.targetZ-bot.z,dist=Math.hypot(dx,dz);
+    let moved=false;
+    if(dist>.65){
+      const step=Math.min(dist,bot.profile.speed*dt),sx=dx/dist*step,sz=dz/dist*step;
+      const freeAt=(x,z)=>{
+        if(Math.hypot(x-playerGroup.position.x,z-playerGroup.position.z)<.96)return false;
+        for(const other of offlineBots.values())if(other.id!==bot.id&&other.alive&&Math.hypot(x-other.x,z-other.z)<.96)return false;
+        return true;
+      };
+      if(freeAt(bot.x+sx,bot.z+sz)){bot.x+=sx;bot.z+=sz;moved=true;}
+      else if(freeAt(bot.x+sx,bot.z)){bot.x+=sx;moved=true;}
+      else if(freeAt(bot.x,bot.z+sz)){bot.z+=sz;moved=true;}
+      if(moved)bot.walkPhase+=dt*(bot.profile.speed>5.2?14:10);
+    }
+    const botGround=getTerrainSurfaceHeight(bot.x,bot.z);
+    actor.position.set(bot.x,botGround,bot.z);actor.rotation.y=bot.yaw;
+    const net=actor.userData.netState||(actor.userData.netState={});net.action=performance.now()<(bot.firePoseUntil||0)?'fire':(bot.target?'aim':'idle');net.weapon=bot.weapon||'rifle';net.team=bot.team;net.moveSpeed=moved?bot.profile.speed:0;net.strafe=bot.strafe||0;
+    const ud=actor.userData;const swing=dist>.65?Math.sin(bot.walkPhase)*.65:0;
+    if(ud.leftLegPivot)ud.leftLegPivot.rotation.x=swing;if(ud.rightLegPivot)ud.rightLegPivot.rotation.x=-swing;
+    if(ud.bodyPivot)ud.bodyPivot.position.y=dist>.65?Math.abs(Math.sin(bot.walkPhase*2))*.045:0;
+    if(bot.target&&bot.shootIn<=0){const tx=bot.target===playerGroup?bot.target.position.x:bot.target.x,tz=bot.target===playerGroup?bot.target.position.z:bot.target.z;const d=Math.hypot(tx-bot.x,tz-bot.z);if(d<=bot.profile.range)offlineBotFire(bot,bot.target);}
+    // A small independent supply of timber lets every AI construct cover over time.
+    if(bot.wood<4&&Math.random()<dt*.018)bot.wood+=1;
+  }
+  // Player rifle hits are resolved against the nearest visible enemy bot in offline mode.
+  checkOfflineMatchEnd();
+}
+
 document.getElementById('online-back').onclick=()=>{lobbyEl.style.display='none';};
 document.getElementById('online-copy-invite').onclick=async()=>{if(!onlineRoomId)return;const link=location.href.split('?')[0]+'?room='+encodeURIComponent(onlineRoomId);try{await navigator.clipboard.writeText(link);onlineSetHint('تم نسخ رابط الدعوة — أرسله لصديقك');}catch(_){onlineSetHint('رمز الغرفة: '+onlineRoomId+' — شاركه مع صديقك');}};
 document.getElementById('create-room-btn').onclick=()=>{onlineConnect();if(!onlineSocket){const c=document.getElementById('online-create-connection');if(c)c.textContent='أضف رابط السيرفر داخل ثابت ONLINE_SERVER_URL أولاً';return;}const payload={name:onlineNameEl.value.trim()||'جندي',roomName:onlineRoomNameEl.value.trim(),mode:onlineModeEl.value};if(onlineSocket.connected)onlineSocket.emit('room:create',payload);else onlineSocket.once('connect',()=>onlineSocket.emit('room:create',payload));};
@@ -2599,6 +2807,18 @@ function fireRifleShot(){
     fireDir.copy(getCenterAimRay(raycaster).direction);
   }
   fireDir.normalize();
+  if(offlineMode){
+    let nearest=null,nearestD=85;
+    const origin=muzzleWorld.clone();
+    for(const bot of offlineBots.values()){
+      if(!bot.alive||bot.team==='blue')continue;
+      const point=new THREE.Vector3(bot.x,baseGroundY+1.1,bot.z),to=point.clone().sub(origin);
+      const along=to.dot(fireDir);if(along<0||along>85)continue;
+      const miss=to.addScaledVector(fireDir,-along).length();
+      if(miss<1.25&&along<nearestD){nearest=bot;nearestD=along;}
+    }
+    if(nearest)offlineDamageBot(nearest,34,{isPlayer:true});
+  }
 
   spawnWeaponSmokePuff(
     muzzleWorld,
@@ -2821,8 +3041,22 @@ function launchFlyingTreesAndRocksFromBlast(hitPos, radius, maxPieces){
   }
 }
 
+function damageOfflineBotsInBlast(center,radius,maxDamage){
+  if(!offlineMode||!center)return;
+  for(const bot of offlineBots.values()){
+    if(!bot.alive)continue;
+    const d=Math.hypot(bot.x-center.x,bot.z-center.z);
+    if(d>radius)continue;
+    const amount=maxDamage*Math.max(.12,1-d/radius);
+    offlineDamageBot(bot,amount);
+    const actor=remoteActors.get(bot.id);
+    if(actor&&bot.alive){const st=actor.userData.netState||(actor.userData.netState={});st.action='hurt';st.recoilUntil=performance.now()+260;}
+  }
+}
+
 function detonateRpgStrongAt(hitPos){
   damageFarmAnimalsInBlast(hitPos,15,5);
+  damageOfflineBotsInBlast(hitPos,15,115);
   groundShakeIntensity = Math.max(groundShakeIntensity, 1.05);
 
   const strongRadius = 15.0;
@@ -2945,6 +3179,7 @@ if(nearbyMortarBtn) nearbyMortarBtn.addEventListener('click',(e)=>{
 });
 
 function updateWeaponAimHudState(){
+  const wi=document.getElementById('weapon-type-indicator');if(wi){const labels={rifle:'رشاش آلي',rpg:'قاذف RPG',mortar_active:'هاون أرضي',mortar:'هاون أرضي',block:'بناء بلوكات'};wi.textContent='السلاح / الأداة: '+(labels[placeMode]||'غير محدد');}
   const showCombatBtns = isCombatWeaponActive() && !isPlayerDead;
   aimWeaponBtn.classList.toggle('visible', showCombatBtns);
   fireWeaponBtn.classList.toggle('visible', showCombatBtns);
@@ -3262,14 +3497,20 @@ function createWoodenDoorMesh(isGhost){
 }
 
 function createStoneBlockMesh(isGhost){
-  const g=new THREE.Group();const colors={white:0xe9edf0,black:0x17191d,navy:0x172a4a};const edges={white:0x9ba3aa,black:0x08090b,navy:0x0b1730};
+  const g=new THREE.Group();
+  const colors={white:0xe9edf0,black:0x17191d,navy:0x172a4a,sand:0xb99a6a,red:0x8f302c,green:0x496b45,yellow:0xc6a33b,gray:0x777f86};
+  const edges={white:0x9ba3aa,black:0x08090b,navy:0x0b1730,sand:0x806745,red:0x54201d,green:0x293f29,yellow:0x79611f,gray:0x42484d};
   const c=colors[selectedBlockColor]||colors.white,e=edges[selectedBlockColor]||edges.white;
   const mat=isGhost?blueGhostMat:new THREE.MeshStandardMaterial({color:c,roughness:.9,metalness:.04});
   const edgeMat=isGhost?blueGhostEdgeMat:new THREE.MeshStandardMaterial({color:e,roughness:.95});
-  const geo=new THREE.BoxGeometry(STONE_BLOCK_SIZE,STONE_BLOCK_HEIGHT,STONE_BLOCK_SIZE);const body=new THREE.Mesh(geo,mat);body.position.y=STONE_BLOCK_HEIGHT*.5;g.add(body);
+  const shape=selectedBlockShape||'cube';
+  let w=STONE_BLOCK_SIZE,h=STONE_BLOCK_HEIGHT,d=STONE_BLOCK_SIZE;
+  if(shape==='slab')h=.42;else if(shape==='pillar'){w=.62;d=.62;h=1.85;}else if(shape==='wide'){w=1.85;h=.72;d=STONE_BLOCK_SIZE;}
+  const geo=new THREE.BoxGeometry(w,h,d);const body=new THREE.Mesh(geo,mat);body.position.y=h*.5;g.add(body);
   const outline=new THREE.LineSegments(new THREE.EdgesGeometry(geo),new THREE.LineBasicMaterial({color:isGhost?0x93c5fd:e,transparent:isGhost,opacity:isGhost?.9:1}));outline.position.copy(body.position);g.add(outline);
-  const seam=new THREE.Mesh(new THREE.BoxGeometry(STONE_BLOCK_SIZE-.06,.035,STONE_BLOCK_SIZE-.06),edgeMat);seam.position.y=STONE_BLOCK_HEIGHT*.68;g.add(seam);
-  if(!isGhost)g.traverse(ch=>{if(ch.isMesh){ch.castShadow=!isMobile;ch.receiveShadow=!isMobile;}});g.userData.blockColor=selectedBlockColor;return g;
+  const seam=new THREE.Mesh(new THREE.BoxGeometry(Math.max(.2,w-.06),.035,Math.max(.2,d-.06)),edgeMat);seam.position.y=h*.68;g.add(seam);
+  if(!isGhost)g.traverse(ch=>{if(ch.isMesh){ch.castShadow=!isMobile;ch.receiveShadow=!isMobile;}});
+  g.userData.blockColor=selectedBlockColor;g.userData.blockShape=shape;g.userData.blockHeight=h;return g;
 }
 
 function createMortarMesh(isGhost){
@@ -3353,6 +3594,7 @@ function fireMortarShell(){
 
 function impactMortarShell(pos){
   damageFarmAnimalsInBlast(pos,4.8,4);
+  damageOfflineBotsInBlast(pos,7.5,92);
   groundShakeIntensity=Math.max(groundShakeIntensity,0.72);
   // Small impact crater and physical damage to nearby scenery/structures.
   if(typeof launchFlyingTreesAndRocksFromBlast==='function') launchFlyingTreesAndRocksFromBlast(pos,5.5,6);
@@ -3436,8 +3678,9 @@ scene.add(ghostSquareRoof);
 const ghostDoor = createWoodenDoorMesh(true);
 ghostDoor.visible = false;
 scene.add(ghostDoor);
-const ghostBlock=createStoneBlockMesh(true);
+let ghostBlock=createStoneBlockMesh(true);
 ghostBlock.visible=false;scene.add(ghostBlock);
+function refreshGhostBlock(){const wasVisible=!!ghostBlock?.visible;const old=ghostBlock;if(old){scene.remove(old);old.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material&&o.material!==blueGhostMat&&o.material!==blueGhostEdgeMat)o.material.dispose?.();});}ghostBlock=createStoneBlockMesh(true);ghostBlock.visible=wasVisible;scene.add(ghostBlock);}
 
 function getHighestWallTopAt(gx, gz, baseY){
   let highest = baseY;
@@ -3458,7 +3701,16 @@ function computeBuildPlacement(hitPoint, mode){
   const gx = Math.round(hitPoint.x / snap) * snap;
   const gz = Math.round(hitPoint.z / snap) * snap;
   const surfY = getTerrainSurfaceHeight(gx, gz);
-  if(mode==='block'){let top=surfY;for(const st of builtStructures){if(st.type==='block'&&Math.abs(st.pos.x-gx)<STONE_BLOCK_SIZE*.48&&Math.abs(st.pos.z-gz)<STONE_BLOCK_SIZE*.48)top=Math.max(top,st.pos.y+STONE_BLOCK_HEIGHT);}return new THREE.Vector3(gx,top,gz);}
+  if(mode==='block'){
+    let top=surfY;
+    for(const st of builtStructures){
+      if(st.type!=='block')continue;
+      if(Math.abs(st.pos.x-gx)<STONE_BLOCK_SIZE*.18&&Math.abs(st.pos.z-gz)<STONE_BLOCK_SIZE*.18){
+        top=Math.max(top,st.pos.y+(st.mesh?.userData?.blockHeight||STONE_BLOCK_HEIGHT));
+      }
+    }
+    return new THREE.Vector3(gx,top,gz);
+  }
 
   if(mode === 'wall'){
     const baseY=getHighestWallTopAt(gx,gz,surfY);
@@ -3570,11 +3822,7 @@ rotateBuildBtn.onclick = ()=>{
 
 selectRifleItem.onclick = ()=> enterBuildOrToolMode('rifle');
 selectHammerItem.onclick = ()=> enterBuildOrToolMode('hammer');
-selectWallItem.onclick = ()=> enterBuildOrToolMode('wall');
 selectBlockItem.onclick = ()=> enterBuildOrToolMode('block');
-selectRoofItem.onclick = ()=> enterBuildOrToolMode('roof');
-selectSquareRoofItem.onclick = ()=> enterBuildOrToolMode('roof_square');
-selectDoorItem.onclick = ()=> enterBuildOrToolMode('door');
 selectPadWeapon.onclick = ()=> enterBuildOrToolMode('pad');
 selectRpgWeapon.onclick = ()=> enterBuildOrToolMode('rpg');
 selectMortarWeapon.onclick = ()=> enterBuildOrToolMode('mortar');
@@ -4046,14 +4294,14 @@ function buildRpgModel(rpgTubeMat, rifleMetalMat, rpgWarheadMat, rifleWoodMat, s
   return g;
 }
 
-function createHumanCharacter(){
+function createHumanCharacter(team = 'blue'){
   const root = new THREE.Group();
 
   const skinMat = new THREE.MeshStandardMaterial({ color: 0xeab68e, roughness: 0.62, metalness: 0.04 });
   const hairMat = new THREE.MeshStandardMaterial({ color: 0x2b1b12, roughness: 0.78, metalness: 0.05 });
-  const shirtMat = new THREE.MeshStandardMaterial({ color: 0x2b5c8f, roughness: 0.72, metalness: 0.08 });
-  const vestMat = new THREE.MeshStandardMaterial({ color: 0x3f4a3c, roughness: 0.82, metalness: 0.12 });
-  const pantsMat = new THREE.MeshStandardMaterial({ color: 0x28313b, roughness: 0.78, metalness: 0.06 });
+  const shirtMat = new THREE.MeshStandardMaterial({ color: team === 'red' ? 0x751018 : 0x17191d, roughness: 0.86, metalness: 0.04 });
+  const vestMat = new THREE.MeshStandardMaterial({ color: team === 'red' ? 0x4a0b10 : 0x9b1820, roughness: 0.82, metalness: 0.08 });
+  const pantsMat = new THREE.MeshStandardMaterial({ color: team === 'red' ? 0x24262b : 0x17191d, roughness: 0.88, metalness: 0.03 });
   const shoeMat = new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.65, metalness: 0.15 });
   const eyeMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.25 });
   const backpackMat = new THREE.MeshStandardMaterial({ color: 0x4b5320, roughness: 0.85, metalness: 0.1 });
@@ -4131,6 +4379,17 @@ function createHumanCharacter(){
   vest.scale.set(1.06, 1.0, 0.76);
   vest.castShadow = !isMobile;
   bodyPivot.add(vest);
+  // Distinct tactical military details: red shoulder panels, chest pouches and team patch.
+  const teamTrimMat = new THREE.MeshStandardMaterial({color: team==='red'?0x9b111b:0xc5222c,roughness:.72,metalness:.12});
+  const pouchMat = new THREE.MeshStandardMaterial({color:0x25282d,roughness:.9,metalness:.02});
+  for(const side of [-1,1]){
+    const shoulder=new THREE.Mesh(new THREE.BoxGeometry(.19,.18,.28),teamTrimMat);
+    shoulder.position.set(side*.31,1.78,.005); shoulder.rotation.z=side*-.18; bodyPivot.add(shoulder);
+    const pouch=new THREE.Mesh(new THREE.BoxGeometry(.18,.19,.09),pouchMat);
+    pouch.position.set(side*.19,1.43,.285); bodyPivot.add(pouch);
+  }
+  const chestPatch=new THREE.Mesh(new THREE.BoxGeometry(.19,.13,.025),teamTrimMat);
+  chestPatch.position.set(.13,1.72,.286); bodyPivot.add(chestPatch);
   const upperChestBlend=new THREE.Mesh(new THREE.SphereGeometry(0.37,16,12),shirtMat);
   upperChestBlend.position.set(0,1.78,0.005);upperChestBlend.scale.set(1.08,.48,.76);upperChestBlend.castShadow=!isMobile;
   const hipBlend=new THREE.Mesh(new THREE.SphereGeometry(.30,14,10),pantsMat);
@@ -4289,9 +4548,20 @@ function createHumanCharacter(){
     handRpg: leftHandRpg,
     muzzleFlashMesh: handRifle.userData.flash,
     fpViewRig, fpWeaponGroup, fpRpgGroup, fpRightArm, fpLeftArm,
-    fpMuzzleFlashMesh: fpWeaponGroup.userData.flash
+    fpMuzzleFlashMesh: fpWeaponGroup.userData.flash,
+    team, shirtMat, vestMat, pantsMat, teamTrimMat,
+    deathAt:0, hitUntil:0, hitSide:1
   };
   return root;
+}
+
+function setCharacterTeamUniform(root, team){
+  const ud=root?.userData;if(!ud)return;
+  ud.team=team;
+  if(ud.shirtMat)ud.shirtMat.color.setHex(team==='red'?0x751018:0x17191d);
+  if(ud.vestMat)ud.vestMat.color.setHex(team==='red'?0x4a0b10:0x9b1820);
+  if(ud.pantsMat)ud.pantsMat.color.setHex(team==='red'?0x24262b:0x17191d);
+  if(ud.teamTrimMat)ud.teamTrimMat.color.setHex(team==='red'?0x9b111b:0xc5222c);
 }
 
 function applyLevelWeaponArmPose(limbs, mode, pitchVal, reloading, isFirstPerson, isJumpingAir, isRunningWithWeapon, runBob, reloadProgress){
@@ -4371,7 +4641,7 @@ function applyLevelWeaponArmPose(limbs, mode, pitchVal, reloading, isFirstPerson
 }
 
 const startX = 0, startZ = 24;
-const playerGroup = createHumanCharacter();
+const playerGroup = createHumanCharacter('blue');
 playerGroup.position.set(startX, baseGroundY, startZ);
 scene.add(playerGroup);
 
@@ -4421,6 +4691,13 @@ const inputState = {
 };
 
 function canPlayerOccupy(x,z){
+  // Solid character capsules: do not let the local soldier walk through teammates or enemies.
+  for(const [id,actor] of remoteActors){
+    const state=actor?.userData?.netState;
+    if(!actor?.visible||state?.dead)continue;
+    if(Math.abs((actor.position.y||baseGroundY)-playerGroup.position.y)>2.25)continue;
+    if(Math.hypot(x-actor.position.x,z-actor.position.z)<0.96)return false;
+  }
   for(const tr of worldTrees){if(!tr.destroyed&&tr.mesh.visible&&Math.hypot(x-tr.basePos.x,z-tr.basePos.z)<1.05*tr.scale)return false;}
   for(const rk of worldRocks){if(!rk.broken&&Math.hypot(x-rk.pos.x,z-rk.pos.z)<.78*rk.scale)return false;}
   for(const a of farmAnimals){if(a.state==='alive'&&Math.hypot(x-a.mesh.position.x,z-a.mesh.position.z)<(a.type==='cow'?.92:.58))return false;}
@@ -5697,8 +5974,8 @@ renderer.domElement.addEventListener('pointermove', (e)=>{
     const dy = pt.y - lastSwipeY;
     if(Math.abs(dx) > 2 || Math.abs(dy) > 2) didDragSwipe = true;
     // سحب الإصبع على مساحة العالم يدوّر الكاميرا بسلاسة، والحساسية مضبوطة من لوحة الإعدادات.
-    playerYaw -= dx * 0.0075 * camSensitivity;
-    playerPitch = Math.max(-0.62, Math.min(0.62, playerPitch - dy * 0.005 * camSensitivity));
+    playerYaw -= dx * 0.0066 * camSensitivity;
+    playerPitch = Math.max(-0.62, Math.min(0.62, playerPitch - dy * 0.0046 * camSensitivity));
     lastSwipeX = pt.x;
     lastSwipeY = pt.y;
   }
@@ -5770,36 +6047,16 @@ renderer.domElement.addEventListener('pointerup', (e)=>{
     return;
   }
 
-  if(placeMode === 'wall' || placeMode === 'roof' || placeMode === 'roof_square' || placeMode === 'door' || placeMode === 'block'){
-    const cost = placeMode==='block'?2:((placeMode === 'roof' || placeMode === 'roof_square') ? 4 : (placeMode === 'wall' ? 3 : 2));
-    if(placeMode==='block' ? storedStones<cost : storedWood<cost){
-      status.textContent = placeMode==='block' ? `الصخور غير كافية (تحتاج ${cost} صخور — المتوفر: ${storedStones})` : `الخشب غير كافٍ للبناء (تحتاج ${cost} خشب — المتوفر: ${storedWood})`;
+  if(placeMode === 'block'){
+    const cost = 2;
+    if(storedStones<cost){
+      status.textContent = `الصخور غير كافية (تحتاج ${cost} صخور — المتوفر: ${storedStones})`;
       return;
     }
     const pos = computeBuildPlacement(h.point, placeMode);
-    const cellHasWall=builtStructures.some(st=>(st.type==='wall'||st.type==='door')&&Math.abs(st.pos.x-pos.x)<.25&&Math.abs(st.pos.z-pos.z)<.25);
-    if((placeMode==='roof'||placeMode==='roof_square'||placeMode==='door')&&!cellHasWall){status.textContent='يجب وضع الحائط أولاً في نفس المربع ثم تثبيت السقف أو الباب عليه';return;}
-    let mesh = null;
-    if(placeMode === 'block'){mesh=createStoneBlockMesh(false);}
-    else if(placeMode === 'wall'){
-      mesh = createWoodenWallMesh(false);
-    } else if(placeMode === 'roof'){
-      mesh = createWoodenRoofMesh(false);
-    } else if(placeMode === 'roof_square'){
-      mesh = createSquareRoofMesh(false);
-    } else {
-      mesh = createWoodenDoorMesh(false);
-    }
+    const mesh=createStoneBlockMesh(false);
     mesh.position.copy(pos);
     mesh.rotation.y = buildYaw;
-    if(placeMode==='door'){
-      for(let si=builtStructures.length-1;si>=0;si--){
-        const old=builtStructures[si];
-        if(old.type==='wall' && Math.abs(old.pos.x-pos.x)<0.25 && Math.abs(old.pos.z-pos.z)<0.25){
-          scene.remove(old.mesh);disposeObject3D(old.mesh);builtStructures.splice(si,1);
-        }
-      }
-    }
     scene.add(mesh);
 
     builtStructures.push({
@@ -5811,10 +6068,9 @@ renderer.domElement.addEventListener('pointerup', (e)=>{
     });
     emitOnlineBuild(placeMode,pos,buildYaw,selectedBlockColor);
 
-    if(placeMode==='block') storedStones-=cost; else storedWood-=cost;
+    storedStones-=cost;
     updateResourceDisplay();
-    const label = placeMode==='block'?'الكتلة الحجرية':(placeMode === 'roof_square' ? 'السقف المربع المسطح' : (placeMode === 'roof' ? 'السقف الخشبي' : (placeMode === 'wall' ? 'الجدار الخشبي' : 'الباب الخشبي')));
-    status.textContent = placeMode==='block' ? `تم بناء الكتلة الحجرية (الصخور المتبقية: ${storedStones})` : `تم بناء ${label} (الخشب المتبقي: ${storedWood})`;
+    status.textContent = `تم بناء البلوك ${selectedBlockShape} بلون ${selectedBlockColor} (الصخور المتبقية: ${storedStones})`;
     return;
   }
 
@@ -5900,6 +6156,7 @@ window.addEventListener('blur', ()=>{
 
 function startDetonationAt(originPt){
   damageFarmAnimalsInBlast(originPt,48,10);
+  damageOfflineBotsInBlast(originPt,58,260);
   detonationOrigin.copy(originPt);
   running=true; simTime=0; spawnAcc=0; spawnCursor=0;
   blastFlashDone=false; denseRingTimer=0; smallFireRingWaveTimer=0; dustTimer=0; topCondensationEmitted=false; aboveMushroomRingTimer=0;
@@ -5910,6 +6167,12 @@ function startDetonationAt(originPt){
 
 function updatePlayerAndCamera(dt){
   if(isPlayerDead){
+    const ud=playerGroup.userData;
+    if(ud.localDeathAt){
+      const t=Math.min(1,(performance.now()-ud.localDeathAt)/720);
+      playerGroup.rotation.z=Math.sin(t*Math.PI*.5)*1.25;
+      playerGroup.position.y=Math.max(baseGroundY-.62*t,baseGroundY-.62);
+    }
     updateWeaponAimHudState();
     return;
   }
@@ -5947,38 +6210,23 @@ function updatePlayerAndCamera(dt){
   const strafeMove = smoothStrafeInput;
   const hasMoveInput = (Math.abs(forwardMove) > 0.035 || Math.abs(strafeMove) > 0.035);
 
-  // Lock the movement reference heading for the duration of a touch/press.
-  // The character and follow camera then turn toward the chosen direction,
-  // while the actual travel vector remains stable (no unwanted circling).
-  if(hasMoveInput && !movementHeadingActive){
-    movementHeadingActive=true;
-    movementHeadingAnchor=playerYaw;
-  } else if(!hasMoveInput && movementHeadingActive){
-    movementHeadingActive=false;
-  }
-  const forwardVec = new THREE.Vector3(Math.sin(movementHeadingActive?movementHeadingAnchor:playerYaw),0,Math.cos(movementHeadingActive?movementHeadingAnchor:playerYaw));
-  const rightVec = new THREE.Vector3(-Math.cos(movementHeadingActive?movementHeadingAnchor:playerYaw),0,Math.sin(movementHeadingActive?movementHeadingAnchor:playerYaw));
+  // Movement is calculated from the LIVE camera heading every frame.
+  // This allows a second finger to rotate the view while the joystick remains held.
+  const forwardVec = new THREE.Vector3(Math.sin(playerYaw),0,Math.cos(playerYaw));
+  const rightVec = new THREE.Vector3(-Math.cos(playerYaw),0,Math.sin(playerYaw));
   const moveDir = new THREE.Vector3().addScaledVector(forwardVec,forwardMove).addScaledVector(rightVec,strafeMove);
   const moveStrength=Math.min(1,moveDir.length());
   if(moveDir.lengthSq()>0.0001) moveDir.normalize();
 
-  if(hasMoveInput){
-    moveHoldTime += dt;
-    const desiredYaw=Math.atan2(moveDir.x,moveDir.z);
-    let yawDiff=desiredYaw-playerYaw;
-    while(yawDiff>Math.PI)yawDiff-=Math.PI*2;
-    while(yawDiff<-Math.PI)yawDiff+=Math.PI*2;
-    playerYaw+=yawDiff*(1-Math.exp(-dt*7.5));
-  } else {
-    moveHoldTime=0;
-  }
+  if(hasMoveInput) moveHoldTime += dt;
+  else moveHoldTime = 0;
 
   const isRunning=hasMoveInput&&(moveHoldTime>.42);
   const baseSpeed=isRunning?12.8:7.2;
   const moveSpeed=baseSpeed*walkSensitivity*moveSensitivity*moveStrength;
   const desiredVX=hasMoveInput?moveDir.x*moveSpeed:0;
   const desiredVZ=hasMoveInput?moveDir.z*moveSpeed:0;
-  const velocityBlend=1-Math.exp(-dt*(hasMoveInput?15:9));
+  const velocityBlend=1-Math.exp(-dt*(hasMoveInput?11.5:7.5));
   playerHorizontalVelocity.x+=(desiredVX-playerHorizontalVelocity.x)*velocityBlend;
   playerHorizontalVelocity.z+=(desiredVZ-playerHorizontalVelocity.z)*velocityBlend;
   const stepX=playerHorizontalVelocity.x*dt;
@@ -5987,6 +6235,9 @@ function updatePlayerAndCamera(dt){
   if(Math.abs(stepZ)>.0001){const nz=playerGroup.position.z+stepZ;if(canPlayerOccupy(playerGroup.position.x,nz))playerGroup.position.z=nz;else playerHorizontalVelocity.z=0;}
 
   const groundY = getTerrainSurfaceHeight(playerGroup.position.x, playerGroup.position.z);
+  // The character root is the feet position. Clamp any accidental below-ground drift;
+  // legitimate crater/trench floors are respected by getTerrainSurfaceHeight().
+  if(!isFlying && playerGroup.position.y < groundY - 0.02 && playerVelY <= 0){playerGroup.position.y=groundY;playerVelY=0;isGrounded=true;}
   if(fallDamageCooldown>0) fallDamageCooldown=Math.max(0,fallDamageCooldown-dt);
 
   if(isFlying){
@@ -6102,12 +6353,15 @@ function updatePlayerAndCamera(dt){
   const jumpBodyPose=airborne?.055:0;
   limbs.bodyPivot.position.y = hasMoveInput ? Math.abs(Math.cos(walkCycle)) * (isRunning ? 0.11 : 0.055)+runBounce : idleBreath*.012;
   limbs.bodyPivot.position.y += jumpBodyPose;
+  const strafeLean=Math.max(-1,Math.min(1,strafeMove))*.10;
+  const hitPulse=(playerGroup.userData.hitUntil>performance.now()?playerGroup.userData.hitSide*.18:0);
+  limbs.bodyPivot.rotation.z += (strafeLean+hitPulse-limbs.bodyPivot.rotation.z)*(1-Math.exp(-dt*10));
   limbs.bodyPivot.scale.y = 1 + (!hasMoveInput ? idleBreath*.006 : 0);
   limbs.headPivot.rotation.y = hasMoveInput ? 0 : Math.sin(idleAnimationTime*.48)*.17;
   limbs.headPivot.rotation.x = playerPitch * 0.45 + (!hasMoveInput ? Math.sin(idleAnimationTime*.9)*.025 : 0);
 
   const isCombatZoom = isCombatWeaponActive() && isAimingWeapon && !isBagOpen && !isSensOpen;
-  const targetFov = isCombatZoom ? (placeMode === 'rifle' ? 43 : (placeMode === 'mortar_active' ? 25 : 34)) : 58;
+  const targetFov = isCombatZoom ? (placeMode === 'rifle' ? 38 : (placeMode === 'mortar_active' ? 24 : 31)) : 60;
   if(Math.abs(camera.fov - targetFov) > 0.1){
     camera.fov += (targetFov - camera.fov) * Math.min(1, dt * 12);
     camera.updateProjectionMatrix();
@@ -6151,18 +6405,18 @@ function updatePlayerAndCamera(dt){
     }
   } else {
     // كاميرا قريبة من اللاعب ومباشرة خلف ظهره (في نفس اتجاه النظر)
-    const camBackDist = isCombatZoom ? 1.95 : 2.85;
-    const camHeightOffset = isCombatZoom ? 1.72 : 2.42;
+    const camBackDist = isCombatZoom ? 1.55 : 2.35;
+    const camHeightOffset = isCombatZoom ? 1.58 : 2.08;
     const camX = px - Math.sin(playerYaw) * camBackDist;
     const camZ = pz - Math.cos(playerYaw) * camBackDist;
     const minCamY = getTerrainSurfaceHeight(camX, camZ) + 1.15;
     const camY = Math.max(minCamY, py + camHeightOffset - Math.sin(playerPitch) * 1.1);
 
     const desiredCamPos=new THREE.Vector3(camX+shakeX,camY+shakeY,camZ);
-    const camBlend=1-Math.exp(-dt*9.5);
+    const camBlend=1-Math.exp(-dt*12.5);
     const desiredLook=new THREE.Vector3(
       px+Math.sin(playerYaw)*3.4,
-      py+1.88+Math.sin(playerPitch)*1.4,
+      py+1.72+Math.sin(playerPitch)*1.4,
       pz+Math.cos(playerYaw)*3.4
     );
     if(!cameraSmoothReady){camera.position.copy(desiredCamPos);cameraLookTargetSmooth.copy(desiredLook);cameraSmoothReady=true;}
@@ -6219,6 +6473,7 @@ function animate(now){
   updateRpgProjectiles(rawDt);
   updateRemoteRpgProjectiles(rawDt);
   updateRemoteActors(rawDt);
+  updateOfflineBots(rawDt);
   updateMortarAiming(rawDt);
   updateNearbyMortarControl();
   updateMortarShells(rawDt);
