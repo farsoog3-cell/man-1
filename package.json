@@ -1,6 +1,6 @@
 {
-  "name": "main-line-pubg-shared-world",
-  "version": "3.1.0",
+  "name": "main-line-shared-world-server",
+  "version": "3.0.0",
   "private": true,
   "description": "MAIN LINE shared authoritative room state and multiplayer synchronization server",
   "main": "server.js",
