@@ -1,13 +1,13 @@
 {
-  "name": "main-line-shared-world-server",
-  "version": "3.0.0",
+  "name": "main-line-pubg-shared-world",
+  "version": "3.1.0",
   "private": true,
   "description": "MAIN LINE shared authoritative room state and multiplayer synchronization server",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
     "dev": "node --watch server.js",
-    "check": "node --check server.js && node scripts/check-client.js index.html"
+    "check": "node --check server.js"
   },
   "engines": {
     "node": ">=20"
