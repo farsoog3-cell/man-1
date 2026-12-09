@@ -56,7 +56,7 @@
     }
 
     #game-canvas {
-      display: block;
+      display: none;
       width: 100%;
       height: 100%;
       touch-action: none;
@@ -913,6 +913,22 @@
     #lobby-status{font-size:12px;color:#a7f3d0;min-height:18px;margin-top:8px}
     #enter-world-btn{background:#15803d;border-color:#86efac}
     .lobby-danger{background:#7f1d1d!important;border-color:#fca5a5!important}
+
+    .mc-main-menu{display:flex;flex-direction:column;align-items:center;gap:10px;width:min(440px,100%);margin:22px auto 14px}
+    .mc-menu-button{width:100%;min-height:48px;padding:11px 18px;border:2px solid #c6c6c6;border-radius:2px;background:linear-gradient(#777,#555);color:#fff;font-weight:900;font-size:clamp(13px,2vw,16px);letter-spacing:.5px;text-shadow:2px 2px #222;box-shadow:inset 0 2px #ffffff55,0 3px #222;cursor:pointer}
+    .mc-menu-button:active{transform:translateY(2px);box-shadow:inset 0 2px #ffffff33,0 1px #222}
+    .mc-menu-button.secondary{background:linear-gradient(#536b7a,#354957)}
+    .lobby-panel{display:none!important}
+    .lobby-panel.active{display:block!important}
+    .lobby-back{padding:8px 14px;border:2px solid #b7b7b7;border-radius:2px;background:linear-gradient(#666,#444);color:#fff;font-weight:900;text-shadow:1px 1px #222}
+    #lobby-top{border-bottom:1px solid #73839a;padding-bottom:10px}
+    #lobby-card{background:rgba(20,25,30,.97);border:2px solid #a7a7a7;border-radius:3px;box-shadow:0 10px 0 #2229,0 22px 60px #000b}
+    #social-lobby{background:linear-gradient(135deg,rgba(8,12,18,.97),rgba(25,36,45,.97))}
+    #game-canvas.world-active{display:block}
+    #hud{display:none}
+    #hud.world-active{display:block}
+    @media(max-width:650px){.mc-main-menu{width:100%;margin:12px auto}.mc-menu-button{min-height:44px}}
+
     @media(max-width:650px){#lobby-card{padding:10px}.lobby-grid{grid-template-columns:1fr}.lobby-tab,.lobby-action{padding:8px 9px;font-size:12px}}
   </style>
 </head>
@@ -921,7 +937,7 @@
     <div id="nuke-light-layer"></div>
     <div id="scope-vignette"></div>
 
-    <div id="start-screen">
+    <div id="start-screen" class="hidden">
       <div id="start-card">
         <h1 id="game-logo">MinBlo</h1>
         <div id="game-subtitle">3D Sandbox</div>
@@ -929,17 +945,26 @@
       </div>
     </div>
 
-    <div id="social-lobby" class="hidden">
+    <div id="social-lobby">
       <div id="lobby-card">
         <div id="lobby-top"><h2>MINBLO • PLAY MENU</h2><div class="lobby-row"><span id="online-status">● Connecting…</span><button id="enter-world-btn" class="lobby-action" disabled>ENTER WORLD</button></div></div>
-        <div class="lobby-tabs">
-          <button class="lobby-tab active" data-panel="friends">Friends</button>
-          <button class="lobby-tab" data-panel="profile">Character</button>
-          <button class="lobby-tab" data-panel="servers">World Servers</button>
-          <button class="lobby-tab" data-panel="create">Create World</button>
-          <button class="lobby-tab" data-panel="manage">My World</button>
+        <div id="lobby-home" class="mc-main-menu">
+          <button class="mc-menu-button" data-open-panel="create">CREATE NEW WORLD</button>
+          <button class="mc-menu-button" data-open-panel="servers">PLAY WORLDS</button>
+          <button class="mc-menu-button" data-open-panel="friends">FRIENDS</button>
+          <button class="mc-menu-button" data-open-panel="profile">CHARACTER</button>
+          <button class="mc-menu-button" data-open-panel="manage">MY WORLD</button>
+          <button class="mc-menu-button secondary" data-open-panel="language">LANGUAGE / SETTINGS</button>
         </div>
-        <section class="lobby-panel active" id="panel-create">
+        <section class="lobby-panel" id="panel-language"><div class="lobby-row"><button class="lobby-back" type="button" data-back-menu>← MAIN MENU</button></div>
+          <h3 data-i18n="languageTitle">Language</h3>
+          <label class="lobby-field">Choose game language
+            <select id="game-language"><option value="en">English</option><option value="ar">العربية</option><option value="tr">Türkçe</option></select>
+          </label>
+          <div class="lobby-row"><button id="save-language-btn" class="lobby-action" data-i18n="saveLanguage">SAVE LANGUAGE</button></div>
+          <p data-i18n="languageNote">English is the default language. Your choice is saved on this device.</p>
+        </section>
+        <section class="lobby-panel" id="panel-create">
           <div class="lobby-grid">
             <label class="lobby-field">World name<input id="world-name" maxlength="32" value="My Open World"></label>
             <label class="lobby-field">Maximum visitors<select id="world-capacity"><option>2</option><option>3</option><option selected>4</option><option>5</option><option>8</option><option>10</option><option>16</option></select></label>
@@ -950,10 +975,10 @@
           </div>
           <div class="lobby-row"><button id="create-world-btn" class="lobby-action">CREATE & SAVE WORLD</button><span>Saved worlds remain available until their owner deletes them.</span></div>
         </section>
-        <section class="lobby-panel" id="panel-servers"><div class="lobby-row"><button id="refresh-worlds-btn" class="lobby-action">Refresh list</button><span>Active status and player count update live.</span></div><div id="world-list" class="lobby-list"></div></section>
-        <section class="lobby-panel" id="panel-friends"><div class="lobby-row"><input id="friend-search" placeholder="Search player name" style="flex:1;min-width:150px;padding:10px;border-radius:8px;background:#1d2b40;color:white;border:1px solid #526783"><button id="friend-search-btn" class="lobby-action">Search</button></div><div id="friend-results" class="lobby-list"></div><h3>My friends</h3><div id="friends-list" class="lobby-list"></div><h3>Invitations</h3><div id="invite-list" class="lobby-list"></div></section>
-        <section class="lobby-panel" id="panel-profile"><div class="lobby-grid"><label class="lobby-field">Player name<input id="profile-name" maxlength="18" placeholder="Your player name"></label><label class="lobby-field">Clothes color<input id="profile-color" type="color" value="#2784d8"></label></div><div class="lobby-row"><button id="save-profile-btn" class="lobby-action">Save character</button><span>Character name and clothing color are saved to your account.</span></div><div id="profile-preview" style="display:flex;align-items:center;gap:10px;margin-top:10px"><div id="profile-shirt" style="width:44px;height:54px;background:#2784d8;border:3px solid #dbeafe;border-radius:8px"></div><b id="profile-preview-name">Player</b></div></section>
-        <section class="lobby-panel" id="panel-manage"><div id="my-world-info">Create or join a world to manage it.</div><h3>Players in my world</h3><div id="world-players" class="lobby-list"></div><h3>Visit requests · Approve or reject</h3><div id="world-requests" class="lobby-list"></div><div class="lobby-row"><button id="save-world-settings-btn" class="lobby-action">Apply weather / time / ground</button><button id="delete-world-btn" class="lobby-action lobby-danger">Delete my world</button></div></section>
+        <section class="lobby-panel" id="panel-servers"><div class="lobby-row"><button class="lobby-back" type="button" data-back-menu>← MAIN MENU</button></div><div class="lobby-row"><button id="refresh-worlds-btn" class="lobby-action">Refresh list</button><span>Active status and player count update live.</span></div><div id="world-list" class="lobby-list"></div></section>
+        <section class="lobby-panel" id="panel-friends"><div class="lobby-row"><button class="lobby-back" type="button" data-back-menu>← MAIN MENU</button></div><div class="lobby-row"><input id="friend-search" placeholder="Search player name" style="flex:1;min-width:150px;padding:10px;border-radius:8px;background:#1d2b40;color:white;border:1px solid #526783"><button id="friend-search-btn" class="lobby-action">Search</button></div><div id="friend-results" class="lobby-list"></div><h3>My friends</h3><div id="friends-list" class="lobby-list"></div><h3>Invitations</h3><div id="invite-list" class="lobby-list"></div></section>
+        <section class="lobby-panel" id="panel-profile"><div class="lobby-row"><button class="lobby-back" type="button" data-back-menu>← MAIN MENU</button></div><div class="lobby-grid"><label class="lobby-field">Player name<input id="profile-name" maxlength="18" placeholder="Your player name"></label><label class="lobby-field">Clothes color<input id="profile-color" type="color" value="#2784d8"></label></div><div class="lobby-row"><button id="save-profile-btn" class="lobby-action">Save character</button><span>Character name and clothing color are saved to your account.</span></div><div id="profile-preview" style="display:flex;align-items:center;gap:10px;margin-top:10px"><div id="profile-shirt" style="width:44px;height:54px;background:#2784d8;border:3px solid #dbeafe;border-radius:8px"></div><b id="profile-preview-name">Player</b></div></section>
+        <section class="lobby-panel" id="panel-manage"><div class="lobby-row"><button class="lobby-back" type="button" data-back-menu>← MAIN MENU</button></div><div id="my-world-info">Create or join a world to manage it.</div><h3>Players in my world</h3><div id="world-players" class="lobby-list"></div><h3>Visit requests · Approve or reject</h3><div id="world-requests" class="lobby-list"></div><div class="lobby-row"><button id="save-world-settings-btn" class="lobby-action">Apply weather / time / ground</button><button id="delete-world-btn" class="lobby-action lobby-danger">Delete my world</button></div></section>
         <div id="lobby-status"></div>
       </div>
     </div>
@@ -1101,7 +1126,7 @@
     let socket = io(serverAddress, { transports:["websocket","polling"], autoConnect:true, reconnection:true, reconnectionAttempts:Infinity, timeout:10000 });
     const playerId = localStorage.getItem("minblo_player_id") || (()=>{const v=crypto.randomUUID();localStorage.setItem("minblo_player_id",v);return v;})();
     let profile = JSON.parse(localStorage.getItem("minblo_profile") || '{"name":"Player","color":"#2784d8"}');
-    let activeWorldId = null, activeWorldOwner = false, applyingRemoteWorld = false, selectedWorld = null;
+    let activeWorldId = null, activeWorldOwner = false, applyingRemoteWorld = false, selectedWorld = null, animationRunning = false;
     let remotePlayers = new Map(), lastMoveSync = 0;
     const remoteAvatarGroup = new THREE.Group();
 
@@ -1241,6 +1266,7 @@
       await enforceAutoFullscreenLandscape();
       startScreen.classList.add("hidden");
       lobby.classList.remove("hidden");
+      showLobbyHome();
       if (profile.name) document.getElementById("profile-name").value = profile.name;
       document.getElementById("profile-color").value = profile.color || "#2784d8";
       updateProfilePreview();
@@ -5212,42 +5238,75 @@
 
     const character = createMinecraftCharacter(profile.color || '#0ea5e9');
     
+    const LANG = {
+      en:{languageTitle:'Language',chooseLanguage:'Choose game language',saveLanguage:'SAVE LANGUAGE',languageNote:'English is the default language. Your choice is saved on this device.',create:'CREATE NEW WORLD',servers:'PLAY WORLDS',friends:'FRIENDS',profile:'CHARACTER',manage:'MY WORLD',settings:'LANGUAGE / SETTINGS',language:'LANGUAGE / SETTINGS',back:'← MAIN MENU',enterWorld:'ENTER WORLD',worldName:'World name',capacity:'Maximum visitors',village:'Village',weather:'Weather',time:'Time of day',ground:'Ground color',preset:'Ground material preset',createSave:'CREATE & SAVE WORLD',refresh:'Refresh list',search:'Search',myFriends:'My friends',invitations:'Invitations',playerName:'Player name',clothes:'Clothes color',saveCharacter:'Save character',players:'Players in my world',requests:'Visit requests · Approve or reject',apply:'Apply weather / time / ground',delete:'Delete my world'},
+      ar:{languageTitle:'اللغة',chooseLanguage:'اختر لغة اللعبة',saveLanguage:'حفظ اللغة',languageNote:'اللغة الافتراضية هي الإنجليزية. سيتم حفظ اختيارك على هذا الجهاز.',create:'إنشاء عالم جديد',servers:'استكشاف العوالم',friends:'الأصدقاء',profile:'الشخصية',manage:'عالمي',settings:'اللغة والإعدادات',language:'اللغة والإعدادات',back:'← القائمة الرئيسية',enterWorld:'دخول العالم',worldName:'اسم العالم',capacity:'الحد الأقصى للزوار',village:'القرية',weather:'الطقس',time:'وقت اليوم',ground:'لون الأرض',preset:'نوع مادة الأرض',createSave:'إنشاء وحفظ العالم',refresh:'تحديث القائمة',search:'بحث',myFriends:'أصدقائي',invitations:'الدعوات',playerName:'اسم اللاعب',clothes:'لون الملابس',saveCharacter:'حفظ الشخصية',players:'اللاعبون في عالمي',requests:'طلبات الزيارة · قبول أو رفض',apply:'تطبيق الطقس والوقت والأرض',delete:'حذف عالمي'},
+      tr:{languageTitle:'Dil',chooseLanguage:'Oyun dilini seç',saveLanguage:'DİLİ KAYDET',languageNote:'Varsayılan dil İngilizcedir. Seçiminiz bu cihazda saklanır.',create:'YENİ DÜNYA OLUŞTUR',servers:'DÜNYALARI KEŞFET',friends:'ARKADAŞLAR',profile:'KARAKTER',manage:'DÜNYAM',settings:'DİL / AYARLAR',language:'DİL / AYARLAR',back:'← ANA MENÜ',enterWorld:'DÜNYAYA GİR',worldName:'Dünya adı',capacity:'Maksimum ziyaretçi',village:'Köy',weather:'Hava durumu',time:'Günün saati',ground:'Zemin rengi',preset:'Zemin malzemesi',createSave:'DÜNYA OLUŞTUR VE KAYDET',refresh:'Listeyi yenile',search:'Ara',myFriends:'Arkadaşlarım',invitations:'Davetler',playerName:'Oyuncu adı',clothes:'Kıyafet rengi',saveCharacter:'Karakteri kaydet',players:'Dünyamdaki oyuncular',requests:'Ziyaret istekleri · Kabul veya reddet',apply:'Hava / saat / zemini uygula',delete:'Dünyamı sil'}
+    };
+    const langElements = [
+      ['#panel-create .lobby-field:nth-child(1)','worldName'],['#panel-create .lobby-field:nth-child(2)','capacity'],['#panel-create .lobby-field:nth-child(3)','village'],['#panel-create .lobby-field:nth-child(4)','weather'],['#panel-create .lobby-field:nth-child(5)','time'],['#panel-create .lobby-field:nth-child(6)','ground'],['#panel-create .lobby-field:nth-child(7)','preset'],
+      ['#create-world-btn','createSave'],['#refresh-worlds-btn','refresh'],['#friend-search-btn','search'],['#panel-friends h3:nth-of-type(1)','myFriends'],['#panel-friends h3:nth-of-type(2)','invitations'],['#panel-profile .lobby-field:nth-child(1)','playerName'],['#panel-profile .lobby-field:nth-child(2)','clothes'],['#save-profile-btn','saveCharacter'],['#panel-manage h3:nth-of-type(1)','players'],['#panel-manage h3:nth-of-type(2)','requests'],['#save-world-settings-btn','apply'],['#delete-world-btn','delete']
+    ];
+    function applyLanguage(code){
+      const d=LANG[code]||LANG.en;document.documentElement.lang=code;document.documentElement.dir=code==='ar'?'rtl':'ltr';
+      document.querySelectorAll('[data-open-panel]').forEach(b=>{const k=b.dataset.openPanel;b.textContent=d[k]||LANG.en[k]||b.textContent;});
+      const enter=document.getElementById('enter-world-btn');if(enter)enter.textContent=d.enterWorld;
+      const weather=document.getElementById('world-weather');if(weather){const vals={en:['Clear','Cloudy','Fog'],ar:['صافٍ','غائم','ضباب'],tr:['Açık','Bulutlu','Sis']};[...weather.options].forEach((o,i)=>o.textContent=(vals[code]||vals.en)[i]);}
+      const village=document.getElementById('world-village');if(village){const vals={en:['With village, villagers & animals','Without village'],ar:['مع قرية وسكان وحيوانات','بدون قرية'],tr:['Köy, köylüler ve hayvanlarla','Köysüz']};[...village.options].forEach((o,i)=>o.textContent=(vals[code]||vals.en)[i]);}
+      const time=document.getElementById('world-time');if(time){const vals={en:['Day','Night'],ar:['نهار','ليل'],tr:['Gündüz','Gece']};[...time.options].forEach((o,i)=>o.textContent=(vals[code]||vals.en)[i]);}
+      document.querySelectorAll('[data-back-menu]').forEach(b=>b.textContent=d.back);
+      document.querySelectorAll('[data-i18n]').forEach(el=>{const k=el.dataset.i18n;if(d[k])el.textContent=d[k];});
+      const languageLabel=document.querySelector('#panel-language .lobby-field');if(languageLabel){const n=[...languageLabel.childNodes].find(x=>x.nodeType===3);if(n)n.textContent=d.chooseLanguage;}
+      for(const [sel,key] of langElements){const el=document.querySelector(sel);if(!el)continue;const value=d[key]||LANG.en[key];if(el.tagName==='LABEL'){const first=[...el.childNodes].find(n=>n.nodeType===3);if(first)first.textContent=value;}else el.textContent=value;}
+      const saved=document.getElementById('game-language');if(saved)saved.value=code;
+      localStorage.setItem('minblo_language',code);
+    }
+    function openLobbyPanel(id){document.getElementById('lobby-home').style.display='none';document.querySelectorAll('.lobby-panel').forEach(p=>p.classList.toggle('active',p.id==='panel-'+id));if(id==='servers')socket.emit('world:list');if(id==='friends')socket.emit('friends:list');if(id==='manage'&&activeWorldId)socket.emit('friends:list');}
+    function showLobbyHome(){document.querySelectorAll('.lobby-panel').forEach(p=>p.classList.remove('active'));document.getElementById('lobby-home').style.display='flex';}
+    document.querySelectorAll('[data-open-panel]').forEach(b=>b.addEventListener('click',()=>openLobbyPanel(b.dataset.openPanel)));
+    document.querySelectorAll('[data-back-menu]').forEach(b=>b.addEventListener('click',showLobbyHome));
+    document.getElementById('save-language-btn').onclick=()=>{const v=document.getElementById('game-language').value;applyLanguage(v);lobbyMessage(v==='ar'?'تم حفظ اللغة.':v==='tr'?'Dil kaydedildi.':'Language saved.');};
+    applyLanguage(localStorage.getItem('minblo_language')||'en');
+    function setWorldRuntimeActive(on){canvas.classList.toggle('world-active',!!on);document.getElementById('hud').classList.toggle('world-active',!!on);if(!on){canvas.style.display='none';}else{canvas.style.display='block';clock.getDelta();if(!animationRunning){animationRunning=true;animate();}}}
     function lobbyMessage(msg, bad=false){ lobbyStatus.textContent=msg; lobbyStatus.style.color=bad?'#fca5a5':'#a7f3d0'; }
     function updateProfilePreview(){ const n=document.getElementById('profile-name').value || profile.name || 'Player'; document.getElementById('profile-preview-name').textContent=n; document.getElementById('profile-shirt').style.background=document.getElementById('profile-color').value || profile.color; }
-    document.querySelectorAll('.lobby-tab').forEach(btn=>btn.addEventListener('click',()=>{document.querySelectorAll('.lobby-tab').forEach(x=>x.classList.toggle('active',x===btn));document.querySelectorAll('.lobby-panel').forEach(x=>x.classList.toggle('active',x.id==='panel-'+btn.dataset.panel)); if(btn.dataset.panel==='servers')socket.emit('world:list'); if(btn.dataset.panel==='friends')socket.emit('friends:list');}));
+
     document.getElementById('ground-preset').addEventListener('change',e=>{document.getElementById('world-ground').value=e.target.value;});
-     document.getElementById('world-menu-btn').addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();lobby.classList.remove('hidden');startScreen.classList.add('hidden');if(activeWorldOwner){document.querySelectorAll('.lobby-tab').forEach(x=>x.classList.toggle('active',x.dataset.panel==='manage'));document.querySelectorAll('.lobby-panel').forEach(x=>x.classList.toggle('active',x.id==='panel-manage'));}else{document.querySelectorAll('.lobby-tab').forEach(x=>x.classList.toggle('active',x.dataset.panel==='friends'));document.querySelectorAll('.lobby-panel').forEach(x=>x.classList.toggle('active',x.id==='panel-friends'));}if(activeWorldId)socket.emit('friends:list');});
+     document.getElementById('world-menu-btn').addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();lobby.classList.remove('hidden');startScreen.classList.add('hidden');if(activeWorldId)openLobbyPanel(activeWorldOwner?'manage':'friends');else showLobbyHome();if(activeWorldId)socket.emit('friends:list');});
      document.getElementById('profile-name').addEventListener('input',updateProfilePreview);
     document.getElementById('profile-color').addEventListener('input',updateProfilePreview);
     document.getElementById('save-profile-btn').onclick=()=>{profile={name:document.getElementById('profile-name').value.trim().slice(0,18)||'Player',color:document.getElementById('profile-color').value};localStorage.setItem('minblo_profile',JSON.stringify(profile));if(character.root.userData.shirtMaterial)character.root.userData.shirtMaterial.color.set(profile.color);socket.emit('profile:set',{playerId,...profile});lobbyMessage('Character saved.');updateProfilePreview();};
-    document.getElementById('create-world-btn').onclick=()=>{if(!socket.connected){lobbyMessage('Cannot connect to server. Check server URL.',true);return;} const settings={name:document.getElementById('world-name').value.trim()||'My World',capacity:+document.getElementById('world-capacity').value,village:document.getElementById('world-village').value==='true',weather:document.getElementById('world-weather').value,time:document.getElementById('world-time').value,groundColor:document.getElementById('world-ground').value};socket.emit('world:create',{playerId,profile,settings},res=>{if(!res?.ok){lobbyMessage(res?.error||'Could not create world.',true);return;}selectedWorld=res.world;activeWorldId=res.world.id;activeWorldOwner=true;loadWorldSnapshot(res.world);document.getElementById('enter-world-btn').disabled=false;document.getElementById('my-world-info').textContent=`${res.world.name} • ${res.world.capacity} players • Saved`;lobbyMessage('World created and saved. Invite your friends.');renderWorldList([res.world]);});};
+    document.getElementById('create-world-btn').onclick=()=>{if(!socket.connected){lobbyMessage('Cannot connect to the game server. Please try again.',true);return;} const settings={name:document.getElementById('world-name').value.trim()||'My World',capacity:+document.getElementById('world-capacity').value,village:document.getElementById('world-village').value==='true',weather:document.getElementById('world-weather').value,time:document.getElementById('world-time').value,groundColor:document.getElementById('world-ground').value};socket.emit('world:create',{playerId,profile,settings},res=>{if(!res?.ok){lobbyMessage(res?.error||'Could not create world.',true);return;}selectedWorld=res.world;activeWorldId=res.world.id;activeWorldOwner=true;setWorldRuntimeActive(true);loadWorldSnapshot(res.world);document.getElementById('enter-world-btn').disabled=false;document.getElementById('my-world-info').textContent=`${res.world.name} • ${res.world.capacity} players • Saved`;lobbyMessage('World created and saved. Invite your friends.');renderWorldList([res.world]);});};
     document.getElementById('refresh-worlds-btn').onclick=()=>socket.emit('world:list');
     document.getElementById('friend-search-btn').onclick=()=>socket.emit('friends:search',{query:document.getElementById('friend-search').value.trim()});
-    document.getElementById('enter-world-btn').onclick=()=>{if(activeWorldId){lobby.classList.add('hidden');startScreen.classList.add('hidden');}};
+    document.getElementById('enter-world-btn').onclick=()=>{if(activeWorldId){setWorldRuntimeActive(true);lobby.classList.add('hidden');startScreen.classList.add('hidden');}};
     document.getElementById('save-world-settings-btn').onclick=()=>{if(!activeWorldId||!activeWorldOwner)return lobbyMessage('Only the world owner can change these settings.',true);const settings={village:document.getElementById('world-village').value==='true',weather:document.getElementById('world-weather').value,time:document.getElementById('world-time').value,groundColor:document.getElementById('world-ground').value};socket.emit('world:settings',{worldId:activeWorldId,settings});};
-    document.getElementById('delete-world-btn').onclick=()=>{if(!activeWorldId||!activeWorldOwner)return; if(confirm('Delete this saved world permanently?'))socket.emit('world:delete',{worldId:activeWorldId},res=>{if(res?.ok){activeWorldId=null;activeWorldOwner=false;document.getElementById('enter-world-btn').disabled=true;lobbyMessage('World deleted.');socket.emit('world:list');}});};
-    function renderWorldList(worlds){const el=document.getElementById('world-list');el.innerHTML='';if(!worlds?.length){el.textContent='No saved worlds found.';return;}for(const w of worlds){const row=document.createElement('div');row.className='lobby-item';const info=document.createElement('div');info.innerHTML='';const name=document.createElement('b');name.textContent=w.name;const sub=document.createElement('small');sub.textContent=`${w.active?'● Active':'○ Inactive'} • ${w.count}/${w.capacity} players • Owner: ${w.ownerName}`;info.append(name,sub);const actions=document.createElement('div');const join=document.createElement('button');join.textContent='Join';join.disabled=w.count>=w.capacity;join.textContent=w.ownerId===playerId?'Open':'Request visit';join.onclick=()=>socket.emit('world:join',{worldId:w.id,playerId,profile},res=>{if(!res?.ok)return lobbyMessage(res?.error||'Join failed.',true);if(res.pending){lobbyMessage('Visit request sent. The owner must approve it.');join.disabled=true;join.textContent='Request sent';return;}selectedWorld=res.world;activeWorldId=w.id;activeWorldOwner=!!res.owner;loadWorldSnapshot(res.world);document.getElementById('enter-world-btn').disabled=false;document.getElementById('my-world-info').textContent=`${w.name} • ${w.capacity} players • ${res.owner?'Owner':'Visitor'}`;lobbyMessage('World ready. Press ENTER WORLD.');});actions.append(join);row.append(info,actions);el.append(row);}}
+    document.getElementById('delete-world-btn').onclick=()=>{if(!activeWorldId||!activeWorldOwner)return; if(confirm('Delete this saved world permanently?'))socket.emit('world:delete',{worldId:activeWorldId},res=>{if(res?.ok){activeWorldId=null;activeWorldOwner=false;setWorldRuntimeActive(false);document.getElementById('enter-world-btn').disabled=true;showLobbyHome();lobbyMessage('World deleted.');socket.emit('world:list');}});};
+    function renderWorldList(worlds){const el=document.getElementById('world-list');el.innerHTML='';if(!worlds?.length){el.textContent='No saved worlds found.';return;}for(const w of worlds){const row=document.createElement('div');row.className='lobby-item';const info=document.createElement('div');info.innerHTML='';const name=document.createElement('b');name.textContent=w.name;const sub=document.createElement('small');sub.textContent=`${w.active?'● Active':'○ Inactive'} • ${w.count}/${w.capacity} players • Owner: ${w.ownerName}`;info.append(name,sub);const actions=document.createElement('div');const join=document.createElement('button');join.textContent='Join';join.disabled=w.count>=w.capacity;join.textContent=w.ownerId===playerId?'Open':'Request visit';join.onclick=()=>socket.emit('world:join',{worldId:w.id,playerId,profile},res=>{if(!res?.ok)return lobbyMessage(res?.error||'Join failed.',true);if(res.pending){lobbyMessage('Visit request sent. The owner must approve it.');join.disabled=true;join.textContent='Request sent';return;}selectedWorld=res.world;activeWorldId=w.id;activeWorldOwner=!!res.owner;setWorldRuntimeActive(true);loadWorldSnapshot(res.world);document.getElementById('enter-world-btn').disabled=false;document.getElementById('my-world-info').textContent=`${w.name} • ${w.capacity} players • ${res.owner?'Owner':'Visitor'}`;lobbyMessage('World ready. Press ENTER WORLD.');});actions.append(join);row.append(info,actions);el.append(row);}}
     function renderFriends(friends){const el=document.getElementById('friends-list');el.innerHTML='';for(const f of friends||[]){const row=document.createElement('div');row.className='lobby-item';const t=document.createElement('span');t.textContent=f.name+(f.online?' • Online':' • Offline');const b=document.createElement('button');b.textContent='Visit friend';b.disabled=!f.online;b.onclick=()=>socket.emit('world:invite-friend',{targetPlayerId:f.playerId},r=>lobbyMessage(r?.ok?'Invitation sent from your friend’s world.':r?.error||'Could not invite.',!r?.ok));row.append(t,b);el.append(row);}if(!el.children.length)el.textContent='No friends yet.';}
     function renderPlayers(players){const el=document.getElementById('world-players');el.innerHTML='';for(const p of players||[]){const row=document.createElement('div');row.className='lobby-item';const t=document.createElement('span');t.textContent=p.name+(p.playerId===playerId?' (You)':'');row.append(t);if(activeWorldOwner&&p.playerId!==playerId){const b=document.createElement('button');b.textContent='Remove';b.className='lobby-danger';b.onclick=()=>socket.emit('world:kick',{worldId:activeWorldId,targetPlayerId:p.playerId});row.append(b);}el.append(row);}}
     function applyWorldSettings(st){if(!st)return;document.getElementById('world-village').value=st.village===false?'false':'true';document.getElementById('world-weather').value=st.weather||'clear';document.getElementById('world-time').value=st.time||'day';if(st.groundColor){document.getElementById('world-ground').value=st.groundColor;const gp=document.getElementById('ground-preset');if([...gp.options].some(o=>o.value.toLowerCase()===st.groundColor.toLowerCase()))gp.value=st.groundColor;}setVillageEnabled(st.village!==false);if(st.groundColor&&groundMesh?.material?.color)groundMesh.material.color.set(st.groundColor);if(st.time==='night'){scene.background.set(0x10182b);scene.fog.color.set(0x202b42);sunLight.intensity=.38;hemiLight.intensity=.32;}else{scene.background.copy(baseSkyColor);scene.fog.color.copy(baseFogColor);sunLight.intensity=1.95;hemiLight.intensity=1.08;}if(st.weather==='fog')scene.fog.density=.009;else if(st.weather==='rain')scene.fog.density=.004;else if(st.weather==='cloudy')scene.fog.density=.003;else scene.fog.density=.0022;rainActive=st.weather==='rain';rainField.visible=rainActive;}
     function loadWorldSnapshot(world){if(!world)return;applyWorldSettings(world.settings);applyingRemoteWorld=true;try{for(const old of [...placedBlocks])if(old.userData.isPlayerBuild){unregisterBlockFromWorld(old);scene.remove(old);}for(const a of remotePlayers.values())scene.remove(a.root);remotePlayers.clear();for(const b of world.blocks||[]){if(placedBlockKeys.has(b.key))continue;const item=BLOCKS_CATALOG.find(x=>x.id===b.itemId);if(item)addWorldBlockAt(item,b.x,b.y,b.z,false);}}finally{applyingRemoteWorld=false;}renderPlayers(world.players||[]);}
     function bindSocketEvents(){
-    socket.on('connect',()=>{document.getElementById('online-status').textContent='● Connected';document.getElementById('online-status').style.color='#86efac';socket.emit('profile:set',{playerId,...profile});});
+    socket.on('connect',()=>{document.getElementById('online-status').textContent='● Connected';document.getElementById('online-status').style.color='#86efac';socket.emit('profile:set',{playerId,...profile});socket.emit('world:list');});
     socket.on('disconnect',()=>{document.getElementById('online-status').textContent='● Reconnecting';document.getElementById('online-status').style.color='#fca5a5';});
     socket.on('world:list',renderWorldList);
     socket.on('friends:results',list=>{const el=document.getElementById('friend-results');el.innerHTML='';for(const f of list||[]){const row=document.createElement('div');row.className='lobby-item';const t=document.createElement('span');t.textContent=f.name+(f.online?' • Online':'');const b=document.createElement('button');b.textContent='Add friend';b.onclick=()=>socket.emit('friends:add',{targetPlayerId:f.playerId},r=>lobbyMessage(r?.ok?'Friend request sent.':r?.error||'Failed',!r?.ok));row.append(t,b);el.append(row);}if(!el.children.length)el.textContent='No matching players.';});
     socket.on('friends:list',renderFriends);
-    socket.on('invite:received',inv=>{const el=document.getElementById('invite-list');const row=document.createElement('div');row.className='lobby-item';const t=document.createElement('span');t.textContent=`${inv.fromName} invited you to ${inv.worldName}`;const yes=document.createElement('button');yes.textContent='Accept';yes.onclick=()=>socket.emit('invite:answer',{inviteId:inv.id,accept:true,playerId,profile},res=>{if(res?.ok){activeWorldId=res.world.id;activeWorldOwner=false;selectedWorld=res.world;loadWorldSnapshot(res.world);document.getElementById('enter-world-btn').disabled=false;lobbyMessage('Invitation accepted.');}});const no=document.createElement('button');no.textContent='Decline';no.onclick=()=>socket.emit('invite:answer',{inviteId:inv.id,accept:false});row.append(t,yes,no);el.prepend(row);});
+    socket.on('world:join-request',req=>{const el=document.getElementById('world-requests');const row=document.createElement('div');row.className='lobby-item';const label=document.createElement('span');label.textContent=(req.fromName||'Player')+' wants to visit '+(req.worldName||'your world');const actions=document.createElement('div');const yes=document.createElement('button');yes.textContent='Accept';yes.onclick=()=>socket.emit('world:join-request:answer',{requestId:req.id,accept:true},r=>{if(r?.ok){row.remove();lobbyMessage('Visit request accepted.');}else lobbyMessage(r?.error||'Could not accept request.',true);});const no=document.createElement('button');no.textContent='Reject';no.onclick=()=>socket.emit('world:join-request:answer',{requestId:req.id,accept:false},r=>{if(r?.ok)row.remove();});actions.append(yes,no);row.append(label,actions);el.prepend(row);});
+    socket.on('world:join-denied',d=>lobbyMessage('Your visit request was declined by the world owner.',true));
+    socket.on('invite:received',inv=>{const el=document.getElementById('invite-list');const row=document.createElement('div');row.className='lobby-item';const t=document.createElement('span');t.textContent=`${inv.fromName} invited you to ${inv.worldName}`;const yes=document.createElement('button');yes.textContent='Accept';yes.onclick=()=>socket.emit('invite:answer',{inviteId:inv.id,accept:true,playerId,profile},res=>{if(res?.ok){activeWorldId=res.world.id;activeWorldOwner=false;selectedWorld=res.world;setWorldRuntimeActive(true);loadWorldSnapshot(res.world);document.getElementById('enter-world-btn').disabled=false;lobbyMessage('Invitation accepted.');}});const no=document.createElement('button');no.textContent='Decline';no.onclick=()=>socket.emit('invite:answer',{inviteId:inv.id,accept:false});row.append(t,yes,no);el.prepend(row);});
     socket.on('world:joined',data=>{if(data.worldId===activeWorldId)renderPlayers(data.players);});
+    socket.on('world:visit-approved',data=>{if(data.world){activeWorldId=data.world.id;activeWorldOwner=false;setWorldRuntimeActive(true);loadWorldSnapshot(data.world);document.getElementById('enter-world-btn').disabled=false;}});
     socket.on('world:players',data=>{if(data.worldId===activeWorldId)renderPlayers(data.players);});
     socket.on('world:settings',data=>{if(data.worldId===activeWorldId)applyWorldSettings(data.settings);});
     socket.on('block:placed',b=>{if(b.worldId!==activeWorldId||placedBlockKeys.has(b.key))return;const item=BLOCKS_CATALOG.find(x=>x.id===b.itemId);if(item){applyingRemoteWorld=true;addWorldBlockAt(item,b.x,b.y,b.z,false);applyingRemoteWorld=false;}});
     socket.on('block:removed',b=>{if(b.worldId!==activeWorldId)return;const target=placedBlocks.find(x=>x.userData.gridKey===b.key);if(target){applyingRemoteWorld=true;unregisterBlockFromWorld(target);scene.remove(target);applyingRemoteWorld=false;}});
     socket.on('player:move',p=>{if(p.worldId!==activeWorldId||p.playerId===playerId)return;let a=remotePlayers.get(p.playerId);if(!a){a=createMinecraftCharacter(p.color||0x0ea5e9);a.root.scale.setScalar(.92);scene.add(a.root);remotePlayers.set(p.playerId,a);}a.root.position.set(p.x,p.y,p.z);a.root.rotation.y=p.yaw||0;a.root.visible=true;});
     socket.on('player:left',p=>{const a=remotePlayers.get(p.playerId);if(a){scene.remove(a.root);remotePlayers.delete(p.playerId);}});
-    socket.on('world:kicked',()=>{activeWorldId=null;activeWorldOwner=false;lobby.classList.remove('hidden');lobbyMessage('You were removed from this world.',true);});
-    socket.on('world:deleted',()=>{activeWorldId=null;activeWorldOwner=false;lobby.classList.remove('hidden');document.getElementById('enter-world-btn').disabled=true;lobbyMessage('This saved world was deleted by its owner.',true);});
-    socket.on('world:owner-left',()=>{activeWorldId=null;activeWorldOwner=false;lobby.classList.remove('hidden');document.getElementById('enter-world-btn').disabled=true;lobbyMessage('The owner left. Everyone was returned to the lobby; the world remains saved.',true);});
+    socket.on('world:kicked',()=>{activeWorldId=null;activeWorldOwner=false;setWorldRuntimeActive(false);lobby.classList.remove('hidden');showLobbyHome();lobbyMessage('You were removed from this world.',true);});
+    socket.on('world:deleted',()=>{activeWorldId=null;activeWorldOwner=false;setWorldRuntimeActive(false);lobby.classList.remove('hidden');showLobbyHome();document.getElementById('enter-world-btn').disabled=true;lobbyMessage('This saved world was deleted by its owner.',true);});
+    socket.on('world:owner-left',()=>{activeWorldId=null;activeWorldOwner=false;setWorldRuntimeActive(false);lobby.classList.remove('hidden');showLobbyHome();document.getElementById('enter-world-btn').disabled=true;lobbyMessage('The owner left. Everyone was returned to the lobby; the world remains saved.',true);});
     socket.on('world:error',m=>lobbyMessage(m,true));
     }
     bindSocketEvents();
@@ -5513,6 +5572,7 @@
     const clock = new THREE.Clock();
 
     function animate() {
+      if(!activeWorldId){animationRunning=false;return;}
       requestAnimationFrame(animate);
       const dt = Math.min(clock.getDelta(), 0.05);
 
@@ -5526,6 +5586,7 @@
         c.group.lookAt(0, c.height, 0);
       }
 
+      if(!lobby.classList.contains('hidden')){renderer.render(scene,camera);return;}
       updateElectricalGrid(dt);
       updateIgnitedTnts(dt);
       updateExplosionParticles(dt);
@@ -5690,7 +5751,8 @@
     }
 
     updatePerspective();
-    animate();
+    setWorldRuntimeActive(false);
+    lobby.classList.remove('hidden');startScreen.classList.add('hidden');showLobbyHome();
   </script>
 </body>
 </html>
