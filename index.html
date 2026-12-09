@@ -368,7 +368,6 @@
       transform: scale(0.97);
     }
 
-    /* زر بدء عريض ونحيف */
     #play-btn {
       width: 100%;
       height: 38px;
@@ -1494,7 +1493,7 @@
       currentLang = lang;
       const t = TRANSLATIONS[lang];
       startScreen.dir = t.dir;
-      connBadge.textContent = isSocketConnected ? t.online : t.connecting;
+      connBadge.textContent = isSocketConnected ? t.online : t.offline;
       playerNameInput.placeholder = t.playerNamePlaceholder;
       lblActiveFriends.textContent = t.activeFriends;
       lblServerRoom.textContent = t.serverRoom;
@@ -1535,14 +1534,14 @@
     });
 
     // =========================================================
-    // HIDDEN RELAY SERVER CONNECTION (wss://man-1-3q9y.onrender.com/)
+    // HIDDEN RELAY SERVER CONNECTION (wss://man-1-qyvv.onrender.com/)
     // =========================================================
-    const RELAY_WS_URL = "wss://man-1-3q9y.onrender.com/";
+    const RELAY_WS_URL = "wss://man-1-qyvv.onrender.com/";
     let socket = null;
     let myPlayerId = null;
     let lobbyFriends = [];
     let lobbyRooms = [];
-    const remotePlayers = new Map(); // playerId -> { root, pelvis, headPivot, leftArm, rightArm, leftLeg, rightLeg, targetPos, targetYaw, targetPitch, nameSprite }
+    const remotePlayers = new Map();
 
     function sendSocketMessage(obj) {
       if (socket && socket.readyState === WebSocket.OPEN) {
@@ -1552,9 +1551,12 @@
 
     function connectRelayServer() {
       try {
+        if (socket && socket.readyState !== WebSocket.CLOSED) {
+          socket.close();
+        }
         socket = new WebSocket(RELAY_WS_URL);
       } catch (_) {
-        setTimeout(connectRelayServer, 3000);
+        setTimeout(connectRelayServer, 2500);
         return;
       }
 
@@ -1621,11 +1623,17 @@
         }
       });
 
+      socket.addEventListener("error", () => {
+        isSocketConnected = false;
+        connBadge.classList.remove("online");
+        connBadge.textContent = TRANSLATIONS[currentLang].offline;
+      });
+
       socket.addEventListener("close", () => {
         isSocketConnected = false;
         connBadge.classList.remove("online");
         connBadge.textContent = TRANSLATIONS[currentLang].offline;
-        setTimeout(connectRelayServer, 3000);
+        setTimeout(connectRelayServer, 2500);
       });
     }
 
@@ -1639,7 +1647,6 @@
     function renderLobbyLists() {
       const t = TRANSLATIONS[currentLang];
 
-      // 1. الأصدقاء النشطون
       const otherFriends = lobbyFriends.filter((f) => f.id !== myPlayerId);
       friendsCountBadge.textContent = String(otherFriends.length);
       friendsListEl.innerHTML = "";
@@ -1690,7 +1697,6 @@
         }
       }
 
-      // 2. غرفة السيرفرات
       serversCountBadge.textContent = String(lobbyRooms.length);
       serversListEl.innerHTML = "";
 
@@ -5481,318 +5487,590 @@
       const rightPupil = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.05, 0.025), pupilMat);
       rightPupil.position.set(0.095, 0.23, -0.215);
 
-      const mouth = new THREE.Mesh(
-        new THREE.BoxGeometry(0.11, 0.025, 0.02),
-        new THREE.MeshBasicMaterial({ color: 0x9a3412 })
-      );
-      mouth.position.set(0, 0.11, -0.213);
+      headPivot.add(leftEyeWhite, leftPupil, rightEyeWhite, rightPupil);
 
-      headPivot.add(leftEyeWhite, leftPupil, rightEyeWhite, rightPupil, mouth);
+      const leftArmPivot = new THREE.Group();
+      leftArmPivot.position.set(-0.31, 0.5, 0);
+      const lSleeve = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.2, 0.17), shirtMat);
+      lSleeve.position.y = -0.09;
+      lSleeve.castShadow = true;
+      const lForearm = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.3, 0.16), skinMat);
+      lForearm.position.y = -0.32;
+      lForearm.castShadow = true;
+      leftArmPivot.add(lSleeve, lForearm);
 
-      function makeArm(sideX) {
-        const shoulderPivot = new THREE.Group();
-        shoulderPivot.position.set(sideX, 0.50, 0);
+      const rightArmPivot = new THREE.Group();
+      rightArmPivot.position.set(0.31, 0.5, 0);
+      const rSleeve = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.2, 0.17), shirtMat);
+      rSleeve.position.y = -0.09;
+      rSleeve.castShadow = true;
+      const rForearm = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.3, 0.16), skinMat);
+      rForearm.position.y = -0.32;
+      rForearm.castShadow = true;
+      rightArmPivot.add(rSleeve, rForearm);
 
-        const sleeve = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.2, 0.18), shirtMat);
-        sleeve.position.y = -0.09;
-        sleeve.castShadow = true;
-        shoulderPivot.add(sleeve);
+      const handItemHolder = new THREE.Group();
+      handItemHolder.position.set(0, -0.44, -0.14);
+      rightArmPivot.add(handItemHolder);
 
-        const armSkin = new THREE.Mesh(new THREE.BoxGeometry(0.145, 0.34, 0.155), skinMat);
-        armSkin.position.y = -0.34;
-        armSkin.castShadow = true;
-        shoulderPivot.add(armSkin);
+      pelvis.add(leftArmPivot, rightArmPivot);
 
-        return shoulderPivot;
-      }
+      const leftLegPivot = new THREE.Group();
+      leftLegPivot.position.set(-0.115, 0, 0);
+      const lLegMesh = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.62, 0.2), pantsMat);
+      lLegMesh.position.y = -0.31;
+      lLegMesh.castShadow = true;
+      lLegMesh.receiveShadow = true;
+      const lShoe = new THREE.Mesh(new THREE.BoxGeometry(0.19, 0.12, 0.25), shoeMat);
+      lShoe.position.set(0, -0.66, -0.02);
+      lShoe.castShadow = true;
+      const lSole = new THREE.Mesh(new THREE.BoxGeometry(0.195, 0.035, 0.255), soleMat);
+      lSole.position.set(0, -0.73, -0.02);
+      leftLegPivot.add(lLegMesh, lShoe, lSole);
 
-      const leftArm = makeArm(-0.31);
-      const rightArm = makeArm(0.31);
+      const rightLegPivot = new THREE.Group();
+      rightLegPivot.position.set(0.115, 0, 0);
+      const rLegMesh = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.62, 0.2), pantsMat);
+      rLegMesh.position.y = -0.31;
+      rLegMesh.castShadow = true;
+      rLegMesh.receiveShadow = true;
+      const rShoe = new THREE.Mesh(new THREE.BoxGeometry(0.19, 0.12, 0.25), shoeMat);
+      rShoe.position.set(0, -0.66, -0.02);
+      rShoe.castShadow = true;
+      const rSole = new THREE.Mesh(new THREE.BoxGeometry(0.195, 0.035, 0.255), soleMat);
+      rSole.position.set(0, -0.73, -0.02);
+      rightLegPivot.add(rLegMesh, rShoe, rSole);
 
-      const handMount = new THREE.Group();
-      handMount.position.set(0, -0.46, -0.14);
-      rightArm.add(handMount);
-
-      pelvis.add(leftArm, rightArm);
-
-      function makeLeg(sideX) {
-        const hipPivot = new THREE.Group();
-        hipPivot.position.set(sideX, 0.0, 0);
-
-        const pantLeg = new THREE.Mesh(new THREE.BoxGeometry(0.19, 0.58, 0.21), pantsMat);
-        pantLeg.position.y = -0.29;
-        pantLeg.castShadow = true;
-        hipPivot.add(pantLeg);
-
-        const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.12, 0.27), shoeMat);
-        shoe.position.set(0, -0.63, -0.03);
-        shoe.castShadow = true;
-        hipPivot.add(shoe);
-
-        const sole = new THREE.Mesh(new THREE.BoxGeometry(0.205, 0.04, 0.28), soleMat);
-        sole.position.set(0, -0.70, -0.03);
-        hipPivot.add(sole);
-
-        return hipPivot;
-      }
-
-      const leftLeg = makeLeg(-0.115);
-      const rightLeg = makeLeg(0.115);
-      pelvis.add(leftLeg, rightLeg);
+      pelvis.add(leftLegPivot, rightLegPivot);
 
       return {
         root,
         pelvis,
         headPivot,
-        leftArm,
-        rightArm,
-        leftLeg,
-        rightLeg,
-        handMount
+        leftArmPivot,
+        rightArmPivot,
+        leftLegPivot,
+        rightLegPivot,
+        handItemHolder
       };
     }
 
-    function createNameTagSprite(nameText) {
-      const c = document.createElement("canvas");
-      c.width = 256;
-      c.height = 64;
-      const g = c.getContext("2d");
-      g.fillStyle = "rgba(15, 23, 42, 0.76)";
-      g.beginPath();
-      g.roundRect(16, 12, 224, 40, 12);
-      g.fill();
-      g.fillStyle = "#ffffff";
-      g.font = "bold 22px sans-serif";
-      g.textAlign = "center";
-      g.textBaseline = "middle";
-      g.fillText(nameText, 128, 32);
-
-      const tex = new THREE.CanvasTexture(c);
-      tex.colorSpace = THREE.SRGBColorSpace;
-      const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false });
-      const sp = new THREE.Sprite(mat);
-      sp.scale.set(1.5, 0.38, 1);
-      sp.position.set(0, 1.98, 0);
-      return sp;
-    }
-
-    function updateOrCreateRemotePlayer(data) {
-      let rp = remotePlayers.get(data.playerId);
+    function updateOrCreateRemotePlayer(state) {
+      let rp = remotePlayers.get(state.playerId);
       if (!rp) {
-        const avatar = buildArticulatedCharacter();
-        const nameTag = createNameTagSprite(data.name || "Player");
-        avatar.root.add(nameTag);
-        avatar.root.position.set(data.x || 0, data.y || 0, data.z || 0);
-        scene.add(avatar.root);
-
+        const char = buildArticulatedCharacter();
+        scene.add(char.root);
         rp = {
-          ...avatar,
-          nameTag,
-          targetPos: new THREE.Vector3(data.x || 0, data.y || 0, data.z || 0),
-          targetYaw: data.yaw || 0,
-          targetPitch: data.pitch || 0,
+          char,
+          targetPos: new THREE.Vector3(state.x || 0, state.y || 0, state.z || 0),
+          targetYaw: state.yaw || 0,
           walkPhase: 0
         };
-        remotePlayers.set(data.playerId, rp);
+        remotePlayers.set(state.playerId, rp);
       }
-
-      rp.targetPos.set(data.x, data.y, data.z);
-      rp.targetYaw = data.yaw || 0;
-      rp.targetPitch = data.pitch || 0;
+      rp.targetPos.set(state.x || 0, state.y || 0, state.z || 0);
+      rp.targetYaw = state.yaw || 0;
     }
 
     function removeRemotePlayer(playerId) {
       const rp = remotePlayers.get(playerId);
       if (rp) {
-        scene.remove(rp.root);
+        scene.remove(rp.char.root);
         remotePlayers.delete(playerId);
       }
     }
 
     function clearRemotePlayers() {
       for (const [, rp] of remotePlayers) {
-        scene.remove(rp.root);
+        scene.remove(rp.char.root);
       }
       remotePlayers.clear();
     }
 
     function updateRemotePlayers(dt) {
       for (const [, rp] of remotePlayers) {
-        const distMove = rp.root.position.distanceTo(rp.targetPos);
-        rp.root.position.lerp(rp.targetPos, Math.min(1, dt * 12));
-        rp.root.rotation.y = rp.targetYaw;
-        rp.headPivot.rotation.x = rp.targetPitch;
+        const prevX = rp.char.root.position.x;
+        const prevZ = rp.char.root.position.z;
+        rp.char.root.position.lerp(rp.targetPos, Math.min(1, dt * 14));
+        rp.char.root.rotation.y = rp.targetYaw;
 
-        if (distMove > 0.015) {
+        const movedDist = Math.hypot(rp.char.root.position.x - prevX, rp.char.root.position.z - prevZ);
+        if (movedDist > 0.002) {
           rp.walkPhase += dt * 12;
-          const swing = Math.sin(rp.walkPhase) * 0.55;
-          rp.leftLeg.rotation.x = swing;
-          rp.rightLeg.rotation.x = -swing;
-          rp.leftArm.rotation.x = -swing * 0.45;
-          rp.rightArm.rotation.x = swing * 0.45;
+          const s = Math.sin(rp.walkPhase) * 0.65;
+          rp.char.leftLegPivot.rotation.x = s;
+          rp.char.rightLegPivot.rotation.x = -s;
+          rp.char.leftArmPivot.rotation.x = -s * 0.5;
+          rp.char.rightArmPivot.rotation.x = s * 0.5;
         } else {
-          rp.leftLeg.rotation.x *= 0.82;
-          rp.rightLeg.rotation.x *= 0.82;
-          rp.leftArm.rotation.x *= 0.82;
-          rp.rightArm.rotation.x *= 0.82;
+          rp.char.leftLegPivot.rotation.x *= 0.8;
+          rp.char.rightLegPivot.rotation.x *= 0.8;
+          rp.char.leftArmPivot.rotation.x *= 0.8;
+          rp.char.rightArmPivot.rotation.x *= 0.8;
         }
       }
     }
 
     const character = buildArticulatedCharacter();
+    const spawnGroundY = getTerrainHeight(0, 0);
+    character.root.position.set(0, spawnGroundY, 0);
     scene.add(character.root);
 
-    let heldVisualMesh = null;
-    let heldVisualId = null;
+    let lastHeldItemId = null;
+    function syncHeldItemInHand() {
+      const activeItem = getSelectedItem();
+      const currentId = activeItem ? activeItem.id : null;
+      if (currentId === lastHeldItemId) return;
+      lastHeldItemId = currentId;
 
-    function syncHeldItemInHand(activeItem) {
-      const nextId = activeItem ? activeItem.id : null;
-      if (nextId === heldVisualId) return;
-
-      if (heldVisualMesh) {
-        character.handMount.remove(heldVisualMesh);
-        heldVisualMesh = null;
+      while (character.handItemHolder.children.length > 0) {
+        character.handItemHolder.remove(character.handItemHolder.children[0]);
       }
-      heldVisualId = nextId;
+
       if (!activeItem) return;
 
       if (activeItem.kind === "lighter") {
-        const lighterGroup = new THREE.Group();
         const body = new THREE.Mesh(
-          new THREE.BoxGeometry(0.08, 0.14, 0.04),
-          new THREE.MeshStandardMaterial({ color: 0xea580c, metalness: 0.6, roughness: 0.3 })
-        );
-        const cap = new THREE.Mesh(
-          new THREE.BoxGeometry(0.082, 0.045, 0.042),
-          new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.85, roughness: 0.2 })
-        );
-        cap.position.y = 0.08;
-        const flame = new THREE.Mesh(
-          new THREE.ConeGeometry(0.025, 0.07, 8),
-          new THREE.MeshBasicMaterial({ color: 0xfacc15 })
-        );
-        flame.position.y = 0.135;
-        lighterGroup.add(body, cap, flame);
-        lighterGroup.position.set(0, -0.02, -0.05);
-        character.handMount.add(lighterGroup);
-        heldVisualMesh = lighterGroup;
-      } else if (activeItem.kind === "cable") {
-        const wireRoll = new THREE.Mesh(
-          new THREE.TorusGeometry(0.11, 0.032, 8, 16),
+          new THREE.BoxGeometry(0.11, 0.22, 0.08),
           new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.4 })
         );
-        wireRoll.position.set(0, -0.02, -0.06);
-        character.handMount.add(wireRoll);
-        heldVisualMesh = wireRoll;
+        const top = new THREE.Mesh(
+          new THREE.BoxGeometry(0.09, 0.06, 0.06),
+          new THREE.MeshStandardMaterial({ color: 0xd1d5db, metalness: 0.8, roughness: 0.25 })
+        );
+        top.position.y = 0.14;
+        character.handItemHolder.add(body, top);
       } else {
-        const miniBlock = new THREE.Mesh(
+        const heldMesh = new THREE.Mesh(
           new THREE.BoxGeometry(0.24, 0.24, 0.24),
           createItemMaterial(activeItem)
         );
-        miniBlock.castShadow = true;
-        miniBlock.position.set(0, -0.02, -0.08);
-        character.handMount.add(miniBlock);
-        heldVisualMesh = miniBlock;
+        character.handItemHolder.add(heldMesh);
       }
     }
 
-    const playerPos = new THREE.Vector3(0, getTerrainHeight(0, 0), 0);
-    character.root.position.copy(playerPos);
+    const PLAYER_EYE_HEIGHT = 1.54;
+    const PLAYER_GROUND_OFFSET = 0;
+    const PLAYER_RADIUS = 0.34;
+    const GRAVITY = 22.0;
+    const JUMP_SPEED = 7.6;
 
     let yaw = 0;
-    let pitch = 0;
-    let velocityY = 0;
-    let isGrounded = true;
-    let isFirstPerson = false;
+    let pitch = 0.05;
+    let isThirdPerson = true;
     let isAdsZoomed = false;
+    let isJumpHeld = false;
+
+    const currentCamPos = new THREE.Vector3(0, spawnGroundY + PLAYER_EYE_HEIGHT, 4.2);
+    const desiredCamPos = new THREE.Vector3();
+    const lookTarget = new THREE.Vector3();
+    const forwardDir = new THREE.Vector3();
+    const rightDir = new THREE.Vector3();
+    const moveVec = new THREE.Vector3();
+    const raycaster = new THREE.Raycaster();
+    const centerNDC = new THREE.Vector2(0, 0);
+
+    let verticalVelocity = 0;
+    let isGrounded = true;
     let walkCycle = 0;
 
-    const PLAYER_RADIUS = 0.26;
-    const PLAYER_HEIGHT = 1.62;
-    const EYE_HEIGHT = 1.46;
+    function getSupportHeightAt(x, z, currentFeetY) {
+      let supportY = getTerrainHeight(x, z);
 
-    const moveInput = { forward: 0, right: 0 };
-    const dpadState = { up: false, down: false, left: false, right: false };
+      for (const blk of placedBlocks) {
+        if (blk.userData.kind === "cable") continue;
+        const half = BLOCK_SIZE * 0.5;
+        if (Math.abs(x - blk.position.x) <= half + PLAYER_RADIUS * 0.72 && Math.abs(z - blk.position.z) <= half + PLAYER_RADIUS * 0.72) {
+          const topY = blk.position.y + half;
+          if (topY <= currentFeetY + 0.32 && topY > supportY) {
+            supportY = topY;
+          }
+        }
+      }
 
-    const btnUp = document.getElementById("btn-up");
-    const btnDown = document.getElementById("btn-down");
-    const btnLeft = document.getElementById("btn-left");
-    const btnRight = document.getElementById("btn-right");
-
-    function updateDpadOutput() {
-      moveInput.forward = (dpadState.up ? 1 : 0) - (dpadState.down ? 1 : 0);
-      moveInput.right = (dpadState.right ? 1 : 0) - (dpadState.left ? 1 : 0);
+      return supportY;
     }
 
-    function bindDpadButton(el, dirKey) {
-      let activeId = null;
+    function resolveHorizontalCollisions(pos, feetY) {
+      for (const blk of placedBlocks) {
+        if (blk.userData.kind === "cable") continue;
+        const half = BLOCK_SIZE * 0.5;
+        const bottomY = blk.position.y - half;
+        const topY = blk.position.y + half;
 
-      const press = (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        activeId = e.pointerId;
-        el.setPointerCapture(e.pointerId);
-        dpadState[dirKey] = true;
-        el.classList.add("pressed");
-        updateDpadOutput();
-      };
+        if (feetY + 1.35 > bottomY && feetY + 0.28 < topY) {
+          const dx = pos.x - blk.position.x;
+          const dz = pos.z - blk.position.z;
+          const overlapX = half + PLAYER_RADIUS - Math.abs(dx);
+          const overlapZ = half + PLAYER_RADIUS - Math.abs(dz);
 
-      const release = (e) => {
-        if (activeId !== null && e.pointerId !== activeId) return;
-        activeId = null;
-        dpadState[dirKey] = false;
-        el.classList.remove("pressed");
-        updateDpadOutput();
-      };
+          if (overlapX > 0 && overlapZ > 0) {
+            if (overlapX < overlapZ) {
+              pos.x += dx >= 0 ? overlapX : -overlapX;
+            } else {
+              pos.z += dz >= 0 ? overlapZ : -overlapZ;
+            }
+          }
+        }
+      }
 
-      el.addEventListener("pointerdown", press);
-      el.addEventListener("pointerup", release);
-      el.addEventListener("pointercancel", release);
-      el.addEventListener("lostpointercapture", release);
+      const limit = GROUND_SIZE * 0.5 - 2;
+      pos.x = THREE.MathUtils.clamp(pos.x, -limit, limit);
+      pos.z = THREE.MathUtils.clamp(pos.z, -limit, limit);
     }
 
-    bindDpadButton(btnUp, "up");
-    bindDpadButton(btnDown, "down");
-    bindDpadButton(btnLeft, "left");
-    bindDpadButton(btnRight, "right");
+    function setCameraViewMode(thirdPerson) {
+      isThirdPerson = thirdPerson;
+      character.root.visible = isThirdPerson;
+      camToggleBtn.classList.toggle("active", isThirdPerson);
+      camToggleBtn.textContent = isThirdPerson ? "TPP" : "FPP";
+      if (!isThirdPerson) {
+        currentCamPos.set(
+          character.root.position.x,
+          character.root.position.y + PLAYER_EYE_HEIGHT,
+          character.root.position.z
+        );
+      }
+    }
 
-    const keyState = { w: false, s: false, a: false, d: false };
-    window.addEventListener("keydown", (e) => {
-      if (document.activeElement === playerNameInput || document.activeElement === serverNameInput) return;
-      const k = e.key.toLowerCase();
-      if (k === "w" || e.key === "ArrowUp") keyState.w = true;
-      if (k === "s" || e.key === "ArrowDown") keyState.s = true;
-      if (k === "a" || e.key === "ArrowLeft") keyState.a = true;
-      if (k === "d" || e.key === "ArrowRight") keyState.d = true;
-      if (e.code === "Space" && isGrounded) {
-        velocityY = 7.4;
+    camToggleBtn.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      setCameraViewMode(!isThirdPerson);
+    });
+
+    setCameraViewMode(true);
+
+    function setAdsState(zoomed) {
+      isAdsZoomed = zoomed;
+      adsBtn.classList.toggle("active", isAdsZoomed);
+      crosshair.classList.toggle("ads-active", isAdsZoomed);
+      scopeVignette.classList.toggle("active", isAdsZoomed);
+    }
+
+    adsBtn.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      setAdsState(!isAdsZoomed);
+    });
+
+    function triggerJump() {
+      jumpBtn.classList.add("active");
+      if (isGrounded) {
+        verticalVelocity = JUMP_SPEED;
         isGrounded = false;
       }
-      syncKeyboardMove();
+    }
+
+    function releaseJump() {
+      jumpBtn.classList.remove("active");
+    }
+
+    jumpBtn.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      isJumpHeld = true;
+      triggerJump();
+    });
+
+    const endJumpHold = (e) => {
+      if (e) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+      isJumpHeld = false;
+      releaseJump();
+    };
+
+    jumpBtn.addEventListener("pointerup", endJumpHold);
+    jumpBtn.addEventListener("pointercancel", endJumpHold);
+    jumpBtn.addEventListener("pointerleave", releaseJump);
+
+    function computePlacementCandidate() {
+      const activeItem = getSelectedItem();
+      if (!activeItem || activeItem.kind === "lighter") return null;
+
+      camera.updateMatrixWorld();
+      raycaster.setFromCamera(centerNDC, camera);
+
+      const blockHits = raycaster.intersectObjects(placedBlocks, true);
+      if (blockHits.length > 0 && blockHits[0].distance <= 8.5) {
+        const hit = blockHits[0];
+        let hitBlock = hit.object;
+        while (hitBlock && !placedBlocks.includes(hitBlock)) {
+          hitBlock = hitBlock.parent;
+        }
+
+        if (hitBlock) {
+          const baseCenter = hitBlock.userData.slotCenter || hitBlock.position;
+          const normal = hit.face ? hit.face.normal.clone().transformDirection(hitBlock.matrixWorld) : new THREE.Vector3(0, 1, 0);
+
+          let nx = Math.round(normal.x);
+          let ny = Math.round(normal.y);
+          let nz = Math.round(normal.z);
+          if (nx === 0 && ny === 0 && nz === 0) ny = 1;
+
+          const gx = snapToGrid(baseCenter.x + nx * BLOCK_SIZE);
+          const gz = snapToGrid(baseCenter.z + nz * BLOCK_SIZE);
+          const groundAtTarget = getTerrainHeight(gx, gz);
+          const rawY = baseCenter.y + ny * BLOCK_SIZE;
+          const levelIndex = Math.max(0, Math.round((rawY - groundAtTarget - BLOCK_SIZE * 0.5) / BLOCK_SIZE));
+          const gy = groundAtTarget + levelIndex * BLOCK_SIZE + BLOCK_SIZE * 0.5;
+          const key = `${gx.toFixed(2)}_${levelIndex}_${gz.toFixed(2)}`;
+
+          if (!placedBlockKeys.has(key)) {
+            return { gx, gy, gz, key };
+          }
+        }
+      }
+
+      const dir = new THREE.Vector3();
+      camera.getWorldDirection(dir);
+      dir.y = 0;
+      if (dir.lengthSq() < 0.0001) dir.set(0, 0, -1);
+      dir.normalize();
+
+      const reachDist = BLOCK_SIZE * 2.2;
+      const gx = snapToGrid(character.root.position.x + dir.x * reachDist);
+      const gz = snapToGrid(character.root.position.z + dir.z * reachDist);
+      const groundAtSlot = getTerrainHeight(gx, gz);
+
+      let levelIndex = 0;
+      while (levelIndex < 16) {
+        const gy = groundAtSlot + levelIndex * BLOCK_SIZE + BLOCK_SIZE * 0.5;
+        const key = `${gx.toFixed(2)}_${levelIndex}_${gz.toFixed(2)}`;
+        if (!placedBlockKeys.has(key)) {
+          return { gx, gy, gz, key };
+        }
+        levelIndex++;
+      }
+
+      return null;
+    }
+
+    function updateWorldTargets() {
+      targetedBlockToDestroy = null;
+      targetedTntToIgnite = null;
+      targetedSwitch = null;
+
+      camera.updateMatrixWorld();
+      raycaster.setFromCamera(centerNDC, camera);
+      const hits = raycaster.intersectObjects(placedBlocks, true);
+
+      if (hits.length > 0 && hits[0].distance <= 8.5) {
+        let rootBlk = hits[0].object;
+        while (rootBlk && !placedBlocks.includes(rootBlk)) {
+          rootBlk = rootBlk.parent;
+        }
+
+        if (rootBlk) {
+          targetedBlockToDestroy = rootBlk;
+          if (rootBlk.userData.kind === "tnt" && !rootBlk.userData.ignited) {
+            targetedTntToIgnite = rootBlk;
+          }
+          if (rootBlk.userData.kind === "switch" || rootBlk.userData.kind === "pulse_switch") {
+            targetedSwitch = rootBlk;
+          }
+        }
+      }
+
+      if (!targetedSwitch) {
+        for (const blk of placedBlocks) {
+          if ((blk.userData.kind === "switch" || blk.userData.kind === "pulse_switch") && blk.position.distanceTo(character.root.position) <= 2.3) {
+            targetedSwitch = blk;
+            break;
+          }
+        }
+      }
+
+      if (targetedBlockToDestroy) {
+        destroyHighlight.visible = true;
+        destroyHighlight.position.copy(targetedBlockToDestroy.position);
+        destroyHighlight.rotation.copy(targetedBlockToDestroy.rotation);
+      } else {
+        destroyHighlight.visible = false;
+      }
+
+      const candidate = computePlacementCandidate();
+      const activeItem = getSelectedItem();
+
+      if (candidate && activeItem && activeItem.kind !== "lighter") {
+        ghostMesh.visible = true;
+        if (activeItem.kind === "cable") {
+          ghostMesh.geometry = cableGhostGeo;
+          ghostMesh.position.set(candidate.gx, candidate.gy - BLOCK_SIZE * 0.5 + 0.06, candidate.gz);
+        } else {
+          ghostMesh.geometry = sharedBlockGeo;
+          ghostMesh.position.set(candidate.gx, candidate.gy, candidate.gz);
+        }
+        ghostMat.color.set(activeItem.color || "#ffffff");
+      } else {
+        ghostMesh.visible = false;
+      }
+
+      refreshActionButtons();
+    }
+
+    buildBtn.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      buildBtn.classList.add("active");
+
+      const activeItem = getSelectedItem();
+      if (!activeItem) return;
+
+      if (activeItem.kind === "lighter") {
+        if (targetedTntToIgnite) {
+          igniteTntMesh(targetedTntToIgnite);
+          refreshActionButtons();
+        }
+        return;
+      }
+
+      if (activeItem.kind === "ground_leveler") {
+        const cx = snapToGrid(character.root.position.x);
+        const cz = snapToGrid(character.root.position.z);
+        const flatY = getTerrainHeight(cx, cz);
+        terrainLevelers.push({ x: cx, z: cz, radius: 5.0, targetY: flatY });
+        updateGroundGeometry();
+        character.root.position.y = flatY;
+        return;
+      }
+
+      const candidate = computePlacementCandidate();
+      if (!candidate) return;
+
+      const placed = addWorldBlockAt(activeItem, candidate.gx, candidate.gy, candidate.gz, true);
+      if (placed && activeItem.kind === "flight_compass") {
+        placed.rotation.y = yaw;
+      }
+      updateWorldTargets();
+    });
+
+    buildBtn.addEventListener("pointerup", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      buildBtn.classList.remove("active");
+    });
+    buildBtn.addEventListener("pointercancel", () => buildBtn.classList.remove("active"));
+    buildBtn.addEventListener("pointerleave", () => buildBtn.classList.remove("active"));
+
+    destroyBtn.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      destroyBtn.classList.add("active");
+      if (targetedBlockToDestroy) {
+        removeBlockMesh(targetedBlockToDestroy);
+        targetedBlockToDestroy = null;
+        targetedTntToIgnite = null;
+        updateWorldTargets();
+      }
+    });
+
+    destroyBtn.addEventListener("pointerup", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      destroyBtn.classList.remove("active");
+    });
+    destroyBtn.addEventListener("pointercancel", () => destroyBtn.classList.remove("active"));
+    destroyBtn.addEventListener("pointerleave", () => destroyBtn.classList.remove("active"));
+
+    // =========================================================
+    // D-PAD & TOUCH CAMERA ROTATION
+    // =========================================================
+    const moveState = {
+      forward: false,
+      backward: false,
+      left: false,
+      right: false
+    };
+
+    const activeDpadPointers = new Map();
+
+    function syncMoveStateFromDpad() {
+      let f = false, b = false, l = false, r = false;
+      for (const dir of activeDpadPointers.values()) {
+        if (dir === "forward") f = true;
+        else if (dir === "backward") b = true;
+        else if (dir === "left") l = true;
+        else if (dir === "right") r = true;
+      }
+      moveState.forward = f;
+      moveState.backward = b;
+      moveState.left = l;
+      moveState.right = r;
+    }
+
+    function bindDpadButton(btnEl, dirKey) {
+      btnEl.addEventListener("pointerdown", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        btnEl.setPointerCapture(e.pointerId);
+        activeDpadPointers.set(e.pointerId, dirKey);
+        btnEl.classList.add("pressed");
+        syncMoveStateFromDpad();
+      });
+
+      const release = (e) => {
+        if (!activeDpadPointers.has(e.pointerId)) return;
+        e.preventDefault();
+        e.stopPropagation();
+        activeDpadPointers.delete(e.pointerId);
+        btnEl.classList.remove("pressed");
+        syncMoveStateFromDpad();
+      };
+
+      btnEl.addEventListener("pointerup", release);
+      btnEl.addEventListener("pointercancel", release);
+      btnEl.addEventListener("lostpointercapture", release);
+    }
+
+    bindDpadButton(document.getElementById("btn-up"), "forward");
+    bindDpadButton(document.getElementById("btn-down"), "backward");
+    bindDpadButton(document.getElementById("btn-left"), "left");
+    bindDpadButton(document.getElementById("btn-right"), "right");
+
+    const keyMap = {
+      KeyW: "forward",
+      ArrowUp: "forward",
+      KeyS: "backward",
+      ArrowDown: "backward",
+      KeyA: "left",
+      ArrowLeft: "left",
+      KeyD: "right",
+      ArrowRight: "right"
+    };
+
+    window.addEventListener("keydown", (e) => {
+      if (bagModal.classList.contains("open") || compassModal.classList.contains("open") || shaperModal.classList.contains("open")) return;
+      if (document.activeElement === playerNameInput || document.activeElement === serverNameInput) return;
+      const dir = keyMap[e.code];
+      if (dir) {
+        moveState[dir] = true;
+      } else if (e.code === "Space") {
+        isJumpHeld = true;
+        triggerJump();
+      } else if (e.code === "KeyV") {
+        setCameraViewMode(!isThirdPerson);
+      }
     });
 
     window.addEventListener("keyup", (e) => {
-      const k = e.key.toLowerCase();
-      if (k === "w" || e.key === "ArrowUp") keyState.w = false;
-      if (k === "s" || e.key === "ArrowDown") keyState.s = false;
-      if (k === "a" || e.key === "ArrowLeft") keyState.a = false;
-      if (k === "d" || e.key === "ArrowRight") keyState.d = false;
-      syncKeyboardMove();
+      const dir = keyMap[e.code];
+      if (dir) {
+        moveState[dir] = false;
+      } else if (e.code === "Space") {
+        isJumpHeld = false;
+        releaseJump();
+      }
     });
-
-    function syncKeyboardMove() {
-      const fwd = (keyState.w || dpadState.up ? 1 : 0) - (keyState.s || dpadState.down ? 1 : 0);
-      const rgt = (keyState.d || dpadState.right ? 1 : 0) - (keyState.a || dpadState.left ? 1 : 0);
-      moveInput.forward = fwd;
-      moveInput.right = rgt;
-    }
 
     let lookPointerId = null;
     let lastLookX = 0;
     let lastLookY = 0;
-    const MAX_PITCH = THREE.MathUtils.degToRad(84);
 
     canvas.addEventListener("pointerdown", (e) => {
+      if (bagModal.classList.contains("open") || compassModal.classList.contains("open") || shaperModal.classList.contains("open")) return;
       if (lookPointerId !== null) return;
       lookPointerId = e.pointerId;
       lastLookX = e.clientX;
@@ -5802,492 +6080,215 @@
 
     canvas.addEventListener("pointermove", (e) => {
       if (e.pointerId !== lookPointerId) return;
-      const rawDx = e.clientX - lastLookX;
-      const rawDy = e.clientY - lastLookY;
+      const dx = e.clientX - lastLookX;
+      const dy = e.clientY - lastLookY;
       lastLookX = e.clientX;
       lastLookY = e.clientY;
 
-      const isForcedRotate = window.innerHeight > window.innerWidth;
-      const dx = isForcedRotate ? rawDy : rawDx;
-      const dy = isForcedRotate ? -rawDx : rawDy;
+      const dims = getStageDimensions();
+      const rotScale = dims.isForcedRotate ? -1 : 1;
+      const sensitivity = isAdsZoomed ? 0.0032 : 0.0058;
 
-      const sens = isAdsZoomed ? 0.0021 : 0.0044;
-      yaw -= dx * sens;
-      pitch = THREE.MathUtils.clamp(pitch - dy * sens, -MAX_PITCH, MAX_PITCH);
+      yaw -= dx * sensitivity * rotScale;
+      pitch = THREE.MathUtils.clamp(
+        pitch - dy * sensitivity * rotScale,
+        -Math.PI * 0.44,
+        Math.PI * 0.44
+      );
     });
 
-    function endLook(e) {
+    const releaseLook = (e) => {
       if (e.pointerId === lookPointerId) {
         lookPointerId = null;
       }
-    }
+    };
 
-    canvas.addEventListener("pointerup", endLook);
-    canvas.addEventListener("pointercancel", endLook);
+    canvas.addEventListener("pointerup", releaseLook);
+    canvas.addEventListener("pointercancel", releaseLook);
+    canvas.addEventListener("lostpointercapture", releaseLook);
 
-    camToggleBtn.addEventListener("pointerdown", (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      isFirstPerson = !isFirstPerson;
-      camToggleBtn.textContent = isFirstPerson ? "FPP" : "TPP";
-      camToggleBtn.classList.toggle("active", isFirstPerson);
-    });
-
-    jumpBtn.addEventListener("pointerdown", (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      jumpBtn.classList.add("active");
-      if (isGrounded) {
-        velocityY = 7.4;
-        isGrounded = false;
-      }
-    });
-
-    jumpBtn.addEventListener("pointerup", () => jumpBtn.classList.remove("active"));
-    jumpBtn.addEventListener("pointercancel", () => jumpBtn.classList.remove("active"));
-
-    function setAdsState(active) {
-      isAdsZoomed = active;
-      adsBtn.classList.toggle("active", active);
-      crosshair.classList.toggle("ads-active", active);
-      scopeVignette.classList.toggle("active", active);
-    }
-
-    adsBtn.addEventListener("pointerdown", (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      setAdsState(!isAdsZoomed);
-    });
-
-    const raycaster = new THREE.Raycaster();
-    raycaster.far = 9.0;
-    const centerNDC = new THREE.Vector2(0, 0);
-    const desiredGhostPos = new THREE.Vector3();
-    let isGhostCableShape = false;
-
-    function setGhostShape(isCable) {
-      if (isGhostCableShape === isCable) return;
-      isGhostCableShape = isCable;
-      ghostMesh.geometry = isCable ? cableGhostGeo : sharedBlockGeo;
-      ghostEdges.geometry = isCable ? cableGhostEdges : sharedEdgesGeo;
-    }
-
-    function updateBlockPlacementAndTargets() {
-      const activeItem = getSelectedItem();
-
-      raycaster.setFromCamera(centerNDC, camera);
-      const blockHits = placedBlocks.length > 0 ? raycaster.intersectObjects(placedBlocks, true) : [];
-
-      targetedBlockToDestroy = null;
-      targetedTntToIgnite = null;
-      targetedSwitch = null;
-
-      if (blockHits.length > 0) {
-        let hitObj = blockHits[0].object;
-        while (hitObj && !placedBlocks.includes(hitObj)) {
-          hitObj = hitObj.parent;
-        }
-
-        if (hitObj) {
-          targetedBlockToDestroy = hitObj;
-          destroyHighlight.visible = true;
-          destroyHighlight.position.copy(hitObj.userData.slotCenter || hitObj.position);
-
-          if (hitObj.userData.kind === "tnt" && !hitObj.userData.ignited) {
-            targetedTntToIgnite = hitObj;
-          }
-          if (hitObj.userData.kind === "switch" || hitObj.userData.kind === "pulse_switch") {
-            targetedSwitch = hitObj;
-          }
-        } else {
-          destroyHighlight.visible = false;
-        }
+    function animateCharacterLimbs(isMoving, dt) {
+      if (isMoving && isGrounded) {
+        walkCycle += dt * 11.5;
+      } else if (!isGrounded) {
+        walkCycle += dt * 4.0;
       } else {
-        destroyHighlight.visible = false;
+        walkCycle = THREE.MathUtils.lerp(walkCycle, 0, Math.min(1, dt * 10));
       }
 
-      if (!activeItem || activeItem.kind === "lighter") {
-        ghostMesh.visible = false;
-        refreshActionButtons();
-        return;
-      }
+      const swing = isMoving && isGrounded ? Math.sin(walkCycle) * 0.72 : 0;
+      const armSwing = isMoving && isGrounded ? Math.sin(walkCycle) * 0.55 : 0;
+      const bob = isMoving && isGrounded ? Math.abs(Math.cos(walkCycle)) * 0.045 : 0;
 
-      setGhostShape(activeItem.kind === "cable");
+      character.pelvis.position.y = 0.76 + bob;
+      character.leftLegPivot.rotation.x = swing;
+      character.rightLegPivot.rotation.x = -swing;
+      character.leftArmPivot.rotation.x = -armSwing;
+      character.rightArmPivot.rotation.x = armSwing;
 
-      let placedSlotFound = false;
-
-      if (blockHits.length > 0) {
-        const hit = blockHits[0];
-        let hitBlk = hit.object;
-        while (hitBlk && !placedBlocks.includes(hitBlk)) {
-          hitBlk = hitBlk.parent;
-        }
-        const normal = hit.face ? hit.face.normal.clone() : new THREE.Vector3(0, 1, 0);
-        const normalMatrix = new THREE.Matrix3().getNormalMatrix(hit.object.matrixWorld);
-        normal.applyMatrix3(normalMatrix).normalize();
-
-        const baseCenter = (hitBlk && hitBlk.userData.slotCenter) ? hitBlk.userData.slotCenter : hit.object.position;
-        const candidate = baseCenter.clone().addScaledVector(normal, BLOCK_SIZE);
-        const gx = snapToGrid(candidate.x);
-        const gz = snapToGrid(candidate.z);
-        const groundAtSlot = getTerrainHeight(gx, gz);
-        const levelIndex = Math.max(0, Math.round((candidate.y - groundAtSlot - BLOCK_SIZE * 0.5) / BLOCK_SIZE));
-        const gy = groundAtSlot + levelIndex * BLOCK_SIZE + BLOCK_SIZE * 0.5;
-        desiredGhostPos.set(gx, gy, gz);
-        placedSlotFound = true;
-      } else {
-        const groundHits = raycaster.intersectObject(groundMesh, false);
-        if (groundHits.length > 0) {
-          const pt = groundHits[0].point;
-          const gx = snapToGrid(pt.x);
-          const gz = snapToGrid(pt.z);
-          const gy = getTerrainHeight(gx, gz) + BLOCK_SIZE * 0.5;
-          desiredGhostPos.set(gx, gy, gz);
-          placedSlotFound = true;
-        }
-      }
-
-      if (placedSlotFound) {
-        ghostMesh.visible = true;
-        if (activeItem.kind === "cable") {
-          ghostMesh.position.set(desiredGhostPos.x, desiredGhostPos.y - BLOCK_SIZE * 0.5 + 0.08, desiredGhostPos.z);
-        } else {
-          ghostMesh.position.copy(desiredGhostPos);
-        }
-        ghostMat.color.set(activeItem.color);
-      } else {
-        ghostMesh.visible = false;
-      }
-
-      refreshActionButtons();
+      character.headPivot.rotation.x = THREE.MathUtils.clamp(pitch * 0.65, -0.55, 0.55);
+      character.headPivot.rotation.y = Math.sin(walkCycle * 0.5) * (isMoving ? 0.05 : 0);
     }
 
-    function performPrimaryAction() {
-      const activeItem = getSelectedItem();
-      if (!activeItem) return;
-
-      if (activeItem.kind === "lighter") {
-        if (targetedTntToIgnite) {
-          igniteTntMesh(targetedTntToIgnite);
-        }
-        return;
-      }
-
-      if (!ghostMesh.visible) return;
-
-      if (activeItem.kind === "ground_leveler") {
-        const targetFlatY = getTerrainHeight(desiredGhostPos.x, desiredGhostPos.z);
-        terrainLevelers.push({
-          x: desiredGhostPos.x,
-          z: desiredGhostPos.z,
-          radius: 4.5,
-          targetY: targetFlatY
-        });
-        updateGroundGeometry();
-
-        for (const blk of placedBlocks) {
-          const gY = getTerrainHeight(blk.position.x, blk.position.z);
-          if (blk.userData.kind === "cable") {
-            blk.position.y = gY + 0.06;
-          } else {
-            blk.position.y = gY + BLOCK_SIZE * 0.5;
-          }
-          blk.userData.slotCenter.y = gY + BLOCK_SIZE * 0.5;
-        }
-        return;
-      }
-
-      const half = BLOCK_SIZE * 0.5;
-      const overlapX = Math.abs(playerPos.x - desiredGhostPos.x) < (PLAYER_RADIUS + half - 0.04);
-      const overlapZ = Math.abs(playerPos.z - desiredGhostPos.z) < (PLAYER_RADIUS + half - 0.04);
-      const overlapY =
-        playerPos.y < (desiredGhostPos.y + half - 0.05) &&
-        (playerPos.y + PLAYER_HEIGHT) > (desiredGhostPos.y - half + 0.05);
-
-      if (overlapX && overlapZ && overlapY && activeItem.kind !== "cable") return;
-
-      const placedMesh = addWorldBlockAt(
-        activeItem,
-        desiredGhostPos.x,
-        desiredGhostPos.y,
-        desiredGhostPos.z,
-        true,
-        false
-      );
-      if (placedMesh && activeItem.kind === "flight_compass") {
-        placedMesh.rotation.y = yaw;
-      }
-    }
-
-    function destroyTargetedBlock() {
-      if (!targetedBlockToDestroy) return;
-      const tntIdx = activeIgnitedTnts.indexOf(targetedBlockToDestroy);
-      if (tntIdx !== -1) activeIgnitedTnts.splice(tntIdx, 1);
-
-      removeBlockMesh(targetedBlockToDestroy, false);
-      targetedBlockToDestroy = null;
-      destroyHighlight.visible = false;
-      refreshActionButtons();
-    }
-
-    buildBtn.addEventListener("pointerdown", (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      buildBtn.classList.add("active");
-      performPrimaryAction();
-    });
-    buildBtn.addEventListener("pointerup", () => buildBtn.classList.remove("active"));
-    buildBtn.addEventListener("pointercancel", () => buildBtn.classList.remove("active"));
-
-    destroyBtn.addEventListener("pointerdown", (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      destroyBtn.classList.add("active");
-      destroyTargetedBlock();
-    });
-    destroyBtn.addEventListener("pointerup", () => destroyBtn.classList.remove("active"));
-    destroyBtn.addEventListener("pointercancel", () => destroyBtn.classList.remove("active"));
-
-    function getSupportHeightAt(x, z, currentFeetY) {
-      let highest = getTerrainHeight(x, z);
-      const half = BLOCK_SIZE * 0.5;
-      const reach = PLAYER_RADIUS + half - 0.03;
-
-      for (let i = 0; i < placedBlocks.length; i++) {
-        const blk = placedBlocks[i];
-        if (blk.userData.kind === "cable") continue;
-        if (Math.abs(x - blk.position.x) < reach && Math.abs(z - blk.position.z) < reach) {
-          const blockTop = blk.position.y + half;
-          if (currentFeetY >= blockTop - 0.22 && blockTop > highest) {
-            highest = blockTop;
-          }
-        }
-      }
-      return highest;
-    }
-
-    function collidesHorizontallyAt(x, z, feetY) {
-      const half = BLOCK_SIZE * 0.5;
-      const reach = PLAYER_RADIUS + half - 0.02;
-      const playerTop = feetY + PLAYER_HEIGHT;
-
-      for (let i = 0; i < placedBlocks.length; i++) {
-        const blk = placedBlocks[i];
-        if (blk.userData.kind === "cable") continue;
-        const blockBottom = blk.position.y - half;
-        const blockTop = blk.position.y + half;
-
-        if (feetY < blockTop - 0.08 && playerTop > blockBottom + 0.05) {
-          if (Math.abs(x - blk.position.x) < reach && Math.abs(z - blk.position.z) < reach) {
-            return true;
-          }
-        }
-      }
-      return false;
-    }
-
-    const forwardVec = new THREE.Vector3();
-    const rightVec = new THREE.Vector3();
-    const moveDir = new THREE.Vector3();
-    const camOffset = new THREE.Vector3();
-    const camLookTarget = new THREE.Vector3();
-    const camRay = new THREE.Raycaster();
-    const camDirNorm = new THREE.Vector3();
-
-    const WORLD_LIMIT = 195;
-    let lastTime = performance.now();
-    let networkSyncTimer = 0;
-
-    // بدء الاتصال بالسيرفر المخفي وتطبيق اللغة الافتراضية
-    applyLanguage("ar");
-    connectRelayServer();
+    // =========================================================
+    // MAIN LOOP
+    // =========================================================
+    let prevTime = performance.now();
+    let netSendAccum = 0;
 
     function animate(now) {
       requestAnimationFrame(animate);
+      const dt = Math.min((now - prevTime) / 1000, 0.05);
+      prevTime = now;
 
-      const dt = Math.min((now - lastTime) / 1000, 0.05);
-      lastTime = now;
-
-      for (let i = 0; i < clouds.length; i++) {
-        const c = clouds[i];
-        c.angle += c.angularSpeed * dt;
-        c.group.position.set(
-          Math.cos(c.angle) * c.dist,
-          c.height,
-          Math.sin(c.angle) * c.dist
-        );
-        c.group.lookAt(0, c.height, 0);
+      for (const cl of clouds) {
+        cl.angle += cl.angularSpeed * dt;
+        cl.group.position.x = Math.cos(cl.angle) * cl.dist;
+        cl.group.position.z = Math.sin(cl.angle) * cl.dist;
+        cl.group.lookAt(0, cl.height, 0);
       }
 
-      updatePowerPlants(dt);
-      updateElectricalGrid(dt);
-      updateBlockShapers(dt);
-      updateMiniPickups(dt, playerPos);
-      updateNukeMissileAndSim(dt);
-      updateIgnitedTnts(dt);
-      updateLaunchedBlocksAndParticles(dt);
-      updateBirds(dt, playerPos);
-      updateVillageAndAnimals(dt, playerPos);
-      updateRemotePlayers(dt);
+      forwardDir.set(-Math.sin(yaw), 0, -Math.cos(yaw)).normalize();
+      rightDir.set(Math.cos(yaw), 0, -Math.sin(yaw)).normalize();
 
-      const activeItem = getSelectedItem();
-      syncHeldItemInHand(activeItem);
+      let forwardInput = 0;
+      let rightInput = 0;
+      if (moveState.forward) forwardInput += 1;
+      if (moveState.backward) forwardInput -= 1;
+      if (moveState.right) rightInput += 1;
+      if (moveState.left) rightInput -= 1;
 
-      const isAnyModalOpen =
-        !startScreen.classList.contains("hidden") ||
-        bagModal.classList.contains("open") ||
-        compassModal.classList.contains("open") ||
-        shaperModal.classList.contains("open");
-
-      const moveSpeed = isAdsZoomed ? 3.2 : 5.6;
-      forwardVec.set(-Math.sin(yaw), 0, -Math.cos(yaw));
-      rightVec.set(Math.cos(yaw), 0, -Math.sin(yaw));
-
-      moveDir.set(0, 0, 0);
-      if (!isAnyModalOpen) {
-        moveDir.addScaledVector(forwardVec, moveInput.forward);
-        moveDir.addScaledVector(rightVec, moveInput.right);
+      moveVec.set(0, 0, 0);
+      if (forwardInput !== 0 || rightInput !== 0) {
+        moveVec.addScaledVector(forwardDir, forwardInput);
+        moveVec.addScaledVector(rightDir, rightInput);
+        if (moveVec.lengthSq() > 1) moveVec.normalize();
       }
 
-      const isMoving = moveDir.lengthSq() > 0.0001;
+      const isMoving = moveVec.lengthSq() > 0.0001;
+      const moveSpeed = isAdsZoomed ? 3.4 : 5.8;
+
       if (isMoving) {
-        moveDir.normalize();
-
-        const nextX = THREE.MathUtils.clamp(playerPos.x + moveDir.x * moveSpeed * dt, -WORLD_LIMIT, WORLD_LIMIT);
-        if (!collidesHorizontallyAt(nextX, playerPos.z, playerPos.y)) {
-          playerPos.x = nextX;
-        }
-
-        const nextZ = THREE.MathUtils.clamp(playerPos.z + moveDir.z * moveSpeed * dt, -WORLD_LIMIT, WORLD_LIMIT);
-        if (!collidesHorizontallyAt(playerPos.x, nextZ, playerPos.y)) {
-          playerPos.z = nextZ;
-        }
+        character.root.position.x += moveVec.x * moveSpeed * dt;
+        character.root.position.z += moveVec.z * moveSpeed * dt;
       }
 
-      velocityY -= 20.0 * dt;
-      playerPos.y += velocityY * dt;
+      resolveHorizontalCollisions(character.root.position, character.root.position.y);
 
-      const supportY = getSupportHeightAt(playerPos.x, playerPos.z, playerPos.y);
-      if (playerPos.y <= supportY) {
-        playerPos.y = supportY;
-        velocityY = 0;
+      const supportY = getSupportHeightAt(
+        character.root.position.x,
+        character.root.position.z,
+        character.root.position.y
+      );
+
+      if (isJumpHeld && isGrounded) {
+        verticalVelocity = JUMP_SPEED;
+        isGrounded = false;
+      }
+
+      verticalVelocity -= GRAVITY * dt;
+      character.root.position.y += verticalVelocity * dt;
+
+      if (character.root.position.y <= supportY + PLAYER_GROUND_OFFSET) {
+        character.root.position.y = supportY + PLAYER_GROUND_OFFSET;
+        verticalVelocity = 0;
         isGrounded = true;
       } else {
         isGrounded = false;
       }
 
-      character.root.position.copy(playerPos);
       character.root.rotation.y = yaw;
-      character.headPivot.rotation.x = pitch * 0.65;
+      syncHeldItemInHand();
+      animateCharacterLimbs(isMoving, dt);
 
-      const hasHeldItem = !!activeItem;
-      if (isMoving && isGrounded) {
-        walkCycle += dt * 11.5;
-        const swing = Math.sin(walkCycle) * 0.62;
-        character.leftLeg.rotation.x = swing;
-        character.rightLeg.rotation.x = -swing;
-        character.leftArm.rotation.x = -swing * 0.55;
-        character.rightArm.rotation.x = hasHeldItem ? (0.48 + swing * 0.1) : (swing * 0.55);
-        character.pelvis.position.y = 0.76 + Math.abs(Math.cos(walkCycle)) * 0.035;
-      } else {
-        character.leftLeg.rotation.x *= 0.8;
-        character.rightLeg.rotation.x *= 0.8;
-        character.leftArm.rotation.x *= 0.8;
-        if (hasHeldItem) {
-          character.rightArm.rotation.x = THREE.MathUtils.lerp(character.rightArm.rotation.x, 0.52, 0.25);
-        } else {
-          character.rightArm.rotation.x *= 0.8;
-        }
-        character.pelvis.position.y = THREE.MathUtils.lerp(character.pelvis.position.y, 0.76, 0.2);
-      }
-
-      const targetFov = isAdsZoomed ? 30 : 68;
+      const targetFov = isAdsZoomed ? 32 : 68;
       if (Math.abs(camera.fov - targetFov) > 0.05) {
-        camera.fov = THREE.MathUtils.lerp(camera.fov, targetFov, 0.22);
+        camera.fov = THREE.MathUtils.lerp(camera.fov, targetFov, Math.min(1, dt * 16));
         camera.updateProjectionMatrix();
       }
 
-      if (isFirstPerson) {
-        character.headPivot.visible = false;
-        character.pelvis.visible = true;
+      const eyeX = character.root.position.x;
+      const eyeY = character.root.position.y + PLAYER_EYE_HEIGHT;
+      const eyeZ = character.root.position.z;
 
-        camera.position.set(
-          playerPos.x - Math.sin(yaw) * 0.08,
-          playerPos.y + EYE_HEIGHT,
-          playerPos.z - Math.cos(yaw) * 0.08
+      const lookDir = new THREE.Vector3(
+        -Math.sin(yaw) * Math.cos(pitch),
+        Math.sin(pitch),
+        -Math.cos(yaw) * Math.cos(pitch)
+      ).normalize();
+
+      if (isThirdPerson) {
+        const followDist = isAdsZoomed ? 1.85 : 3.9;
+        const sideOffset = isAdsZoomed ? 0.45 : 0.28;
+        const heightLift = isAdsZoomed ? 0.24 : 0.42;
+
+        desiredCamPos.set(
+          eyeX - lookDir.x * followDist + rightDir.x * sideOffset,
+          eyeY - lookDir.y * followDist + heightLift,
+          eyeZ - lookDir.z * followDist + rightDir.z * sideOffset
         );
 
-        camLookTarget.set(
-          camera.position.x - Math.sin(yaw) * Math.cos(pitch) * 10,
-          camera.position.y + Math.sin(pitch) * 10,
-          camera.position.z - Math.cos(yaw) * Math.cos(pitch) * 10
-        );
-        camera.lookAt(camLookTarget);
-      } else {
-        character.headPivot.visible = true;
-        character.pelvis.visible = true;
-
-        const shoulderHeight = playerPos.y + 1.48;
-        const pivotPoint = new THREE.Vector3(
-          playerPos.x + Math.cos(yaw) * 0.24,
-          shoulderHeight,
-          playerPos.z - Math.sin(yaw) * 0.24
-        );
-
-        const desiredDist = isAdsZoomed ? 1.35 : 3.2;
-        const horizDist = Math.cos(pitch) * desiredDist;
-        const vertOffset = -Math.sin(pitch) * desiredDist;
-
-        camOffset.set(
-          Math.sin(yaw) * horizDist,
-          vertOffset + 0.12,
-          Math.cos(yaw) * horizDist
-        );
-
-        const desiredCamPos = pivotPoint.clone().add(camOffset);
-
-        camDirNorm.copy(desiredCamPos).sub(pivotPoint);
-        const fullDist = camDirNorm.length();
-        if (fullDist > 0.001) {
-          camDirNorm.divideScalar(fullDist);
-          camRay.set(pivotPoint, camDirNorm);
-          camRay.far = fullDist;
-          const camHits = placedBlocks.length > 0 ? camRay.intersectObjects(placedBlocks, true) : [];
-          if (camHits.length > 0) {
-            const safeDist = Math.max(0.45, camHits[0].distance - 0.18);
-            desiredCamPos.copy(pivotPoint).addScaledVector(camDirNorm, safeDist);
-          }
+        const minCamGround = getTerrainHeight(desiredCamPos.x, desiredCamPos.z) + 0.45;
+        if (desiredCamPos.y < minCamGround) {
+          desiredCamPos.y = minCamGround;
         }
 
-        const camGround = getTerrainHeight(desiredCamPos.x, desiredCamPos.z) + 0.35;
-        if (desiredCamPos.y < camGround) desiredCamPos.y = camGround;
-
-        camera.position.copy(desiredCamPos);
-
-        camLookTarget.set(
-          pivotPoint.x - Math.sin(yaw) * Math.cos(pitch) * 14,
-          pivotPoint.y + Math.sin(pitch) * 14,
-          pivotPoint.z - Math.cos(yaw) * Math.cos(pitch) * 14
+        currentCamPos.lerp(desiredCamPos, Math.min(1, dt * 18));
+        lookTarget.set(
+          eyeX + lookDir.x * 16,
+          eyeY + lookDir.y * 16,
+          eyeZ + lookDir.z * 16
         );
-        camera.lookAt(camLookTarget);
+      } else {
+        currentCamPos.set(eyeX, eyeY, eyeZ);
+        lookTarget.set(
+          eyeX + lookDir.x * 16,
+          eyeY + lookDir.y * 16,
+          eyeZ + lookDir.z * 16
+        );
       }
 
       if (nukeGroundShake > 0.01) {
-        camera.position.x += (Math.random() - 0.5) * 0.24 * nukeGroundShake;
-        camera.position.y += (Math.random() - 0.5) * 0.24 * nukeGroundShake;
-        nukeGroundShake = Math.max(0, nukeGroundShake - dt * 0.65);
+        nukeGroundShake = Math.max(0, nukeGroundShake - dt * 1.4);
+        const mag = nukeGroundShake * 0.24;
+        currentCamPos.x += (Math.random() - 0.5) * mag;
+        currentCamPos.y += (Math.random() - 0.5) * mag;
+        currentCamPos.z += (Math.random() - 0.5) * mag;
       }
 
-      // إرسال موقع وحركة اللاعب للسيرفر المشترك
+      camera.position.copy(currentCamPos);
+      camera.lookAt(lookTarget);
+
+      sunLight.position.set(
+        character.root.position.x,
+        character.root.position.y + 95,
+        character.root.position.z - 180
+      );
+      sunLight.target.position.copy(character.root.position);
+      sunLight.target.updateMatrixWorld();
+
+      updateWorldTargets();
+      updateElectricalGrid(dt);
+      updatePowerPlants(dt);
+      updateBlockShapers(dt);
+      updateMiniPickups(dt, character.root.position);
+      updateIgnitedTnts(dt);
+      updateLaunchedBlocksAndParticles(dt);
+      updateNukeMissileAndSim(dt);
+      updateVillageAndAnimals(dt, character.root.position);
+      updateBirds(dt, character.root.position);
+      updateRemotePlayers(dt);
+
       if (currentRoomInfo && isSocketConnected) {
-        networkSyncTimer += dt;
-        if (networkSyncTimer >= 0.06) {
-          networkSyncTimer = 0;
+        netSendAccum += dt;
+        if (netSendAccum >= 0.08) {
+          netSendAccum = 0;
+          const activeItem = getSelectedItem();
           sendSocketMessage({
             type: "player_state",
-            x: Number(playerPos.x.toFixed(3)),
-            y: Number(playerPos.y.toFixed(3)),
-            z: Number(playerPos.z.toFixed(3)),
+            x: Number(character.root.position.x.toFixed(2)),
+            y: Number(character.root.position.y.toFixed(2)),
+            z: Number(character.root.position.z.toFixed(2)),
             yaw: Number(yaw.toFixed(3)),
             pitch: Number(pitch.toFixed(3)),
             holding: activeItem ? activeItem.id : null
@@ -6295,10 +6296,11 @@
         }
       }
 
-      updateBlockPlacementAndTargets();
       renderer.render(scene, camera);
     }
 
+    applyLanguage("ar");
+    connectRelayServer();
     requestAnimationFrame(animate);
   </script>
 </body>
