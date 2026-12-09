@@ -1,58 +1,245 @@
-'use strict';
-const express=require('express');
-const http=require('http');
-const fs=require('fs');
-const path=require('path');
-const crypto=require('crypto');
-const {Server}=require('socket.io');
-const app=express();
-app.use(express.json({limit:'2mb'}));
-app.get('/',(_q,r)=>r.json({ok:true,service:'MinBlo persistent worlds',version:'1.0.1',socketIO:true}));
-const DATA_DIR=process.env.DATA_DIR||path.join(__dirname,'data');
-const DATA_FILE=path.join(DATA_DIR,'worlds.json');
-fs.mkdirSync(DATA_DIR,{recursive:true});
-function loadDB(){try{return JSON.parse(fs.readFileSync(DATA_FILE,'utf8'));}catch{return {worlds:{},profiles:{},friends:{},invites:{},joinRequests:{}};}}
-let db=loadDB(); db.joinRequests=db.joinRequests||{}; db.invites=db.invites||{};
-function saveDB(){const tmp=DATA_FILE+'.tmp';fs.writeFileSync(tmp,JSON.stringify(db));fs.renameSync(tmp,DATA_FILE);}
-const server=http.createServer(app);
-const io=new Server(server,{cors:{origin:'*',methods:['GET','POST']},pingInterval:25000,pingTimeout:20000,maxHttpBufferSize:2e6});
-const online=new Map(); // playerId -> socketId
-const socketIdentity=new Map();
-const socketWorld=new Map();
-const clean=(v,n=32)=>String(v??'').replace(/[<>\u0000-\u001f]/g,'').trim().slice(0,n);
-const uid=()=>crypto.randomUUID();
-function profileFor(id){return db.profiles[id]||{playerId:id,name:'Player',color:'#2784d8'};}
-function isOnline(id){return online.has(id);}
-function publicWorld(w){return {id:w.id,name:w.name,ownerId:w.ownerId,ownerName:w.ownerName,capacity:w.capacity,count:Object.keys(w.players).length,active:Object.keys(w.players).length>0,settings:w.settings,players:Object.values(w.players).map(p=>({playerId:p.playerId,name:p.name,color:p.color,x:p.x||0,y:p.y||0,z:p.z||0,yaw:p.yaw||0})),blocks:w.blocks};}
-function worldList(){return Object.values(db.worlds).map(w=>({id:w.id,name:w.name,ownerId:w.ownerId,ownerName:w.ownerName,capacity:w.capacity,count:Object.keys(w.players).length,active:Object.keys(w.players).length>0,settings:w.settings})).sort((a,b)=>Number(b.active)-Number(a.active));}
-function roomPlayers(w){return Object.values(w.players).map(p=>({playerId:p.playerId,name:p.name,color:p.color}));}
-function broadcastWorldList(){io.emit('world:list',worldList());}
-function broadcastFriendsLists(){for(const [pid,sid] of online){const s=io.sockets.sockets.get(sid);if(s)s.emit('friends:list',friendOnlineList(pid));}}
-function emitPlayers(w){io.to(w.id).emit('world:players',{worldId:w.id,players:roomPlayers(w)});broadcastWorldList();}
-function leaveWorld(socket){const wid=socketWorld.get(socket.id);if(!wid)return;const w=db.worlds[wid];if(w){const pid=socketIdentity.get(socket.id);if(pid&&w.players[pid])delete w.players[pid];socket.leave(wid);io.to(wid).emit('player:left',{playerId:pid});emitPlayers(w);saveDB();}socketWorld.delete(socket.id);}
-function addToWorld(socket,w,p){const pid=p.playerId;if(Object.keys(w.players).length>=w.capacity&&!w.players[pid])return {ok:false,error:'World is full.'};const prof=profileFor(pid);w.players[pid]={playerId:pid,name:clean(prof.name||p.name||'Player',18),color:clean(prof.color||p.color||'#2784d8',16),x:0,y:0,z:0,yaw:0};socket.join(w.id);socketWorld.set(socket.id,w.id);socketIdentity.set(socket.id,pid);return {ok:true,world:publicWorld(w),owner:w.ownerId===pid};}
-function friendSet(id){return db.friends[id]||(db.friends[id]=[]);}
-function friendOnlineList(id){return friendSet(id).map(fid=>({...profileFor(fid),online:isOnline(fid)}));}
-app.get('/health',(_q,r)=>r.json({ok:true,worlds:Object.keys(db.worlds).length,onlinePlayers:online.size}));
+const http = require("http");
+const WebSocket = require("ws");
 
-io.on('connection',socket=>{
- socket.on('profile:set',(data={})=>{const id=clean(data.playerId,80);if(!id)return;const prev=profileFor(id);db.profiles[id]={playerId:id,name:clean(data.name||prev.name,18)||'Player',color:/^#[0-9a-fA-F]{6}$/.test(data.color)?data.color:'#2784d8'};online.set(id,socket.id);socketIdentity.set(socket.id,id);saveDB();socket.emit('friends:list',friendOnlineList(id));for(const inv of Object.values(db.invites))if(inv.toPlayerId===id)socket.emit('invite:received',inv);broadcastWorldList();broadcastFriendsLists();});
- socket.on('world:list',()=>socket.emit('world:list',worldList()));
- socket.on('world:create',(data={},ack=()=>{})=>{const pid=clean(data.playerId,80);if(!pid||socketIdentity.get(socket.id)!==pid)return ack({ok:false,error:'Set your profile first.'});leaveWorld(socket);const settings=data.settings||{};const cap=Math.max(2,Math.min(16,Number(settings.capacity)||4));const id=uid();const prof=profileFor(pid);const w={id,name:clean(settings.name||'My World',32)||'My World',ownerId:pid,ownerName:prof.name,capacity:cap,settings:{village:settings.village!==false,weather:['clear','cloudy','fog'].includes(settings.weather)?settings.weather:'clear',time:settings.time==='night'?'night':'day',groundColor:'#687c45'},players:{},blocks:[],createdAt:Date.now(),updatedAt:Date.now()};db.worlds[id]=w;const result=addToWorld(socket,w,{playerId:pid});saveDB();ack({ok:true,world:publicWorld(w)});emitPlayers(w);});
- socket.on('world:join',(data={},ack=()=>{})=>{const pid=clean(data.playerId,80),w=db.worlds[clean(data.worldId,80)];if(!w)return ack({ok:false,error:'World not found.'});if(socketIdentity.get(socket.id)!==pid)return ack({ok:false,error:'Set your profile first.'});if(w.ownerId===pid){leaveWorld(socket);const res=addToWorld(socket,w,{playerId:pid});if(!res.ok)return ack(res);saveDB();ack(res);socket.emit('world:state',{worldId:w.id,blocks:w.blocks,settings:w.settings,players:roomPlayers(w)});emitPlayers(w);return;}if(Object.keys(w.players).length>=w.capacity)return ack({ok:false,error:'World is full.'});const req={id:uid(),worldId:w.id,worldName:w.name,fromPlayerId:pid,fromName:profileFor(pid).name,createdAt:Date.now()};db.joinRequests[req.id]=req;saveDB();const ownerSid=online.get(w.ownerId);if(ownerSid)io.to(ownerSid).emit('world:join-request',req);ack({ok:true,pending:true,message:'Visit request sent. Wait for the owner to approve.'});});
-  socket.on('world:join-request:answer',(d={},ack=()=>{})=>{const req=db.joinRequests[clean(d.requestId,80)],pid=socketIdentity.get(socket.id);if(!req)return ack({ok:false,error:'Request expired.'});const w=db.worlds[req.worldId];if(!w||w.ownerId!==pid)return ack({ok:false,error:'Only the world owner can respond.'});delete db.joinRequests[req.id];if(!d.accept){saveDB();const target=online.get(req.fromPlayerId);if(target)io.to(target).emit('world:join-denied',{worldId:req.worldId,worldName:req.worldName});return ack({ok:true,declined:true});}const targetId=online.get(req.fromPlayerId),target=targetId&&io.sockets.sockets.get(targetId);if(!target)return ack({ok:false,error:'Player is no longer online.'});leaveWorld(target);const res=addToWorld(target,w,{playerId:req.fromPlayerId});if(!res.ok){saveDB();return ack(res);}saveDB();target.emit('world:state',{worldId:w.id,blocks:w.blocks,settings:w.settings,players:roomPlayers(w)});target.emit('world:visit-approved',{world:publicWorld(w),owner:false});emitPlayers(w);ack({ok:true});});
- socket.on('world:delete',(data={},ack=()=>{})=>{const w=db.worlds[clean(data.worldId,80)],pid=socketIdentity.get(socket.id);if(!w||w.ownerId!==pid)return ack({ok:false,error:'Only the owner can delete this world.'});for(const p of Object.keys(w.players)){const sid=online.get(p);if(sid){io.to(sid).emit('world:deleted');const s=io.sockets.sockets.get(sid);if(s){s.leave(w.id);socketWorld.delete(sid);}}}delete db.worlds[w.id];saveDB();ack({ok:true});broadcastWorldList();});
- socket.on('world:settings',(data={})=>{const w=db.worlds[clean(data.worldId,80)],pid=socketIdentity.get(socket.id);if(!w||w.ownerId!==pid)return socket.emit('world:error','Only the world owner can change settings.');const s=data.settings||{};if(typeof s.village==='boolean')w.settings.village=s.village;if(['clear','cloudy','fog'].includes(s.weather))w.settings.weather=s.weather;if(['day','night'].includes(s.time))w.settings.time=s.time;w.updatedAt=Date.now();saveDB();io.to(w.id).emit('world:settings',{worldId:w.id,settings:w.settings});});
- socket.on('block:place',(b={})=>{const wid=socketWorld.get(socket.id),w=db.worlds[wid];if(!w||b.worldId!==wid)return;const itemId=clean(b.itemId,40),key=clean(b.key,80);if(!itemId||!key||w.blocks.some(x=>x.key===key))return;const n=v=>Number.isFinite(Number(v))?Math.max(-500,Math.min(500,Number(v))):0;const block={itemId,key,x:n(b.x),y:n(b.y),z:n(b.z)};w.blocks.push(block);w.updatedAt=Date.now();saveDB();socket.to(wid).emit('block:placed',{worldId:wid,...block});});
- socket.on('block:remove',(b={})=>{const wid=socketWorld.get(socket.id),w=db.worlds[wid];if(!w||b.worldId!==wid)return;const key=clean(b.key,80);const i=w.blocks.findIndex(x=>x.key===key);if(i<0)return;w.blocks.splice(i,1);w.updatedAt=Date.now();saveDB();socket.to(wid).emit('block:removed',{worldId:wid,key});});
- socket.on('player:move',(p={})=>{const wid=socketWorld.get(socket.id),w=db.worlds[wid],pid=socketIdentity.get(socket.id);if(!w||!pid||p.worldId!==wid)return;const n=v=>Number.isFinite(Number(v))?Math.max(-500,Math.min(500,Number(v))):0;const pl=w.players[pid];if(!pl)return;pl.x=n(p.x);pl.y=n(p.y);pl.z=n(p.z);pl.yaw=n(p.yaw);socket.to(wid).volatile.emit('player:move',{worldId:wid,playerId:pid,name:pl.name,color:pl.color,x:pl.x,y:pl.y,z:pl.z,yaw:pl.yaw});});
- socket.on('world:kick',(data={})=>{const w=db.worlds[clean(data.worldId,80)],pid=socketIdentity.get(socket.id),target=clean(data.targetPlayerId,80);if(!w||w.ownerId!==pid||!w.players[target]||target===pid)return;const sid=online.get(target);if(sid){io.to(sid).emit('world:kicked');const s=io.sockets.sockets.get(sid);if(s){s.leave(w.id);socketWorld.delete(sid);}}delete w.players[target];saveDB();io.to(w.id).emit('player:left',{playerId:target});emitPlayers(w);});
- socket.on('friends:search',(d={})=>{const pid=socketIdentity.get(socket.id),q=clean(d.query,30).toLowerCase();if(!pid)return;const results=Object.values(db.profiles).filter(p=>p.playerId!==pid&&p.name.toLowerCase().includes(q)).slice(0,20).map(p=>({...p,online:isOnline(p.playerId),alreadyFriend:friendSet(pid).includes(p.playerId)}));socket.emit('friends:results',results);});
- socket.on('friends:add',(d={},ack=()=>{})=>{const pid=socketIdentity.get(socket.id),target=clean(d.targetPlayerId,80);if(!pid||!db.profiles[target]||target===pid)return ack({ok:false,error:'Player not found.'});const a=friendSet(pid),b=friendSet(target);if(!a.includes(target))a.push(target);if(!b.includes(pid))b.push(pid);saveDB();io.to(online.get(pid)||'').emit('friends:list',friendOnlineList(pid));const sid=online.get(target);if(sid)io.to(sid).emit('friends:list',friendOnlineList(target));ack({ok:true});});
- socket.on('friends:list',()=>{const pid=socketIdentity.get(socket.id);if(pid)socket.emit('friends:list',friendOnlineList(pid));});
- socket.on('world:invite-friend',(d={},ack=()=>{})=>{const pid=socketIdentity.get(socket.id),target=clean(d.targetPlayerId,80);if(!pid||!friendSet(pid).includes(target))return ack({ok:false,error:'Add this player as a friend first.'});const targetSid=online.get(target),targetSocket=targetSid&&io.sockets.sockets.get(targetSid),targetWorldId=targetSid&&socketWorld.get(targetSid),w=targetWorldId&&db.worlds[targetWorldId];if(!targetSocket||!w||w.ownerId!==target)return ack({ok:false,error:'This friend is online but has not opened their own world.'});const invite={id:uid(),fromPlayerId:target,fromName:profileFor(target).name,toPlayerId:pid,worldId:w.id,worldName:w.name,createdAt:Date.now()};db.invites[invite.id]=invite;saveDB();socket.emit('invite:received',invite);ack({ok:true});});
-  socket.on('invite:send',(d={})=>{const pid=socketIdentity.get(socket.id),target=clean(d.toPlayerId,80),w=db.worlds[clean(d.worldId,80)];if(!pid||!w||socketWorld.get(socket.id)!==w.id||!friendSet(pid).includes(target))return socket.emit('world:error','Add this player as a friend before inviting.');const invite={id:uid(),fromPlayerId:pid,fromName:profileFor(pid).name,toPlayerId:target,worldId:w.id,worldName:w.name,createdAt:Date.now()};db.invites[invite.id]=invite;saveDB();const sid=online.get(target);if(sid)io.to(sid).emit('invite:received',invite);});
- socket.on('invite:answer',(d={},ack=()=>{})=>{const inv=db.invites[clean(d.inviteId,80)],pid=socketIdentity.get(socket.id);if(!inv||inv.toPlayerId!==pid)return ack({ok:false,error:'Invitation expired.'});delete db.invites[inv.id];saveDB();if(!d.accept)return ack({ok:true,declined:true});const w=db.worlds[inv.worldId];if(!w)return ack({ok:false,error:'World no longer exists.'});leaveWorld(socket);const res=addToWorld(socket,w,{playerId:pid});if(!res.ok)return ack(res);saveDB();ack(res);socket.emit('world:state',{worldId:w.id,blocks:w.blocks,settings:w.settings,players:roomPlayers(w)});emitPlayers(w);});
- socket.on('disconnect',()=>{const pid=socketIdentity.get(socket.id),wid=socketWorld.get(socket.id),w=wid&&db.worlds[wid];if(w&&w.ownerId===pid){for(const otherId of Object.keys(w.players)){const sid=online.get(otherId);if(sid&&sid!==socket.id){io.to(sid).emit('world:owner-left');const other=io.sockets.sockets.get(sid);if(other){other.leave(w.id);socketWorld.delete(sid);}}io.to(w.id).emit('player:left',{playerId:otherId});}w.players={};socketWorld.delete(socket.id);saveDB();}else leaveWorld(socket);if(pid&&online.get(pid)===socket.id)online.delete(pid);socketIdentity.delete(socket.id);broadcastWorldList();broadcastFriendsLists();});
+const PORT = process.env.PORT || 3000;
+
+// خادم HTTP مخفي (لا يعرض أي واجهة)
+const server = http.createServer((req, res) => {
+  res.writeHead(200, {
+    "Content-Type": "application/json",
+    "Access-Control-Allow-Origin": "*"
+  });
+  res.end(JSON.stringify({ status: "ok" }));
 });
-const PORT=process.env.PORT||3000;server.listen(PORT,'0.0.0.0',()=>console.log(`MinBlo server listening on ${PORT}`));
+
+const wss = new WebSocket.Server({ server });
+
+// تخزين اللاعبين المتصلين والغرف
+const players = new Map(); // id -> { id, name, ws, roomId }
+const rooms = new Map();   // roomId -> { id, name, maxPlayers, hostId, hostName, players: Set<id>, blocks: Map<key, blockData> }
+
+function broadcastLobbyState() {
+  const activeFriends = [];
+  for (const [, p] of players) {
+    activeFriends.push({
+      id: p.id,
+      name: p.name,
+      roomId: p.roomId || null
+    });
+  }
+
+  const publicRooms = [];
+  for (const [, r] of rooms) {
+    if (r.players.size > 0) {
+      publicRooms.push({
+        id: r.id,
+        name: r.name,
+        hostName: r.hostName,
+        count: r.players.size,
+        maxPlayers: r.maxPlayers
+      });
+    }
+  }
+
+  const payload = JSON.stringify({
+    type: "lobby_state",
+    friends: activeFriends,
+    rooms: publicRooms
+  });
+
+  for (const [, p] of players) {
+    if (p.ws.readyState === WebSocket.OPEN) {
+      p.ws.send(payload);
+    }
+  }
+}
+
+function broadcastToRoom(roomId, data, excludePlayerId = null) {
+  const room = rooms.get(roomId);
+  if (!room) return;
+  const payload = JSON.stringify(data);
+  for (const pid of room.players) {
+    if (pid === excludePlayerId) continue;
+    const target = players.get(pid);
+    if (target && target.ws.readyState === WebSocket.OPEN) {
+      target.ws.send(payload);
+    }
+  }
+}
+
+function leaveCurrentRoom(player) {
+  if (!player || !player.roomId) return;
+  const room = rooms.get(player.roomId);
+  if (room) {
+    room.players.delete(player.id);
+    broadcastToRoom(room.id, {
+      type: "player_left",
+      playerId: player.id
+    });
+    if (room.players.size === 0) {
+      rooms.delete(room.id);
+    }
+  }
+  player.roomId = null;
+}
+
+wss.on("connection", (ws) => {
+  const playerId = "P_" + Math.random().toString(36).substring(2, 9).toUpperCase();
+  const player = {
+    id: playerId,
+    name: "Player_" + playerId.slice(-4),
+    ws,
+    roomId: null
+  };
+  players.set(playerId, player);
+
+  ws.send(JSON.stringify({
+    type: "welcome",
+    playerId: player.id,
+    name: player.name
+  }));
+
+  broadcastLobbyState();
+
+  ws.on("message", (raw) => {
+    let msg;
+    try {
+      msg = JSON.parse(raw.toString());
+    } catch {
+      return;
+    }
+
+    if (msg.type === "set_name") {
+      const cleanName = String(msg.name || "").trim().slice(0, 18);
+      if (cleanName) {
+        player.name = cleanName;
+        broadcastLobbyState();
+      }
+    }
+
+    else if (msg.type === "create_room") {
+      leaveCurrentRoom(player);
+      const roomId = "RM_" + Math.random().toString(36).substring(2, 8).toUpperCase();
+      const maxPlayers = Math.min(20, Math.max(2, Number(msg.maxPlayers) || 6));
+      const roomName = String(msg.roomName || `${player.name}'s Server`).trim().slice(0, 26);
+
+      const room = {
+        id: roomId,
+        name: roomName,
+        maxPlayers,
+        hostId: player.id,
+        hostName: player.name,
+        players: new Set([player.id]),
+        blocks: new Map()
+      };
+
+      rooms.set(roomId, room);
+      player.roomId = roomId;
+
+      ws.send(JSON.stringify({
+        type: "room_joined",
+        room: {
+          id: room.id,
+          name: room.name,
+          maxPlayers: room.maxPlayers,
+          blocks: []
+        }
+      }));
+
+      broadcastLobbyState();
+    }
+
+    else if (msg.type === "join_room") {
+      const room = rooms.get(msg.roomId);
+      if (!room) {
+        ws.send(JSON.stringify({ type: "error", message: "Room not found" }));
+        return;
+      }
+      if (room.players.size >= room.maxPlayers) {
+        ws.send(JSON.stringify({ type: "error", message: "Room is full" }));
+        return;
+      }
+
+      leaveCurrentRoom(player);
+      room.players.add(player.id);
+      player.roomId = room.id;
+
+      ws.send(JSON.stringify({
+        type: "room_joined",
+        room: {
+          id: room.id,
+          name: room.name,
+          maxPlayers: room.maxPlayers,
+          blocks: Array.from(room.blocks.values())
+        }
+      }));
+
+      broadcastToRoom(room.id, {
+        type: "player_joined",
+        player: { id: player.id, name: player.name }
+      }, player.id);
+
+      broadcastLobbyState();
+    }
+
+    else if (msg.type === "leave_room") {
+      leaveCurrentRoom(player);
+      broadcastLobbyState();
+    }
+
+    else if (msg.type === "player_state") {
+      if (!player.roomId) return;
+      broadcastToRoom(player.roomId, {
+        type: "player_state",
+        playerId: player.id,
+        name: player.name,
+        x: msg.x,
+        y: msg.y,
+        z: msg.z,
+        yaw: msg.yaw,
+        pitch: msg.pitch,
+        holding: msg.holding || null
+      }, player.id);
+    }
+
+    else if (msg.type === "block_place") {
+      if (!player.roomId) return;
+      const room = rooms.get(player.roomId);
+      if (!room) return;
+      const blockData = {
+        key: msg.key,
+        itemId: msg.itemId,
+        gx: msg.gx,
+        gy: msg.gy,
+        gz: msg.gz,
+        yaw: msg.yaw || 0
+      };
+      room.blocks.set(msg.key, blockData);
+      broadcastToRoom(player.roomId, {
+        type: "block_place",
+        block: blockData
+      }, player.id);
+    }
+
+    else if (msg.type === "block_remove") {
+      if (!player.roomId) return;
+      const room = rooms.get(player.roomId);
+      if (!room) return;
+      room.blocks.delete(msg.key);
+      broadcastToRoom(player.roomId, {
+        type: "block_remove",
+        key: msg.key
+      }, player.id);
+    }
+  });
+
+  ws.on("close", () => {
+    leaveCurrentRoom(player);
+    players.delete(playerId);
+    broadcastLobbyState();
+  });
+});
+
+server.listen(PORT, () => {
+  console.log("Hidden relay server running on port " + PORT);
+});
