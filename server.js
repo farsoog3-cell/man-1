@@ -3,7 +3,7 @@ const WebSocket = require("ws");
 
 const PORT = process.env.PORT || 3000;
 
-// خادم HTTP مخفي (لا يعرض أي واجهة)
+// خادم HTTP مخفي
 const server = http.createServer((req, res) => {
   res.writeHead(200, {
     "Content-Type": "application/json",
@@ -14,8 +14,7 @@ const server = http.createServer((req, res) => {
 
 const wss = new WebSocket.Server({ server });
 
-// تخزين اللاعبين المتصلين والغرف
-const players = new Map(); // id -> { id, name, ws, roomId }
+const players = new Map(); // playerId -> { id, name, ws, roomId }
 const rooms = new Map();   // roomId -> { id, name, maxPlayers, hostId, hostName, players: Set<id>, blocks: Map<key, blockData> }
 
 function broadcastLobbyState() {
@@ -115,9 +114,7 @@ wss.on("connection", (ws) => {
         player.name = cleanName;
         broadcastLobbyState();
       }
-    }
-
-    else if (msg.type === "create_room") {
+    } else if (msg.type === "create_room") {
       leaveCurrentRoom(player);
       const roomId = "RM_" + Math.random().toString(36).substring(2, 8).toUpperCase();
       const maxPlayers = Math.min(20, Math.max(2, Number(msg.maxPlayers) || 6));
@@ -147,9 +144,7 @@ wss.on("connection", (ws) => {
       }));
 
       broadcastLobbyState();
-    }
-
-    else if (msg.type === "join_room") {
+    } else if (msg.type === "join_room") {
       const room = rooms.get(msg.roomId);
       if (!room) {
         ws.send(JSON.stringify({ type: "error", message: "Room not found" }));
@@ -180,14 +175,10 @@ wss.on("connection", (ws) => {
       }, player.id);
 
       broadcastLobbyState();
-    }
-
-    else if (msg.type === "leave_room") {
+    } else if (msg.type === "leave_room") {
       leaveCurrentRoom(player);
       broadcastLobbyState();
-    }
-
-    else if (msg.type === "player_state") {
+    } else if (msg.type === "player_state") {
       if (!player.roomId) return;
       broadcastToRoom(player.roomId, {
         type: "player_state",
@@ -200,9 +191,7 @@ wss.on("connection", (ws) => {
         pitch: msg.pitch,
         holding: msg.holding || null
       }, player.id);
-    }
-
-    else if (msg.type === "block_place") {
+    } else if (msg.type === "block_place") {
       if (!player.roomId) return;
       const room = rooms.get(player.roomId);
       if (!room) return;
@@ -219,9 +208,7 @@ wss.on("connection", (ws) => {
         type: "block_place",
         block: blockData
       }, player.id);
-    }
-
-    else if (msg.type === "block_remove") {
+    } else if (msg.type === "block_remove") {
       if (!player.roomId) return;
       const room = rooms.get(player.roomId);
       if (!room) return;
@@ -231,6 +218,12 @@ wss.on("connection", (ws) => {
         key: msg.key
       }, player.id);
     }
+  });
+
+  ws.on("error", () => {
+    leaveCurrentRoom(player);
+    players.delete(playerId);
+    broadcastLobbyState();
   });
 
   ws.on("close", () => {
