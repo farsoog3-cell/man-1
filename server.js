@@ -1,401 +1,56 @@
-const express = require('express');
-const http = require('http');
-const { Server } = require('socket.io');
-const crypto = require('crypto');
+'use strict';
+const express=require('express');
+const http=require('http');
+const fs=require('fs');
+const path=require('path');
+const crypto=require('crypto');
+const {Server}=require('socket.io');
+const app=express();
+app.use(express.json({limit:'2mb'}));
+app.get('/',(_q,r)=>r.json({ok:true,service:'MinBlo persistent worlds',version:'1.0.0'}));
+const DATA_DIR=process.env.DATA_DIR||path.join(__dirname,'data');
+const DATA_FILE=path.join(DATA_DIR,'worlds.json');
+fs.mkdirSync(DATA_DIR,{recursive:true});
+function loadDB(){try{return JSON.parse(fs.readFileSync(DATA_FILE,'utf8'));}catch{return {worlds:{},profiles:{},friends:{},invites:{}};}}
+let db=loadDB();
+function saveDB(){const tmp=DATA_FILE+'.tmp';fs.writeFileSync(tmp,JSON.stringify(db));fs.renameSync(tmp,DATA_FILE);}
+const server=http.createServer(app);
+const io=new Server(server,{cors:{origin:process.env.ALLOWED_ORIGIN?process.env.ALLOWED_ORIGIN.split(','):'*',methods:['GET','POST']},pingInterval:25000,pingTimeout:20000,maxHttpBufferSize:2e6});
+const online=new Map(); // playerId -> socketId
+const socketIdentity=new Map();
+const socketWorld=new Map();
+const clean=(v,n=32)=>String(v??'').replace(/[<>\u0000-\u001f]/g,'').trim().slice(0,n);
+const uid=()=>crypto.randomUUID();
+function profileFor(id){return db.profiles[id]||{playerId:id,name:'Player',color:'#2784d8'};}
+function isOnline(id){return online.has(id);}
+function publicWorld(w){return {id:w.id,name:w.name,ownerId:w.ownerId,ownerName:w.ownerName,capacity:w.capacity,count:Object.keys(w.players).length,active:Object.keys(w.players).length>0,settings:w.settings,players:Object.values(w.players).map(p=>({playerId:p.playerId,name:p.name,color:p.color,x:p.x||0,y:p.y||0,z:p.z||0,yaw:p.yaw||0})),blocks:w.blocks};}
+function worldList(){return Object.values(db.worlds).map(w=>({id:w.id,name:w.name,ownerId:w.ownerId,ownerName:w.ownerName,capacity:w.capacity,count:Object.keys(w.players).length,active:Object.keys(w.players).length>0,settings:w.settings})).sort((a,b)=>Number(b.active)-Number(a.active));}
+function roomPlayers(w){return Object.values(w.players).map(p=>({playerId:p.playerId,name:p.name,color:p.color}));}
+function broadcastWorldList(){io.emit('world:list',worldList());}
+function broadcastFriendsLists(){for(const [pid,sid] of online){const s=io.sockets.sockets.get(sid);if(s)s.emit('friends:list',friendOnlineList(pid));}}
+function emitPlayers(w){io.to(w.id).emit('world:players',{worldId:w.id,players:roomPlayers(w)});broadcastWorldList();}
+function leaveWorld(socket){const wid=socketWorld.get(socket.id);if(!wid)return;const w=db.worlds[wid];if(w){const pid=socketIdentity.get(socket.id);if(pid&&w.players[pid])delete w.players[pid];socket.leave(wid);io.to(wid).emit('player:left',{playerId:pid});emitPlayers(w);saveDB();}socketWorld.delete(socket.id);}
+function addToWorld(socket,w,p){const pid=p.playerId;if(Object.keys(w.players).length>=w.capacity&&!w.players[pid])return {ok:false,error:'World is full.'};const prof=profileFor(pid);w.players[pid]={playerId:pid,name:clean(prof.name||p.name||'Player',18),color:clean(prof.color||p.color||'#2784d8',16),x:0,y:0,z:0,yaw:0};socket.join(w.id);socketWorld.set(socket.id,w.id);socketIdentity.set(socket.id,pid);return {ok:true,world:publicWorld(w),owner:w.ownerId===pid};}
+function friendSet(id){return db.friends[id]||(db.friends[id]=[]);}
+function friendOnlineList(id){return friendSet(id).map(fid=>({...profileFor(fid),online:isOnline(fid)}));}
+app.get('/health',(_q,r)=>r.json({ok:true,worlds:Object.keys(db.worlds).length,onlinePlayers:online.size}));
 
-const app = express();
-app.use(express.json());
-app.get('/', (_req, res) => res.json({ ok: true, service: 'MAIN LINE online server', maxPlayersPerRoom: 5 }));
-app.get('/health', (_req, res) => res.json({ ok: true, rooms: rooms.size }));
-const server = http.createServer(app);
-const io = new Server(server, {
-  cors: { origin: process.env.ALLOWED_ORIGIN ? process.env.ALLOWED_ORIGIN.split(',') : '*', methods: ['GET', 'POST'] },
-  pingInterval: 25000,
-  pingTimeout: 20000,
-  maxHttpBufferSize: 1e5
+io.on('connection',socket=>{
+ socket.on('profile:set',(data={})=>{const id=clean(data.playerId,80);if(!id)return;const prev=profileFor(id);db.profiles[id]={playerId:id,name:clean(data.name||prev.name,18)||'Player',color:/^#[0-9a-fA-F]{6}$/.test(data.color)?data.color:'#2784d8'};online.set(id,socket.id);socketIdentity.set(socket.id,id);saveDB();socket.emit('friends:list',friendOnlineList(id));for(const inv of Object.values(db.invites))if(inv.toPlayerId===id)socket.emit('invite:received',inv);broadcastWorldList();broadcastFriendsLists();});
+ socket.on('world:list',()=>socket.emit('world:list',worldList()));
+ socket.on('world:create',(data={},ack=()=>{})=>{const pid=clean(data.playerId,80);if(!pid||socketIdentity.get(socket.id)!==pid)return ack({ok:false,error:'Set your profile first.'});leaveWorld(socket);const settings=data.settings||{};const cap=Math.max(2,Math.min(16,Number(settings.capacity)||4));const id=uid();const prof=profileFor(pid);const w={id,name:clean(settings.name||'My World',32)||'My World',ownerId:pid,ownerName:prof.name,capacity:cap,settings:{village:settings.village!==false,weather:['clear','cloudy','rain','fog'].includes(settings.weather)?settings.weather:'clear',time:settings.time==='night'?'night':'day',groundColor:/^#[0-9a-fA-F]{6}$/.test(settings.groundColor)?settings.groundColor:'#687c45'},players:{},blocks:[],createdAt:Date.now(),updatedAt:Date.now()};db.worlds[id]=w;const result=addToWorld(socket,w,{playerId:pid});saveDB();ack({ok:true,world:publicWorld(w)});emitPlayers(w);});
+ socket.on('world:join',(data={},ack=()=>{})=>{const pid=clean(data.playerId,80),w=db.worlds[clean(data.worldId,80)];if(!w)return ack({ok:false,error:'World not found.'});if(socketIdentity.get(socket.id)!==pid)return ack({ok:false,error:'Set your profile first.'});leaveWorld(socket);const res=addToWorld(socket,w,{playerId:pid});if(!res.ok)return ack(res);saveDB();ack(res);socket.emit('world:state',{worldId:w.id,blocks:w.blocks,settings:w.settings,players:roomPlayers(w)});emitPlayers(w);});
+ socket.on('world:delete',(data={},ack=()=>{})=>{const w=db.worlds[clean(data.worldId,80)],pid=socketIdentity.get(socket.id);if(!w||w.ownerId!==pid)return ack({ok:false,error:'Only the owner can delete this world.'});for(const p of Object.keys(w.players)){const sid=online.get(p);if(sid){io.to(sid).emit('world:deleted');const s=io.sockets.sockets.get(sid);if(s){s.leave(w.id);socketWorld.delete(sid);}}}delete db.worlds[w.id];saveDB();ack({ok:true});broadcastWorldList();});
+ socket.on('world:settings',(data={})=>{const w=db.worlds[clean(data.worldId,80)],pid=socketIdentity.get(socket.id);if(!w||w.ownerId!==pid)return socket.emit('world:error','Only the world owner can change settings.');const s=data.settings||{};if(typeof s.village==='boolean')w.settings.village=s.village;if(['clear','cloudy','rain','fog'].includes(s.weather))w.settings.weather=s.weather;if(['day','night'].includes(s.time))w.settings.time=s.time;if(/^#[0-9a-fA-F]{6}$/.test(s.groundColor))w.settings.groundColor=s.groundColor;w.updatedAt=Date.now();saveDB();io.to(w.id).emit('world:settings',{worldId:w.id,settings:w.settings});});
+ socket.on('block:place',(b={})=>{const wid=socketWorld.get(socket.id),w=db.worlds[wid];if(!w||b.worldId!==wid)return;const itemId=clean(b.itemId,40),key=clean(b.key,80);if(!itemId||!key||w.blocks.some(x=>x.key===key))return;const n=v=>Number.isFinite(Number(v))?Math.max(-500,Math.min(500,Number(v))):0;const block={itemId,key,x:n(b.x),y:n(b.y),z:n(b.z)};w.blocks.push(block);w.updatedAt=Date.now();saveDB();socket.to(wid).emit('block:placed',{worldId:wid,...block});});
+ socket.on('block:remove',(b={})=>{const wid=socketWorld.get(socket.id),w=db.worlds[wid];if(!w||b.worldId!==wid)return;const key=clean(b.key,80);const i=w.blocks.findIndex(x=>x.key===key);if(i<0)return;w.blocks.splice(i,1);w.updatedAt=Date.now();saveDB();socket.to(wid).emit('block:removed',{worldId:wid,key});});
+ socket.on('player:move',(p={})=>{const wid=socketWorld.get(socket.id),w=db.worlds[wid],pid=socketIdentity.get(socket.id);if(!w||!pid||p.worldId!==wid)return;const n=v=>Number.isFinite(Number(v))?Math.max(-500,Math.min(500,Number(v))):0;const pl=w.players[pid];if(!pl)return;pl.x=n(p.x);pl.y=n(p.y);pl.z=n(p.z);pl.yaw=n(p.yaw);socket.to(wid).volatile.emit('player:move',{worldId:wid,playerId:pid,name:pl.name,color:pl.color,x:pl.x,y:pl.y,z:pl.z,yaw:pl.yaw});});
+ socket.on('world:kick',(data={})=>{const w=db.worlds[clean(data.worldId,80)],pid=socketIdentity.get(socket.id),target=clean(data.targetPlayerId,80);if(!w||w.ownerId!==pid||!w.players[target]||target===pid)return;const sid=online.get(target);if(sid){io.to(sid).emit('world:kicked');const s=io.sockets.sockets.get(sid);if(s){s.leave(w.id);socketWorld.delete(sid);}}delete w.players[target];saveDB();io.to(w.id).emit('player:left',{playerId:target});emitPlayers(w);});
+ socket.on('friends:search',(d={})=>{const pid=socketIdentity.get(socket.id),q=clean(d.query,30).toLowerCase();if(!pid)return;const results=Object.values(db.profiles).filter(p=>p.playerId!==pid&&p.name.toLowerCase().includes(q)).slice(0,20).map(p=>({...p,online:isOnline(p.playerId),alreadyFriend:friendSet(pid).includes(p.playerId)}));socket.emit('friends:results',results);});
+ socket.on('friends:add',(d={},ack=()=>{})=>{const pid=socketIdentity.get(socket.id),target=clean(d.targetPlayerId,80);if(!pid||!db.profiles[target]||target===pid)return ack({ok:false,error:'Player not found.'});const a=friendSet(pid),b=friendSet(target);if(!a.includes(target))a.push(target);if(!b.includes(pid))b.push(pid);saveDB();io.to(online.get(pid)||'').emit('friends:list',friendOnlineList(pid));const sid=online.get(target);if(sid)io.to(sid).emit('friends:list',friendOnlineList(target));ack({ok:true});});
+ socket.on('friends:list',()=>{const pid=socketIdentity.get(socket.id);if(pid)socket.emit('friends:list',friendOnlineList(pid));});
+ socket.on('invite:send',(d={})=>{const pid=socketIdentity.get(socket.id),target=clean(d.toPlayerId,80),w=db.worlds[clean(d.worldId,80)];if(!pid||!w||socketWorld.get(socket.id)!==w.id||!friendSet(pid).includes(target))return socket.emit('world:error','Add this player as a friend before inviting.');const invite={id:uid(),fromPlayerId:pid,fromName:profileFor(pid).name,toPlayerId:target,worldId:w.id,worldName:w.name,createdAt:Date.now()};db.invites[invite.id]=invite;saveDB();const sid=online.get(target);if(sid)io.to(sid).emit('invite:received',invite);});
+ socket.on('invite:answer',(d={},ack=()=>{})=>{const inv=db.invites[clean(d.inviteId,80)],pid=socketIdentity.get(socket.id);if(!inv||inv.toPlayerId!==pid)return ack({ok:false,error:'Invitation expired.'});delete db.invites[inv.id];saveDB();if(!d.accept)return ack({ok:true,declined:true});const w=db.worlds[inv.worldId];if(!w)return ack({ok:false,error:'World no longer exists.'});leaveWorld(socket);const res=addToWorld(socket,w,{playerId:pid});if(!res.ok)return ack(res);saveDB();ack(res);socket.emit('world:state',{worldId:w.id,blocks:w.blocks,settings:w.settings,players:roomPlayers(w)});emitPlayers(w);});
+ socket.on('disconnect',()=>{const pid=socketIdentity.get(socket.id),wid=socketWorld.get(socket.id),w=wid&&db.worlds[wid];if(w&&w.ownerId===pid){for(const otherId of Object.keys(w.players)){const sid=online.get(otherId);if(sid&&sid!==socket.id){io.to(sid).emit('world:owner-left');const other=io.sockets.sockets.get(sid);if(other){other.leave(w.id);socketWorld.delete(sid);}}io.to(w.id).emit('player:left',{playerId:otherId});}w.players={};socketWorld.delete(socket.id);saveDB();}else leaveWorld(socket);if(pid&&online.get(pid)===socket.id)online.delete(pid);socketIdentity.delete(socket.id);broadcastWorldList();broadcastFriendsLists();});
 });
-
-const MODES = { '1v1': { capacity: 2, blue: 1 }, '2v2': { capacity: 4, blue: 2 }, '2v3': { capacity: 5, blue: 2 } };
-const rooms = new Map();
-const socketRoom = new Map();
-const now = () => Date.now();
-const safeName = (v, fallback) => String(v || fallback).replace(/[<>\u0000-\u001f]/g, '').trim().slice(0, 18) || fallback;
-const safeRoomName = v => String(v || 'غرفة معركة').replace(/[<>\u0000-\u001f]/g, '').trim().slice(0, 24) || 'غرفة معركة';
-
-function publicRoom(r) {
-  return { id: r.id, name: r.name, mode: r.mode, capacity: r.capacity, count: r.players.size, inMatch: r.inMatch,
-    hostId: r.hostId, players: [...r.players.values()].map(p => ({ id: p.id, name: p.name, team: p.team, ready: p.ready })) };
-}
-
-// Each room owns one authoritative world. Clients render this state locally.
-function worldSnapshot(r) {
-  return {
-    roomId: r.id,
-    revision: r.revision || 0,
-    players: [...r.players.values()].map(p => ({
-      id:p.id, name:p.name, team:p.team, x:p.x, y:p.y, z:p.z, yaw:p.yaw,
-      hp:p.hp, dead:p.dead, action:p.action, weapon:p.weapon
-    })),
-    builds: r.builds.map(b => ({ ...b })),
-    nuclearPlatform: r.nuclearPlatform ? { ...r.nuclearPlatform } : null,
-    // Persistent world effects let late visitors reconstruct the same battlefield.
-    lastNuclearLaunch: r.lastNuclearLaunch ? { ...r.lastNuclearLaunch, target: { ...r.lastNuclearLaunch.target }, platform: { ...r.lastNuclearLaunch.platform } } : null,
-    nuclearDetonation: r.nuclearDetonation ? { ...r.nuclearDetonation, target: { ...r.nuclearDetonation.target } } : null,
-    explosions: (r.explosions || []).map(e => ({ ...e })),
-    projectiles: (r.projectiles || []).filter(q => now() - q.at < 3000).map(q => ({ ...q, origin: { ...q.origin }, direction: { ...q.direction } })),
-    environmentEvents: (r.environmentEvents || []).map(e => ({ ...e, position: e.position ? { ...e.position } : undefined })),
-    score: { blue:r.blue, red:r.red }
-  };
-}
-function sendWorldState(socket, r) {
-  if (!socket || !r) return;
-  socket.emit('world:state', worldSnapshot(r));
-}
-function broadcastWorldState(r) {
-  if (!r) return;
-  r.revision = (r.revision || 0) + 1;
-  io.to(r.id).emit('world:state', worldSnapshot(r));
-}
-function broadcastRooms() { io.emit('rooms:list', [...rooms.values()].map(publicRoom).filter(r => r.count > 0)); }
-function broadcastRoom(r) { io.to(r.id).emit('room:update', publicRoom(r)); broadcastRooms(); }
-function getRoom(socket, roomId) {
-  const id = socketRoom.get(socket.id);
-  if (!id || id !== roomId) return null;
-  return rooms.get(id) || null;
-}
-function assignTeam(r, index) { return index < MODES[r.mode].blue ? 'blue' : 'red'; }
-function spawnFor(p) { return p.team === 'blue' ? { x: (p.slot % 2) * 3 - 1.5, y: 0, z: 20 + Math.floor(p.slot / 2) * 3 } : { x: (p.slot % 2) * 3 - 1.5, y: 0, z: -20 - Math.floor((p.slot - MODES[p.mode].blue) / 2) * 3 }; }
-function removePlayer(socket, roomId) {
-  const r = rooms.get(roomId); if (!r) return;
-  const wasHost = r.hostId === socket.id;
-  r.players.delete(socket.id); socketRoom.delete(socket.id); socket.leave(roomId);
-  io.to(roomId).emit('player:left', { id: socket.id });
-  if (!r.players.size) { clearInterval(r.snapshotTimer); clearTimeout(r.nuclearDetonationTimer); rooms.delete(roomId); }
-  else {
-    if (wasHost) r.hostId = r.players.keys().next().value;
-    // A visitor leaving must not destroy or reset the shared world for everyone else.
-    broadcastRoom(r);
-  }
-  broadcastRooms();
-}
-function finishIfNeeded(r) {
-  if (r.blue < 40 && r.red < 40) return;
-  r.inMatch = false;
-  const winner = r.blue >= 40 ? 'blue' : 'red';
-  io.to(r.id).emit('match:end', { winner, blue: r.blue, red: r.red });
-  broadcastRoom(r);
-}
-
-io.on('connection', socket => {
-  socket.emit('rooms:list', [...rooms.values()].map(publicRoom).filter(r => r.players.size));
-  socket.on('rooms:list', () => broadcastRooms());
-
-  socket.on('room:create', data => {
-    const mode = MODES[data?.mode] ? data.mode : '1v1';
-    const id = crypto.randomBytes(4).toString('hex').toUpperCase();
-    const r = { id, name: safeRoomName(data?.roomName), mode, capacity: MODES[mode].capacity, hostId: socket.id,
-      players: new Map(), builds: [], nuclearPlatform: null, lastNuclearLaunch: null, nuclearDetonation: null,
-      nuclearDetonationTimer: null, explosions: [], projectiles: [], environmentEvents: [], inMatch: false, blue: 0, red: 0, revision: 1, snapshotTimer: null };
-    rooms.set(id, r); socket.join(id); socketRoom.set(socket.id, id);
-    const p = { id: socket.id, name: safeName(data?.name, 'جندي'), team: 'blue', slot: 0, mode, ready: false,
-      x: 0, y: 0, z: 20, yaw: 0, hp: 100, dead: false, lastShot: 0, lastMove: 0, action: 'idle', weapon: 'rifle' };
-    r.players.set(socket.id, p);
-    socket.emit('room:joined', { room: publicRoom(r), player: { id: p.id } });
-    broadcastRoom(r);
-  });
-
-  socket.on('room:join', data => {
-    const r = rooms.get(String(data?.roomId || '').toUpperCase());
-    if (!r) return socket.emit('room:error', { message: 'الغرفة غير موجودة' });
-    if (r.players.size >= r.capacity || r.players.size >= 5) return socket.emit('room:error', { message: 'الغرفة مكتملة — الحد الأقصى 5 لاعبين' });
-    if (socketRoom.has(socket.id)) removePlayer(socket, socketRoom.get(socket.id));
-    const slot = r.players.size, team = assignTeam(r, slot);
-    const p = { id: socket.id, name: safeName(data?.name, 'جندي'), team, slot, mode: r.mode, ready: false,
-      x: team === 'blue' ? 0 : 0, y: 0, z: team === 'blue' ? 20 : -20, yaw: team === 'blue' ? Math.PI : 0,
-      hp: 100, dead: false, lastShot: 0, lastMove: 0, action: 'idle', weapon: 'rifle' };
-    r.players.set(socket.id, p); socket.join(r.id); socketRoom.set(socket.id, r.id);
-    socket.emit('room:joined', { room: publicRoom(r), player: { id: p.id } });
-    if (r.inMatch) {
-      const spawn = spawnFor({ ...p, mode:r.mode });
-      Object.assign(p, spawn);
-      p.yaw = p.team === 'blue' ? Math.PI : 0;
-      socket.emit('world:enter', worldSnapshot(r));
-      // A visitor and every existing player receive the same canonical roster.
-      io.to(r.id).emit('player:joined-world', { id:p.id, name:p.name, team:p.team, x:p.x, y:p.y, z:p.z, yaw:p.yaw, hp:p.hp, dead:p.dead, action:p.action, weapon:p.weapon });
-      broadcastWorldState(r);
-    }
-    broadcastRoom(r);
-  });
-
-  socket.on('room:ready', data => {
-    const r = getRoom(socket, data?.roomId); if (!r || r.inMatch) return;
-    const p = r.players.get(socket.id); p.ready = !!data?.ready; broadcastRoom(r);
-  });
-  socket.on('room:leave', data => { const id = socketRoom.get(socket.id); if (id) removePlayer(socket, id); });
-
-  // A client can request the canonical room state at any time (e.g. after
-  // loading slowly or missing a join/update packet). The server is the source of truth.
-  socket.on('world:resync', data => {
-    const r = getRoom(socket, data?.roomId);
-    if (!r || !r.inMatch) return;
-    sendWorldState(socket, r);
-  });
-
-  socket.on('match:start', data => {
-    const r = getRoom(socket, data?.roomId); if (!r || r.inMatch) return;
-    if (r.hostId !== socket.id) return socket.emit('room:error', { message: 'المضيف فقط يستطيع بدء المعركة' });
-    if (r.players.size !== r.capacity) return socket.emit('room:error', { message: `يجب اكتمال الغرفة (${r.capacity} لاعبين)` });
-    if ([...r.players.values()].some(p => !p.ready)) return socket.emit('room:error', { message: 'يجب أن يكون جميع اللاعبين جاهزين' });
-    r.inMatch = true; r.blue = 0; r.red = 0; r.revision=(r.revision||0)+1;
-    let i = 0;
-    for (const p of r.players.values()) {
-      p.slot = i++; p.hp = 100; p.dead = false;
-      const spawn = spawnFor({ ...p, mode: r.mode }); Object.assign(p, spawn);
-      p.yaw = p.team === 'blue' ? Math.PI : 0;
-    }
-    io.to(r.id).emit('match:start', worldSnapshot(r));
-    clearInterval(r.snapshotTimer);
-    let worldSyncTick = 0;
-    r.snapshotTimer = setInterval(() => {
-      if (!r.inMatch) return;
-      const players = [...r.players.values()].map(p => ({ id: p.id, name: p.name, team: p.team, x: p.x, y: p.y, z: p.z, yaw: p.yaw, hp: p.hp, dead: p.dead, action: p.action, weapon: p.weapon }));
-      r.projectiles=(r.projectiles||[]).filter(q=>now()-q.at<3000);
-      io.to(r.id).emit('players:snapshot', players);
-      // Full canonical state every second repairs missed build/effect packets without
-      // flooding mobile clients with the complete structure list on every movement tick.
-      if (++worldSyncTick >= 20) { worldSyncTick = 0; io.to(r.id).emit('world:state', worldSnapshot(r)); }
-    }, 50);
-    broadcastRoom(r);
-  });
-
-  socket.on('player:move', data => {
-    const r = getRoom(socket, data?.roomId); if (!r || !r.inMatch) return;
-    const p = r.players.get(socket.id); if (!p || p.dead) return;
-    const t = now(); if (t - p.lastMove < 35) return; p.lastMove = t;
-    const nx = Number(data.x), ny = Number(data.y), nz = Number(data.z), yaw = Number(data.yaw);
-    if (![nx,ny,nz,yaw].every(Number.isFinite)) return;
-    const dt = Math.min(.25, Math.max(.035, (t - (p.lastAcceptedMove || t - 50))/1000));
-    const dist = Math.hypot(nx-p.x, nz-p.z);
-    if (dist > 22 * dt + 2.5) return;
-    let safeX = Math.max(-1000, Math.min(1000, nx));
-    let safeZ = Math.max(-1000, Math.min(1000, nz));
-    // Server-side horizontal soldier collision: keep every player capsule separated.
-    // The client also performs local blocking for immediate touch-control feedback.
-    const playerRadius = 1.05;
-    for (const other of r.players.values()) {
-      if (other.id === p.id || other.dead) continue;
-      const dx = safeX - other.x, dz = safeZ - other.z;
-      const d = Math.hypot(dx, dz);
-      if (d < playerRadius) {
-        const nxSafe = d > 0.001 ? dx / d : Math.sin(yaw || 0);
-        const nzSafe = d > 0.001 ? dz / d : Math.cos(yaw || 0);
-        safeX = other.x + nxSafe * playerRadius;
-        safeZ = other.z + nzSafe * playerRadius;
-      }
-    }
-    p.x = Math.max(-1000, Math.min(1000, safeX));
-    p.y = Math.max(-20, Math.min(100, ny));
-    p.z = Math.max(-1000, Math.min(1000, safeZ));
-    p.yaw = yaw; p.lastAcceptedMove = t;
-  });
-
-  socket.on('player:shoot', data => {
-    const r = getRoom(socket, data?.roomId); if (!r || !r.inMatch) return;
-    const shooter = r.players.get(socket.id); if (!shooter || shooter.dead) return;
-    const t = now(), weapon = data.weapon === 'rpg' ? 'rpg' : 'rifle';
-    const cooldown = weapon === 'rpg' ? 650 : 115;
-    if (t - shooter.lastShot < cooldown) return; shooter.lastShot = t;
-    let ox=Number(data.ox), oy=Number(data.oy), oz=Number(data.oz), dx=Number(data.dx), dy=Number(data.dy), dz=Number(data.dz);
-    if (![ox,oy,oz,dx,dy,dz].every(Number.isFinite)) return;
-    const len=Math.hypot(dx,dy,dz); if(len<.5||len>1.5) return; dx/=len;dy/=len;dz/=len;
-    // Accept only a firing origin close to the shooter's authoritative position.
-    if(Math.hypot(ox-shooter.x, oz-shooter.z)>9 || Math.abs(oy-(shooter.y+1.0))>8) return;
-    shooter.weapon = weapon;
-    shooter.action = 'fire';
-    const shotEvent={id:shooter.id,weapon,ox,oy,oz,dx,dy,dz,at:t};
-    if(weapon==='rpg'){
-      shotEvent.shotId=crypto.randomBytes(6).toString('hex');
-      r.projectiles.push({shotId:shotEvent.shotId,ownerId:shooter.id,weapon:'rpg',origin:{x:ox,y:oy,z:oz},direction:{x:dx,y:dy,z:dz},at:t});
-      if(r.projectiles.length>40)r.projectiles.shift();
-    }
-    socket.to(r.id).emit('player:weapon',{id:shooter.id,weapon,action:'fire'});
-    socket.to(r.id).emit('player:action',{id:shooter.id,action:'fire',weapon});
-    socket.to(r.id).emit('player:shot',shotEvent);
-    setTimeout(() => {
-      if (r.players.get(shooter.id) === shooter && shooter.action === 'fire') {
-        shooter.action = 'idle';
-        io.to(r.id).emit('player:action',{id:shooter.id,action:'idle',weapon:shooter.weapon});
-      }
-    }, 180);
-    let best=null, bestAlong=weapon==='rpg'?115:90;
-    for(const target of r.players.values()){
-      if(target.id===shooter.id||target.team===shooter.team||target.dead) continue;
-      const tx=target.x-ox, ty=(target.y+1.0)-oy, tz=target.z-oz;
-      const along=tx*dx+ty*dy+tz*dz; if(along<0||along>bestAlong) continue;
-      const px=tx-along*dx, py=ty-along*dy, pz=tz-along*dz;
-      const radius=weapon==='rpg'?3.0:1.25;
-      if(px*px+py*py+pz*pz<=radius*radius){best=target;bestAlong=along;}
-    }
-    if(!best) return;
-    const damage=weapon==='rpg'?100:35;
-    best.hp=Math.max(0,best.hp-damage);
-    io.to(r.id).emit('player:hit',{targetId:best.id,damage,from:shooter.id,weapon});
-    if(best.hp<=0&&!best.dead){
-      best.dead=true;
-      if(shooter.team==='blue')r.blue++;else r.red++;
-      io.to(r.id).emit('score:update',{blue:r.blue,red:r.red});
-      io.to(r.id).emit('player:killed',{killerId:shooter.id,targetId:best.id,killerTeam:shooter.team});
-      finishIfNeeded(r);
-    }
-  });
-
-  socket.on('player:weapon', data => {
-    const r = getRoom(socket, data?.roomId); if (!r || !r.inMatch) return;
-    const p = r.players.get(socket.id); if (!p || p.dead) return;
-    const weapon = data?.weapon === 'rpg' ? 'rpg' : data?.weapon === 'rifle' ? 'rifle' : null;
-    if (!weapon) return;
-    p.weapon = weapon;
-    p.action = 'idle';
-    socket.to(r.id).emit('player:weapon', { id:p.id, action:'idle', weapon:p.weapon });
-    socket.to(r.id).emit('player:action', { id:p.id, action:'idle', weapon:p.weapon });
-  });
-
-  socket.on('player:action', data => {
-    const r = getRoom(socket, data?.roomId); if (!r || !r.inMatch) return;
-    const p = r.players.get(socket.id); if (!p || p.dead) return;
-    const action = ['idle','fire','reload','jump','crouch','build','aim'].includes(data?.action) ? data.action : 'idle';
-    const weapon = data?.weapon === 'rpg' ? 'rpg' : data?.weapon === 'rifle' ? 'rifle' : (p.weapon || 'rifle');
-    p.action = action; p.weapon = weapon;
-    socket.to(r.id).emit('player:action', { id: p.id, action, weapon });
-    if (action === 'fire') setTimeout(() => { if (r.players.get(p.id) === p && p.action === 'fire') { p.action = 'idle'; socket.to(r.id).emit('player:action', { id: p.id, action: 'idle', weapon: p.weapon }); } }, 150);
-  });
-
-  socket.on('nuclear:platform', (data, ack) => {
-    const reject = message => { if (typeof ack === 'function') ack({ ok:false, message }); };
-    const r=getRoom(socket,data?.roomId); if(!r||!r.inMatch)return reject('room_not_in_match');
-    const p=r.players.get(socket.id); if(!p||p.dead)return reject('player_unavailable');
-    const x=Number(data.x),y=Number(data.y),z=Number(data.z);
-    if(![x,y,z].every(Number.isFinite)||Math.hypot(x-p.x,z-p.z)>1200||Math.abs(y)>40)return reject('invalid_platform_position');
-    r.nuclearPlatform={x,y,z,ownerId:p.id,placedAt:now()};
-    // The canonical event reaches the owner and every other player in the room.
-    broadcastWorldState(r);
-    io.to(r.id).emit('nuclear:platform',r.nuclearPlatform);
-    if (typeof ack === 'function') ack({ ok:true, platform:{...r.nuclearPlatform} });
-  });
-
-  socket.on('nuclear:launch', data => {
-    const r=getRoom(socket,data?.roomId); if(!r||!r.inMatch)return;
-    const p=r.players.get(socket.id); if(!p||p.dead)return;
-    if(!r.nuclearPlatform&&data?.platform){
-      const px=Number(data.platform.x),py=Number(data.platform.y),pz=Number(data.platform.z);
-      if([px,py,pz].every(Number.isFinite)&&Math.abs(px)<=1000&&Math.abs(pz)<=1000&&Math.abs(py)<=40)
-        r.nuclearPlatform={x:px,y:py,z:pz,ownerId:p.id};
-    }
-    if(!r.nuclearPlatform)return;
-    const x=Number(data?.target?.x),y=Number(data?.target?.y),z=Number(data?.target?.z);
-    if(![x,y,z].every(Number.isFinite)||Math.abs(x)>1000||Math.abs(z)>1000||Math.abs(y)>100)return;
-    const event={ownerId:p.id,target:{x,y,z},platform:{...r.nuclearPlatform},launchId:crypto.randomBytes(6).toString('hex'),at:now()};
-    r.lastNuclearLaunch=event; r.nuclearDetonation=null; r.revision=(r.revision||0)+1;
-    clearTimeout(r.nuclearDetonationTimer);
-    // Missile timing matches the client sequence: opening + ascent + transit + dive.
-    r.nuclearDetonationTimer=setTimeout(()=>{
-      if(rooms.get(r.id)!==r || !r.inMatch || r.lastNuclearLaunch?.launchId!==event.launchId)return;
-      const detonation={launchId:event.launchId,ownerId:event.ownerId,target:{...event.target},at:now()};
-      r.nuclearDetonation=detonation;
-      // Nuclear blast destroys structures in the authoritative room state.
-      r.builds=r.builds.filter(b=>Math.hypot(b.x-x,b.z-z)>24);
-      r.revision=(r.revision||0)+1;
-      io.to(r.id).emit('nuclear:detonate',detonation);
-      broadcastWorldState(r);
-    },6300);
-    // Include the shooter too: clients use this packet as the shared event identity.
-    io.to(r.id).emit('nuclear:launch',event);
-    broadcastWorldState(r);
-  });
-
-  socket.on('world:build', (data, ack) => {
-    const reject = message => { if (typeof ack === 'function') ack({ ok:false, message }); };
-    const r = getRoom(socket, data?.roomId); if (!r || !r.inMatch) return reject('room_not_in_match');
-    const p = r.players.get(socket.id); if (!p || p.dead) return reject('player_unavailable');
-    if (r.builds.length >= 250) return reject('build_limit_reached');
-    const allowed = ['wall','roof','roof_square','door','block','mortar'];
-    const x=Number(data.x), y=Number(data.y), z=Number(data.z), yaw=Number(data.yaw)||0;
-    if (!allowed.includes(data.type) || ![x,y,z,yaw].every(Number.isFinite) || Math.hypot(x-p.x,z-p.z)>35 || Math.abs(y)>40) return reject('invalid_build_position_or_type');
-    if(data.type==='door'){
-      const removed=r.builds.filter(b=>b.type==='wall'&&Math.abs(b.x-x)<0.3&&Math.abs(b.z-z)<0.3).map(b=>b.id);
-      if(removed.length){r.builds=r.builds.filter(b=>!removed.includes(b.id));io.to(r.id).emit('world:remove-build',{ids:removed,type:'wall',x,z});}
-    }
-    const build={ id: crypto.randomBytes(6).toString('hex'), type:data.type, x, y, z, yaw,
-      color:['white','black','navy','sand','red','green','yellow','gray'].includes(data.color)?data.color:'white',
-      shape:['cube','slab','pillar','wide'].includes(data.shape)?data.shape:'cube', owner:p.id };
-    r.builds.push(build); r.revision=(r.revision||0)+1;
-    socket.emit('world:build:accepted',build);
-    socket.to(r.id).emit('world:build',build);
-    if (typeof ack === 'function') ack({ ok:true, build:{...build} });
-  });
-
-  socket.on('world:explosion', data => {
-    const r = getRoom(socket, data?.roomId); if (!r || !r.inMatch) return;
-    const p = r.players.get(socket.id); if (!p || p.dead) return;
-    const x=Number(data.x),y=Number(data.y),z=Number(data.z);
-    if (![x,y,z].every(Number.isFinite) || Math.hypot(x-p.x,z-p.z)>150 || Math.abs(y)>100) return;
-    const event={id:crypto.randomBytes(6).toString('hex'),x,y,z,source:p.id,at:now()};
-    r.explosions.push(event); if(r.explosions.length>60)r.explosions.shift();
-    // The server owns the persistent build list; destroyed structures stay gone for late visitors.
-    r.builds=r.builds.filter(b=>Math.hypot(b.x-x,b.z-z)>15);
-    r.revision=(r.revision||0)+1;
-    io.to(r.id).emit('world:explosion',event);
-    broadcastWorldState(r);
-  });
-
-  // Shared environmental mutations: tree/rock damage, mortar craters and digging.
-  // Events are retained in the room snapshot so late joiners reconstruct the same map.
-  socket.on('world:environment', data => {
-    const r = getRoom(socket, data?.roomId); if (!r || !r.inMatch) return;
-    const p = r.players.get(socket.id); if (!p || p.dead) return;
-    const type = String(data?.type || '');
-    const event = { id: crypto.randomBytes(8).toString('hex'), type, source: p.id, at: now() };
-    if (type === 'tree-damage' || type === 'rock-damage') {
-      const index = Number(data.index), hp = Number(data.hp);
-      const maxIndex = type === 'tree-damage' ? 2000 : 3000;
-      if (!Number.isInteger(index) || index < 0 || index >= maxIndex || !Number.isFinite(hp) || hp < 0 || hp > 100) return;
-      event.index = index; event.hp = hp;
-      if (type === 'tree-damage') event.destroyed = !!data.destroyed;
-      else event.broken = !!data.broken;
-    } else if (type === 'mortar-impact' || type === 'dig') {
-      const x = Number(data?.position?.x), y = Number(data?.position?.y), z = Number(data?.position?.z);
-      if (![x,y,z].every(Number.isFinite) || Math.hypot(x-p.x,z-p.z) > 180 || Math.abs(y) > 100) return;
-      event.position = { x, y, z };
-      if (type === 'dig') {
-        event.radius = Math.max(1, Math.min(30, Number(data.radius) || 4.2));
-        event.depth = Math.max(.2, Math.min(15, Number(data.depth) || 1.35));
-      }
-    } else return;
-    r.environmentEvents.push(event);
-    if (r.environmentEvents.length > 500) r.environmentEvents.splice(0, r.environmentEvents.length - 500);
-    r.revision = (r.revision || 0) + 1;
-    io.to(r.id).emit('world:environment', event);
-  });
-
-  socket.on('player:dead', data => { const r=getRoom(socket,data?.roomId); if(!r)return; const p=r.players.get(socket.id); if(p)p.dead=true; });
-  socket.on('player:respawn', data => {
-    const r=getRoom(socket,data?.roomId); if(!r||!r.inMatch)return;
-    const p=r.players.get(socket.id); if(!p)return;
-    p.dead=false;p.hp=100;
-    const base=p.team==='blue'?{x:(p.slot%2)*3-1.5,z:20+Math.floor(p.slot/2)*3}:{x:(p.slot%2)*3-1.5,z:-20-Math.floor((p.slot-MODES[r.mode].blue)/2)*3};
-    p.x=base.x;p.y=0;p.z=base.z;
-    socket.emit('player:respawned',{id:p.id,x:p.x,y:p.y,z:p.z});
-  });
-  socket.on('match:return', data => {
-    const r=getRoom(socket,data?.roomId); if(!r)return;
-    r.inMatch=false;r.blue=0;r.red=0;r.builds=[];r.nuclearPlatform=null;r.lastNuclearLaunch=null;r.nuclearDetonation=null;r.explosions=[];r.projectiles=[];r.environmentEvents=[];clearTimeout(r.nuclearDetonationTimer);r.nuclearDetonationTimer=null;clearInterval(r.snapshotTimer);r.snapshotTimer=null;
-    for(const p of r.players.values()){p.ready=false;p.dead=false;p.hp=100;}
-    io.to(r.id).emit('match:reset');broadcastRoom(r);
-  });
-  socket.on('disconnect',()=>{const id=socketRoom.get(socket.id);if(id)removePlayer(socket,id);});
-});
-
-const PORT = process.env.PORT || 3000;
-server.listen(PORT, () => console.log(`MAIN LINE online server listening on ${PORT}`));
-
-// test
+const PORT=process.env.PORT||3000;server.listen(PORT,'0.0.0.0',()=>console.log(`MinBlo server listening on ${PORT}`));
