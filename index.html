@@ -1122,7 +1122,7 @@
     const lobby = document.getElementById("social-lobby");
     const lobbyStatus = document.getElementById("lobby-status");
     const serverAddress = "https://minblo-world-server.onrender.com";
-    let socket = io(serverAddress, { transports:["websocket","polling"], autoConnect:true, reconnection:true, reconnectionAttempts:Infinity, timeout:10000 });
+    let socket = io(serverAddress, { autoConnect:false, reconnection:true, reconnectionAttempts:Infinity, reconnectionDelay:1000, reconnectionDelayMax:8000, timeout:20000 });
     const playerId = localStorage.getItem("minblo_player_id") || (()=>{const v=crypto.randomUUID();localStorage.setItem("minblo_player_id",v);return v;})();
     let profile = JSON.parse(localStorage.getItem("minblo_profile") || '{"name":"Player","color":"#2784d8"}');
     let activeWorldId = null, activeWorldOwner = false, applyingRemoteWorld = false, selectedWorld = null, animationRunning = false;
@@ -5329,7 +5329,18 @@
     socket.on('world:owner-left',()=>{activeWorldId=null;activeWorldOwner=false;setWorldRuntimeActive(false);lobby.classList.remove('hidden');showLobbyHome();lobbyMessage('The owner left. Everyone was returned to the lobby; the world remains saved.',true);});
     socket.on('world:error',m=>lobbyMessage(m,true));
     }
+    socket.on('connect_error', (err)=>{
+      const status=document.getElementById('online-status');
+      status.textContent='● Connection failed';
+      status.style.color='#fca5a5';
+      lobbyMessage('Cannot reach the game server ('+(err?.message||'connection error')+'). Check the Render service URL and deployment.',true);
+    });
+    socket.on('connect_timeout', ()=>{
+      document.getElementById('online-status').textContent='● Connection timeout';
+      document.getElementById('online-status').style.color='#fca5a5';
+    });
     bindSocketEvents();
+    socket.connect();
 
     scene.add(character.root);
 
