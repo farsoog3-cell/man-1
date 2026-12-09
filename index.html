@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" dir="ltr">
+<html lang="ar" dir="rtl">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
@@ -56,7 +56,7 @@
     }
 
     #game-canvas {
-      display: none;
+      display: block;
       width: 100%;
       height: 100%;
       touch-action: none;
@@ -77,21 +77,23 @@
       opacity: 0;
     }
 
+    /* ================= START MENU & MULTIPLAYER LOBBY ================= */
     #start-screen {
       position: absolute;
       inset: 0;
       z-index: 40;
       display: flex;
-      align-items: center;
-      justify-content: center;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 14px 20px;
       background: linear-gradient(
         180deg,
-        rgba(14, 30, 58, 0.34) 0%,
-        rgba(10, 18, 34, 0.56) 100%
+        rgba(10, 20, 40, 0.58) 0%,
+        rgba(8, 14, 28, 0.78) 100%
       );
-      backdrop-filter: blur(10px);
-      -webkit-backdrop-filter: blur(10px);
-      transition: opacity 0.35s ease, visibility 0.35s ease;
+      backdrop-filter: blur(11px);
+      -webkit-backdrop-filter: blur(11px);
+      transition: opacity 0.3s ease, visibility 0.3s ease;
     }
 
     #start-screen.hidden {
@@ -100,62 +102,297 @@
       pointer-events: none;
     }
 
-    #start-card {
+    .lobby-topbar {
       display: flex;
-      flex-direction: column;
       align-items: center;
-      gap: 18px;
-      padding: 32px 46px;
-      border-radius: 22px;
-      background: rgba(18, 28, 46, 0.52);
-      border: 1.5px solid rgba(255, 255, 255, 0.24);
-      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
-      backdrop-filter: blur(14px);
-      -webkit-backdrop-filter: blur(14px);
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .brand-box {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
     }
 
     #game-logo {
-      font-size: clamp(36px, 6vw, 58px);
+      font-size: clamp(24px, 3.8vw, 34px);
       font-weight: 900;
-      letter-spacing: 3px;
+      letter-spacing: 2px;
       color: #ffffff;
-      text-shadow: 0 4px 20px rgba(0, 0, 0, 0.5), 0 0 28px rgba(56, 189, 248, 0.35);
+      text-shadow: 0 3px 14px rgba(0, 0, 0, 0.55), 0 0 20px rgba(56, 189, 248, 0.45);
       margin: 0;
     }
 
-    #game-subtitle {
-      font-size: 12px;
-      font-weight: 700;
-      letter-spacing: 4px;
-      text-transform: uppercase;
-      color: rgba(226, 232, 240, 0.85);
-      margin-top: -10px;
+    #conn-badge {
+      font-size: 11px;
+      font-weight: 800;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.78);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      color: #facc15;
     }
 
-    #play-btn {
-      margin-top: 6px;
-      padding: 14px 44px;
-      border-radius: 999px;
-      border: 1.5px solid rgba(125, 211, 252, 0.85);
-      background: linear-gradient(135deg, rgba(14, 165, 233, 0.85), rgba(37, 99, 235, 0.88));
+    #conn-badge.online {
+      color: #4ade80;
+      border-color: rgba(74, 222, 128, 0.45);
+    }
+
+    .topbar-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    #player-name-input {
+      width: 140px;
+      height: 34px;
+      padding: 0 10px;
+      border-radius: 8px;
+      border: 1.5px solid rgba(148, 163, 184, 0.45);
+      background: rgba(15, 23, 42, 0.78);
       color: #ffffff;
-      font-size: 18px;
-      font-weight: 900;
-      letter-spacing: 2.5px;
+      font-size: 12px;
+      font-weight: 700;
+      outline: none;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
+    .lang-switcher {
+      display: flex;
+      background: rgba(15, 23, 42, 0.82);
+      border: 1.5px solid rgba(148, 163, 184, 0.4);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+
+    .lang-btn {
+      padding: 6px 10px;
+      border: none;
+      background: transparent;
+      color: #cbd5e1;
+      font-size: 11px;
+      font-weight: 800;
       cursor: pointer;
-      box-shadow: 0 10px 28px rgba(14, 165, 233, 0.42);
-      transition: transform 0.12s ease, box-shadow 0.12s ease, filter 0.12s ease;
+    }
+
+    .lang-btn.active {
+      background: #0ea5e9;
+      color: #ffffff;
+    }
+
+    .lobby-grid {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1fr 1.25fr 1.1fr;
+      gap: 12px;
+      margin: 10px 0;
+      min-height: 0;
+    }
+
+    .lobby-panel {
+      background: rgba(17, 25, 42, 0.72);
+      border: 1.5px solid rgba(255, 255, 255, 0.16);
+      border-radius: 14px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+    }
+
+    .panel-header {
+      font-size: 13px;
+      font-weight: 900;
+      color: #38bdf8;
+      padding-bottom: 6px;
+      margin-bottom: 8px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .panel-list {
+      flex: 1;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding-inline-end: 2px;
+    }
+
+    .list-empty {
+      font-size: 11px;
+      color: #94a3b8;
+      text-align: center;
+      margin: auto;
+      padding: 12px 6px;
+    }
+
+    .friend-row, .server-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding: 7px 9px;
+      border-radius: 9px;
+      background: rgba(30, 41, 59, 0.78);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+    }
+
+    .friend-info {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      min-width: 0;
+    }
+
+    .online-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #22c55e;
+      box-shadow: 0 0 8px #22c55e;
+      flex-shrink: 0;
+    }
+
+    .row-title {
+      font-size: 12px;
+      font-weight: 800;
+      color: #f8fafc;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .row-sub {
+      font-size: 10px;
+      color: #94a3b8;
+    }
+
+    .mini-join-btn {
+      padding: 5px 10px;
+      border-radius: 7px;
+      border: 1px solid #38bdf8;
+      background: rgba(14, 165, 233, 0.28);
+      color: #ffffff;
+      font-size: 11px;
+      font-weight: 800;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .mini-join-btn:active {
+      transform: scale(0.95);
+    }
+
+    .create-form {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 8px;
+      flex: 1;
+    }
+
+    .form-field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .form-field label {
+      font-size: 11px;
+      font-weight: 700;
+      color: #cbd5e1;
+    }
+
+    #server-name-input {
+      height: 34px;
+      padding: 0 10px;
+      border-radius: 8px;
+      border: 1px solid rgba(148, 163, 184, 0.4);
+      background: rgba(15, 23, 42, 0.85);
+      color: #ffffff;
+      font-size: 12px;
+      font-weight: 700;
+      outline: none;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
+    .count-picker {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      border-radius: 8px;
+      padding: 4px 8px;
+    }
+
+    .count-step-btn {
+      width: 28px;
+      height: 26px;
+      border-radius: 6px;
+      border: 1px solid #64748b;
+      background: #334155;
+      color: #ffffff;
+      font-size: 15px;
+      font-weight: 900;
+      cursor: pointer;
+    }
+
+    #max-players-val {
+      font-size: 13px;
+      font-weight: 900;
+      color: #fbbf24;
+    }
+
+    #create-server-btn {
+      width: 100%;
+      height: 34px;
+      border-radius: 8px;
+      border: 1.5px solid #86efac;
+      background: linear-gradient(135deg, #16a34a, #15803d);
+      color: #ffffff;
+      font-size: 12px;
+      font-weight: 900;
+      cursor: pointer;
+      box-shadow: 0 4px 14px rgba(22, 163, 74, 0.35);
+    }
+
+    #create-server-btn:active {
+      transform: scale(0.97);
+    }
+
+    /* زر بدء عريض ونحيف */
+    #play-btn {
+      width: 100%;
+      height: 38px;
+      border-radius: 999px;
+      border: 1.5px solid rgba(125, 211, 252, 0.9);
+      background: linear-gradient(90deg, rgba(14, 165, 233, 0.9), rgba(37, 99, 235, 0.94));
+      color: #ffffff;
+      font-size: 15px;
+      font-weight: 900;
+      letter-spacing: 2px;
+      cursor: pointer;
+      box-shadow: 0 6px 22px rgba(14, 165, 233, 0.45);
+      transition: transform 0.12s ease, filter 0.12s ease;
     }
 
     #play-btn:hover {
       filter: brightness(1.08);
-      transform: translateY(-1px) scale(1.02);
     }
 
     #play-btn:active {
-      transform: scale(0.96);
+      transform: scale(0.985);
     }
 
+    /* ================= HUD ================= */
     #scope-vignette {
       position: absolute;
       inset: 0;
@@ -181,6 +418,35 @@
       inset: 0;
       pointer-events: none;
       z-index: 10;
+    }
+
+    #room-hud-badge {
+      position: absolute;
+      top: 14px;
+      left: 14px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 12px;
+      border-radius: 10px;
+      background: rgba(15, 23, 42, 0.72);
+      border: 1.5px solid rgba(56, 189, 248, 0.45);
+      color: #e0f2fe;
+      font-size: 12px;
+      font-weight: 800;
+      pointer-events: auto;
+      z-index: 15;
+    }
+
+    #leave-room-btn {
+      padding: 3px 8px;
+      border-radius: 6px;
+      border: 1px solid #f87171;
+      background: rgba(220, 38, 38, 0.78);
+      color: #fff;
+      font-size: 11px;
+      font-weight: 800;
+      cursor: pointer;
     }
 
     #crosshair {
@@ -470,8 +736,8 @@
 
     #nuke-status-badge {
       position: absolute;
-      top: 16px;
-      left: 16px;
+      top: 52px;
+      left: 14px;
       padding: 6px 12px;
       border-radius: 10px;
       background: rgba(15, 23, 42, 0.82);
@@ -496,6 +762,7 @@
       pointer-events: auto;
       touch-action: none;
       z-index: 12;
+      direction: ltr;
     }
 
     .dpad-btn {
@@ -543,6 +810,7 @@
       pointer-events: auto;
       z-index: 14;
       box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+      direction: ltr;
     }
 
     .hotbar-slot {
@@ -891,44 +1159,6 @@
       font-weight: 800;
       cursor: pointer;
     }
-
-    #social-lobby{position:absolute;inset:0;z-index:45;display:flex;align-items:center;justify-content:center;padding:12px;background:linear-gradient(180deg,rgba(12,28,48,.22),rgba(7,17,30,.48));backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px);color:#f5f7ee;overflow:auto}
-    #social-lobby.hidden{display:none}
-    #lobby-card{width:min(920px,96vw);max-height:94%;overflow:auto;background:rgba(34,43,35,.84);border:3px solid #a6a18a;border-radius:7px;padding:16px;box-shadow:0 12px 0 rgba(0,0,0,.28),0 20px 55px #0009;backdrop-filter:blur(13px);-webkit-backdrop-filter:blur(13px)}
-    #lobby-top{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px;padding-bottom:10px;border-bottom:2px solid rgba(225,220,188,.28)}
-    #lobby-top h2{margin:0;color:#f5e6a8;font-size:clamp(18px,3vw,25px);text-shadow:2px 3px #3b3526}
-    .lobby-tabs{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:12px}
-    .lobby-tab,.lobby-action{border:2px solid #8b9273;background:linear-gradient(#687b4d,#465d38);color:#fff;border-radius:4px;padding:10px 13px;font-weight:900;text-shadow:1px 2px #27351e;box-shadow:inset 0 2px rgba(255,255,255,.16),0 3px #263322;cursor:pointer}
-    .lobby-tab.active{background:linear-gradient(#9a9a62,#6b713e);border-color:#e2d69a;transform:translateY(-1px)}
-    .lobby-panel{display:none;background:rgba(23,31,25,.78);border:2px solid rgba(173,176,139,.58);border-radius:4px;padding:13px}
-    .lobby-panel.active{display:block}
-    .lobby-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-    .lobby-field{display:flex;flex-direction:column;gap:5px;margin:7px 0;color:#cbd5e1;font-size:12px;font-weight:800}
-    .lobby-field input,.lobby-field select{width:100%;min-height:38px;padding:8px 10px;border-radius:8px;border:1px solid #526783;background:#27372a;color:white;font-size:14px}
-    .lobby-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0}
-    .lobby-list{display:flex;flex-direction:column;gap:7px;max-height:210px;overflow:auto;margin-top:10px}
-    .lobby-item{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px;background:#1c2b40;border:1px solid #3a506c;border-radius:9px;font-size:13px}
-    .lobby-item small{display:block;color:#9fb2c9;margin-top:3px}
-    .lobby-item button{padding:6px 9px;border:1px solid #6b829f;border-radius:7px;background:#31506d;color:#fff;font-weight:800}
-    #lobby-status{font-size:12px;color:#a7f3d0;min-height:18px;margin-top:8px}
-    .lobby-danger{background:#7f1d1d!important;border-color:#fca5a5!important}
-
-    .mc-main-menu{display:flex;flex-direction:column;align-items:center;gap:10px;width:min(440px,100%);margin:22px auto 14px}
-    .mc-menu-button{width:100%;min-height:48px;padding:11px 18px;border:2px solid #c6c6c6;border-radius:2px;background:linear-gradient(#777,#555);color:#fff;font-weight:900;font-size:clamp(13px,2vw,16px);letter-spacing:.5px;text-shadow:2px 2px #222;box-shadow:inset 0 2px #ffffff55,0 3px #222;cursor:pointer}
-    .mc-menu-button:active{transform:translateY(2px);box-shadow:inset 0 2px #ffffff33,0 1px #222}
-    .mc-menu-button.secondary{background:linear-gradient(#536b7a,#354957)}
-    .lobby-panel{display:none!important}
-    .lobby-panel.active{display:block!important}
-    .lobby-back{padding:8px 14px;border:2px solid #b7b7b7;border-radius:2px;background:linear-gradient(#666,#444);color:#fff;font-weight:900;text-shadow:1px 1px #222}
-    #lobby-top{border-bottom:1px solid #73839a;padding-bottom:10px}
-    #lobby-card{background:rgba(20,25,30,.97);border:2px solid #a7a7a7;border-radius:3px;box-shadow:0 10px 0 #2229,0 22px 60px #000b}
-    #social-lobby{background:linear-gradient(135deg,rgba(8,12,18,.97),rgba(25,36,45,.97))}
-    #game-canvas.world-active{display:block}
-    #hud{display:none}
-    #hud.world-active{display:block}
-    @media(max-width:650px){.mc-main-menu{width:100%;margin:12px auto}.mc-menu-button{min-height:44px}}
-
-    @media(max-width:650px){#lobby-card{padding:10px}.lobby-grid{grid-template-columns:1fr}.lobby-tab,.lobby-action{padding:8px 9px;font-size:12px}}
   </style>
 </head>
 <body>
@@ -936,55 +1166,84 @@
     <div id="nuke-light-layer"></div>
     <div id="scope-vignette"></div>
 
-    <div id="start-screen" class="hidden">
-      <div id="start-card">
-        <h1 id="game-logo">MinBlo</h1>
-        <div id="game-subtitle">3D Sandbox</div>
-        <button id="play-btn" type="button">PLAY</button>
-      </div>
-    </div>
-
-    <div id="social-lobby">
-      <div id="lobby-card">
-        <div id="lobby-top"><h2>MINBLO • PLAY MENU</h2><div class="lobby-row"><span id="online-status">● Connecting…</span></div></div>
-        <div id="lobby-home" class="mc-main-menu">
-          <button class="mc-menu-button" data-open-panel="create">CREATE NEW WORLD</button>
-          <button class="mc-menu-button" data-open-panel="servers">PLAY WORLDS</button>
-          <button class="mc-menu-button" data-open-panel="friends">FRIENDS</button>
-          <button class="mc-menu-button" data-open-panel="profile">CHARACTER</button>
-          <button class="mc-menu-button" data-open-panel="manage">MY WORLD</button>
-          <button class="mc-menu-button secondary" data-open-panel="language">LANGUAGE / SETTINGS</button>
+    <!-- قائمة البدء متعددة اللاعبين -->
+    <div id="start-screen">
+      <div class="lobby-topbar">
+        <div class="brand-box">
+          <h1 id="game-logo">MinBlo</h1>
+          <span id="conn-badge">...</span>
         </div>
-        <section class="lobby-panel" id="panel-language"><div class="lobby-row"><button class="lobby-back" type="button" data-back-menu>← MAIN MENU</button></div>
-          <h3 data-i18n="languageTitle">Language</h3>
-          <label class="lobby-field">Choose game language
-            <select id="game-language"><option value="en">English</option><option value="ar">العربية</option><option value="tr">Türkçe</option></select>
-          </label>
-          <div class="lobby-row"><button id="save-language-btn" class="lobby-action" data-i18n="saveLanguage">SAVE LANGUAGE</button></div>
-          <p data-i18n="languageNote">English is the default language. Your choice is saved on this device.</p>
-        </section>
-        <section class="lobby-panel" id="panel-create">
-          <div class="lobby-grid">
-            <label class="lobby-field">World name<input id="world-name" maxlength="32" value="My Open World"></label>
-            <label class="lobby-field">Maximum visitors<select id="world-capacity"><option>2</option><option>3</option><option selected>4</option><option>5</option><option>8</option><option>10</option><option>16</option></select></label>
-            <label class="lobby-field">Village<select id="world-village"><option value="true">With village, villagers & animals</option><option value="false">Without village</option></select></label>
-            <label class="lobby-field">Weather<select id="world-weather"><option value="clear">Clear</option><option value="cloudy">Cloudy</option><option value="fog">Fog</option></select></label>
-            <label class="lobby-field">Time of day<select id="world-time"><option value="day">Day</option><option value="night">Night</option></select></label>
-            
+
+        <div class="topbar-controls">
+          <input id="player-name-input" type="text" maxlength="16" placeholder="اسم اللاعب" />
+          <div class="lang-switcher" role="group" aria-label="Language">
+            <button class="lang-btn active" data-lang="ar" type="button">عربي</button>
+            <button class="lang-btn" data-lang="en" type="button">EN</button>
+            <button class="lang-btn" data-lang="tr" type="button">TR</button>
           </div>
-          <div class="lobby-row"><button id="create-world-btn" class="lobby-action">CREATE &amp; ENTER WORLD</button><span>Saved worlds remain available until their owner deletes them.</span></div>
-        </section>
-        <section class="lobby-panel" id="panel-servers"><div class="lobby-row"><button class="lobby-back" type="button" data-back-menu>← MAIN MENU</button></div><div class="lobby-row"><button id="refresh-worlds-btn" class="lobby-action">Refresh list</button><span>Active status and player count update live.</span></div><div id="world-list" class="lobby-list"></div></section>
-        <section class="lobby-panel" id="panel-friends"><div class="lobby-row"><button class="lobby-back" type="button" data-back-menu>← MAIN MENU</button></div><div class="lobby-row"><input id="friend-search" placeholder="Search player name" style="flex:1;min-width:150px;padding:10px;border-radius:8px;background:#1d2b40;color:white;border:1px solid #526783"><button id="friend-search-btn" class="lobby-action">Search</button></div><div id="friend-results" class="lobby-list"></div><h3>My friends</h3><div id="friends-list" class="lobby-list"></div><h3>Invitations</h3><div id="invite-list" class="lobby-list"></div></section>
-        <section class="lobby-panel" id="panel-profile"><div class="lobby-row"><button class="lobby-back" type="button" data-back-menu>← MAIN MENU</button></div><div class="lobby-grid"><label class="lobby-field">Player name<input id="profile-name" maxlength="18" placeholder="Your player name"></label><label class="lobby-field">Clothes color<input id="profile-color" type="color" value="#2784d8"></label></div><div class="lobby-row"><button id="save-profile-btn" class="lobby-action">Save character</button><span>Character name and clothing color are saved to your account.</span></div><div id="profile-preview" style="display:flex;align-items:center;gap:10px;margin-top:10px"><div id="profile-shirt" style="width:44px;height:54px;background:#2784d8;border:3px solid #dbeafe;border-radius:8px"></div><b id="profile-preview-name">Player</b></div></section>
-        <section class="lobby-panel" id="panel-manage"><div class="lobby-row"><button class="lobby-back" type="button" data-back-menu>← MAIN MENU</button></div><div id="my-world-info">Create or join a world to manage it.</div><h3>Players in my world</h3><div id="world-players" class="lobby-list"></div><h3>Visit requests · Approve or reject</h3><div id="world-requests" class="lobby-list"></div><div class="lobby-row"><button id="save-world-settings-btn" class="lobby-action">Apply world settings</button><button id="delete-world-btn" class="lobby-action lobby-danger">Delete my world</button></div></section>
-        <div id="lobby-status"></div>
+        </div>
       </div>
+
+      <div class="lobby-grid">
+        <!-- 1. قائمة الأصدقاء النشطين -->
+        <div class="lobby-panel">
+          <div class="panel-header">
+            <span id="lbl-active-friends">الأصدقاء النشطون</span>
+            <span id="friends-count-badge">0</span>
+          </div>
+          <div id="friends-list" class="panel-list">
+            <div class="list-empty" id="empty-friends-txt">لا يوجد أصدقاء نشطون حالياً</div>
+          </div>
+        </div>
+
+        <!-- 2. قائمة السيرفرات (غرفة السيرفرات) -->
+        <div class="lobby-panel">
+          <div class="panel-header">
+            <span id="lbl-server-room">غرفة السيرفرات</span>
+            <span id="servers-count-badge">0</span>
+          </div>
+          <div id="servers-list" class="panel-list">
+            <div class="list-empty" id="empty-servers-txt">لا توجد سيرفرات متاحة حالياً</div>
+          </div>
+        </div>
+
+        <!-- 3. قائمة إنشاء السيرفر واختيار عدد اللاعبين -->
+        <div class="lobby-panel">
+          <div class="panel-header">
+            <span id="lbl-create-server">إنشاء سيرفر</span>
+          </div>
+          <div class="create-form">
+            <div class="form-field">
+              <label id="lbl-server-name" for="server-name-input">اسم السيرفر</label>
+              <input id="server-name-input" type="text" maxlength="24" placeholder="سيرفر الأصدقاء" />
+            </div>
+
+            <div class="form-field">
+              <label id="lbl-max-players">عدد اللاعبين في السيرفر</label>
+              <div class="count-picker">
+                <button id="max-players-minus" class="count-step-btn" type="button">-</button>
+                <span id="max-players-val">6</span>
+                <button id="max-players-plus" class="count-step-btn" type="button">+</button>
+              </div>
+            </div>
+
+            <button id="create-server-btn" type="button">إنشاء ودخول السيرفر</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- زر بدء عريض ونحيف -->
+      <button id="play-btn" type="button">ابدأ اللعب</button>
     </div>
 
     <div id="game-container">
       <canvas id="game-canvas"></canvas>
       <div id="hud">
+        <div id="room-hud-badge">
+          <span id="hud-room-name">Solo</span>
+          <button id="leave-room-btn" type="button">خروج</button>
+        </div>
+
         <div id="nuke-status-badge">🚀 Nuke Power: <span id="nuke-power-count">0</span>/3</div>
         <div id="tnt-timer-badge">TNT: <span id="tnt-seconds">10</span>s</div>
 
@@ -1000,7 +1259,6 @@
           <div id="crosshair-dot"></div>
         </div>
 
-        <button id="world-menu-btn" class="hud-btn" type="button">WORLDS</button>
         <button id="cam-toggle-btn" class="hud-btn" type="button">TPP</button>
         <button id="destroy-btn" class="hud-btn" type="button">BREAK</button>
         <button id="build-btn" class="hud-btn" type="button">PLACE</button>
@@ -1116,21 +1374,402 @@
 
   <script type="module">
     import * as THREE from "three";
-    import { io } from "https://cdn.socket.io/4.8.1/socket.io.esm.min.js";
 
-    const canvas = document.getElementById("game-canvas");
-    const lobby = document.getElementById("social-lobby");
-    const lobbyStatus = document.getElementById("lobby-status");
-    const serverAddress = "https://man-1-3q9y.onrender.com";
-    let socket = io(serverAddress, { autoConnect:false, reconnection:true, reconnectionAttempts:Infinity, reconnectionDelay:1000, reconnectionDelayMax:8000, timeout:20000 });
-    const playerId = localStorage.getItem("minblo_player_id") || (()=>{const v=crypto.randomUUID();localStorage.setItem("minblo_player_id",v);return v;})();
-    let profile = JSON.parse(localStorage.getItem("minblo_profile") || '{"name":"Player","color":"#2784d8"}');
-    let activeWorldId = null, activeWorldOwner = false, applyingRemoteWorld = false, selectedWorld = null, animationRunning = false;
-    let remotePlayers = new Map(), lastMoveSync = 0;
-    const remoteAvatarGroup = new THREE.Group();
+    // =========================================================
+    // MULTI-LANGUAGE SUPPORT (AR / EN / TR)
+    // =========================================================
+    const TRANSLATIONS = {
+      ar: {
+        dir: "rtl",
+        connecting: "جاري الاتصال بالسيرفر...",
+        online: "متصل",
+        offline: "غير متصل",
+        playerNamePlaceholder: "اسم اللاعب",
+        activeFriends: "الأصدقاء النشطون",
+        emptyFriends: "لا يوجد أصدقاء نشطون حالياً",
+        inLobby: "في القائمة",
+        inGame: "داخل سيرفر",
+        join: "انضمام",
+        serverRoom: "غرفة السيرفرات",
+        emptyServers: "لا توجد سيرفرات متاحة حالياً",
+        hostLabel: "المضيف:",
+        createServer: "إنشاء سيرفر",
+        serverName: "اسم السيرفر",
+        serverNamePlaceholder: "سيرفر الأصدقاء",
+        maxPlayers: "عدد اللاعبين في السيرفر",
+        createAndEnter: "إنشاء ودخول السيرفر",
+        playWide: "ابدأ اللعب (فردي / سريع)",
+        leave: "خروج",
+        soloMode: "لعب فردي",
+        place: "بناء",
+        break: "كسر",
+        ignite: "إشعال"
+      },
+      en: {
+        dir: "ltr",
+        connecting: "Connecting...",
+        online: "Online",
+        offline: "Offline",
+        playerNamePlaceholder: "Player Name",
+        activeFriends: "Active Friends",
+        emptyFriends: "No active friends right now",
+        inLobby: "In Lobby",
+        inGame: "In Server",
+        join: "Join",
+        serverRoom: "Server Room",
+        emptyServers: "No active servers available",
+        hostLabel: "Host:",
+        createServer: "Create Server",
+        serverName: "Server Name",
+        serverNamePlaceholder: "Friends Server",
+        maxPlayers: "Max Players",
+        createAndEnter: "Create & Enter Game",
+        playWide: "PLAY NOW",
+        leave: "Leave",
+        soloMode: "Solo World",
+        place: "PLACE",
+        break: "BREAK",
+        ignite: "IGNITE"
+      },
+      tr: {
+        dir: "ltr",
+        connecting: "Bağlanıyor...",
+        online: "Çevrimiçi",
+        offline: "Çevrimdışı",
+        playerNamePlaceholder: "Oyuncu Adı",
+        activeFriends: "Aktif Arkadaşlar",
+        emptyFriends: "Şu anda aktif arkadaş yok",
+        inLobby: "Lobide",
+        inGame: "Sunucuda",
+        join: "Katıl",
+        serverRoom: "Sunucu Odası",
+        emptyServers: "Şu anda açık sunucu yok",
+        hostLabel: "Kurucu:",
+        createServer: "Sunucu Oluştur",
+        serverName: "Sunucu Adı",
+        serverNamePlaceholder: "Arkadaş Sunucusu",
+        maxPlayers: "Oyuncu Sayısı",
+        createAndEnter: "Oluştur ve Oyuna Gir",
+        playWide: "OYNA",
+        leave: "Çıkış",
+        soloMode: "Tek Kişilik",
+        place: "KOY",
+        break: "KIR",
+        ignite: "YAK"
+      }
+    };
+
+    let currentLang = "ar";
+    let isSocketConnected = false;
 
     const startScreen = document.getElementById("start-screen");
+    const connBadge = document.getElementById("conn-badge");
+    const playerNameInput = document.getElementById("player-name-input");
+    const langBtns = Array.from(document.querySelectorAll(".lang-btn"));
+
+    const lblActiveFriends = document.getElementById("lbl-active-friends");
+    const friendsCountBadge = document.getElementById("friends-count-badge");
+    const friendsListEl = document.getElementById("friends-list");
+
+    const lblServerRoom = document.getElementById("lbl-server-room");
+    const serversCountBadge = document.getElementById("servers-count-badge");
+    const serversListEl = document.getElementById("servers-list");
+
+    const lblCreateServer = document.getElementById("lbl-create-server");
+    const lblServerName = document.getElementById("lbl-server-name");
+    const serverNameInput = document.getElementById("server-name-input");
+    const lblMaxPlayers = document.getElementById("lbl-max-players");
+    const maxPlayersMinus = document.getElementById("max-players-minus");
+    const maxPlayersPlus = document.getElementById("max-players-plus");
+    const maxPlayersVal = document.getElementById("max-players-val");
+    const createServerBtn = document.getElementById("create-server-btn");
     const playBtn = document.getElementById("play-btn");
+    const hudRoomName = document.getElementById("hud-room-name");
+    const leaveRoomBtn = document.getElementById("leave-room-btn");
+
+    let selectedMaxPlayers = 6;
+    let currentRoomInfo = null;
+
+    function applyLanguage(lang) {
+      currentLang = lang;
+      const t = TRANSLATIONS[lang];
+      startScreen.dir = t.dir;
+      connBadge.textContent = isSocketConnected ? t.online : t.connecting;
+      playerNameInput.placeholder = t.playerNamePlaceholder;
+      lblActiveFriends.textContent = t.activeFriends;
+      lblServerRoom.textContent = t.serverRoom;
+      lblCreateServer.textContent = t.createServer;
+      lblServerName.textContent = t.serverName;
+      serverNameInput.placeholder = t.serverNamePlaceholder;
+      lblMaxPlayers.textContent = t.maxPlayers;
+      createServerBtn.textContent = t.createAndEnter;
+      playBtn.textContent = t.playWide;
+      leaveRoomBtn.textContent = t.leave;
+      if (!currentRoomInfo) {
+        hudRoomName.textContent = t.soloMode;
+      }
+      langBtns.forEach((b) => b.classList.toggle("active", b.dataset.lang === lang));
+      renderLobbyLists();
+    }
+
+    langBtns.forEach((btn) => {
+      btn.addEventListener("pointerdown", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        applyLanguage(btn.dataset.lang);
+      });
+    });
+
+    maxPlayersMinus.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      selectedMaxPlayers = Math.max(2, selectedMaxPlayers - 1);
+      maxPlayersVal.textContent = String(selectedMaxPlayers);
+    });
+
+    maxPlayersPlus.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      selectedMaxPlayers = Math.min(20, selectedMaxPlayers + 1);
+      maxPlayersVal.textContent = String(selectedMaxPlayers);
+    });
+
+    // =========================================================
+    // HIDDEN RELAY SERVER CONNECTION (wss://man-1-3q9y.onrender.com/)
+    // =========================================================
+    const RELAY_WS_URL = "wss://man-1-3q9y.onrender.com/";
+    let socket = null;
+    let myPlayerId = null;
+    let lobbyFriends = [];
+    let lobbyRooms = [];
+    const remotePlayers = new Map(); // playerId -> { root, pelvis, headPivot, leftArm, rightArm, leftLeg, rightLeg, targetPos, targetYaw, targetPitch, nameSprite }
+
+    function sendSocketMessage(obj) {
+      if (socket && socket.readyState === WebSocket.OPEN) {
+        socket.send(JSON.stringify(obj));
+      }
+    }
+
+    function connectRelayServer() {
+      try {
+        socket = new WebSocket(RELAY_WS_URL);
+      } catch (_) {
+        setTimeout(connectRelayServer, 3000);
+        return;
+      }
+
+      socket.addEventListener("open", () => {
+        isSocketConnected = true;
+        connBadge.classList.add("online");
+        connBadge.textContent = TRANSLATIONS[currentLang].online;
+        const savedName = playerNameInput.value.trim();
+        if (savedName) {
+          sendSocketMessage({ type: "set_name", name: savedName });
+        }
+      });
+
+      socket.addEventListener("message", (event) => {
+        let msg;
+        try {
+          msg = JSON.parse(event.data);
+        } catch {
+          return;
+        }
+
+        if (msg.type === "welcome") {
+          myPlayerId = msg.playerId;
+          if (!playerNameInput.value.trim()) {
+            playerNameInput.value = msg.name;
+          }
+        } else if (msg.type === "lobby_state") {
+          lobbyFriends = msg.friends || [];
+          lobbyRooms = msg.rooms || [];
+          renderLobbyLists();
+        } else if (msg.type === "room_joined") {
+          currentRoomInfo = msg.room;
+          hudRoomName.textContent = `${msg.room.name} (${msg.room.maxPlayers})`;
+          clearRemotePlayers();
+          if (Array.isArray(msg.room.blocks)) {
+            for (const b of msg.room.blocks) {
+              const catalogItem = findCatalogItemById(b.itemId);
+              if (catalogItem) {
+                const placed = addWorldBlockAt(catalogItem, b.gx, b.gy, b.gz, false, true);
+                if (placed && b.yaw) placed.rotation.y = b.yaw;
+              }
+            }
+          }
+          enforceAutoFullscreenLandscape();
+          startScreen.classList.add("hidden");
+        } else if (msg.type === "player_state") {
+          if (msg.playerId === myPlayerId) return;
+          updateOrCreateRemotePlayer(msg);
+        } else if (msg.type === "player_left") {
+          removeRemotePlayer(msg.playerId);
+        } else if (msg.type === "block_place") {
+          const b = msg.block;
+          if (!b) return;
+          const catalogItem = findCatalogItemById(b.itemId);
+          if (catalogItem) {
+            const placed = addWorldBlockAt(catalogItem, b.gx, b.gy, b.gz, false, true);
+            if (placed && b.yaw) placed.rotation.y = b.yaw;
+          }
+        } else if (msg.type === "block_remove") {
+          const target = placedBlocks.find((blk) => blk.userData.gridKey === msg.key);
+          if (target) {
+            removeBlockMesh(target, true);
+          }
+        }
+      });
+
+      socket.addEventListener("close", () => {
+        isSocketConnected = false;
+        connBadge.classList.remove("online");
+        connBadge.textContent = TRANSLATIONS[currentLang].offline;
+        setTimeout(connectRelayServer, 3000);
+      });
+    }
+
+    playerNameInput.addEventListener("change", () => {
+      const nm = playerNameInput.value.trim();
+      if (nm) {
+        sendSocketMessage({ type: "set_name", name: nm });
+      }
+    });
+
+    function renderLobbyLists() {
+      const t = TRANSLATIONS[currentLang];
+
+      // 1. الأصدقاء النشطون
+      const otherFriends = lobbyFriends.filter((f) => f.id !== myPlayerId);
+      friendsCountBadge.textContent = String(otherFriends.length);
+      friendsListEl.innerHTML = "";
+
+      if (otherFriends.length === 0) {
+        const empty = document.createElement("div");
+        empty.className = "list-empty";
+        empty.textContent = t.emptyFriends;
+        friendsListEl.appendChild(empty);
+      } else {
+        for (const f of otherFriends) {
+          const row = document.createElement("div");
+          row.className = "friend-row";
+
+          const info = document.createElement("div");
+          info.className = "friend-info";
+
+          const dot = document.createElement("span");
+          dot.className = "online-dot";
+
+          const textWrap = document.createElement("div");
+          const title = document.createElement("div");
+          title.className = "row-title";
+          title.textContent = f.name;
+
+          const sub = document.createElement("div");
+          sub.className = "row-sub";
+          sub.textContent = f.roomId ? t.inGame : t.inLobby;
+
+          textWrap.append(title, sub);
+          info.append(dot, textWrap);
+          row.appendChild(info);
+
+          if (f.roomId) {
+            const joinBtn = document.createElement("button");
+            joinBtn.type = "button";
+            joinBtn.className = "mini-join-btn";
+            joinBtn.textContent = t.join;
+            joinBtn.addEventListener("pointerdown", (e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              sendSocketMessage({ type: "join_room", roomId: f.roomId });
+            });
+            row.appendChild(joinBtn);
+          }
+
+          friendsListEl.appendChild(row);
+        }
+      }
+
+      // 2. غرفة السيرفرات
+      serversCountBadge.textContent = String(lobbyRooms.length);
+      serversListEl.innerHTML = "";
+
+      if (lobbyRooms.length === 0) {
+        const empty = document.createElement("div");
+        empty.className = "list-empty";
+        empty.textContent = t.emptyServers;
+        serversListEl.appendChild(empty);
+      } else {
+        for (const rm of lobbyRooms) {
+          const row = document.createElement("div");
+          row.className = "server-row";
+
+          const textWrap = document.createElement("div");
+          const title = document.createElement("div");
+          title.className = "row-title";
+          title.textContent = `${rm.name} (${rm.count}/${rm.maxPlayers})`;
+
+          const sub = document.createElement("div");
+          sub.className = "row-sub";
+          sub.textContent = `${t.hostLabel} ${rm.hostName}`;
+
+          textWrap.append(title, sub);
+          row.appendChild(textWrap);
+
+          const joinBtn = document.createElement("button");
+          joinBtn.type = "button";
+          joinBtn.className = "mini-join-btn";
+          joinBtn.textContent = t.join;
+          joinBtn.addEventListener("pointerdown", (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            sendSocketMessage({ type: "join_room", roomId: rm.id });
+          });
+          row.appendChild(joinBtn);
+
+          serversListEl.appendChild(row);
+        }
+      }
+    }
+
+    createServerBtn.addEventListener("pointerdown", async (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      await enforceAutoFullscreenLandscape();
+
+      const pName = playerNameInput.value.trim();
+      if (pName) {
+        sendSocketMessage({ type: "set_name", name: pName });
+      }
+
+      const rName = serverNameInput.value.trim() || `${pName || "Player"} Server`;
+      if (isSocketConnected) {
+        sendSocketMessage({
+          type: "create_room",
+          roomName: rName,
+          maxPlayers: selectedMaxPlayers
+        });
+      } else {
+        currentRoomInfo = { id: "LOCAL", name: rName, maxPlayers: selectedMaxPlayers };
+        hudRoomName.textContent = `${rName} (1/${selectedMaxPlayers})`;
+        startScreen.classList.add("hidden");
+      }
+    });
+
+    leaveRoomBtn.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      sendSocketMessage({ type: "leave_room" });
+      currentRoomInfo = null;
+      clearRemotePlayers();
+      hudRoomName.textContent = TRANSLATIONS[currentLang].soloMode;
+      startScreen.classList.remove("hidden");
+    });
+
+    // =========================================================
+    // THREE.JS GAME ENGINE & SCENE
+    // =========================================================
+    const canvas = document.getElementById("game-canvas");
     const camToggleBtn = document.getElementById("cam-toggle-btn");
     const buildBtn = document.getElementById("build-btn");
     const destroyBtn = document.getElementById("destroy-btn");
@@ -1216,14 +1855,6 @@
       0.08,
       750
     );
-    const rainCount = 420;
-    const rainPositions = new Float32Array(rainCount * 3);
-    for (let i=0;i<rainCount;i++){rainPositions[i*3]=(Math.random()-.5)*90;rainPositions[i*3+1]=Math.random()*36;rainPositions[i*3+2]=(Math.random()-.5)*90;}
-    const rainGeometry = new THREE.BufferGeometry();
-    rainGeometry.setAttribute('position',new THREE.BufferAttribute(rainPositions,3));
-    const rainField = new THREE.Points(rainGeometry,new THREE.PointsMaterial({color:0xb7d8f5,size:0.075,transparent:true,opacity:0.62,depthWrite:false}));
-    rainField.visible=false;scene.add(rainField);let rainActive=false;
-    function updateRain(dt){if(!rainActive)return;const a=rainGeometry.attributes.position;for(let i=0;i<rainCount;i++){let y=a.getY(i)-22*dt;if(y<camera.position.y-8){y=camera.position.y+24+Math.random()*10;a.setX(i,camera.position.x+(Math.random()-.5)*90);a.setZ(i,camera.position.z+(Math.random()-.5)*90);}a.setY(i,y);}rainField.position.set(0,0,0);a.needsUpdate=true;}
 
     async function enforceAutoFullscreenLandscape() {
       try {
@@ -1254,8 +1885,6 @@
 
     enforceAutoFullscreenLandscape();
     window.addEventListener("load", enforceAutoFullscreenLandscape);
-    document.addEventListener("pointerdown", enforceAutoFullscreenLandscape, { passive: true });
-    document.addEventListener("touchstart", enforceAutoFullscreenLandscape, { passive: true });
     document.addEventListener("fullscreenchange", () => setTimeout(handleResize, 60));
     document.addEventListener("webkitfullscreenchange", () => setTimeout(handleResize, 60));
 
@@ -1263,15 +1892,9 @@
       e.preventDefault();
       e.stopPropagation();
       await enforceAutoFullscreenLandscape();
+      currentRoomInfo = null;
+      hudRoomName.textContent = TRANSLATIONS[currentLang].soloMode;
       startScreen.classList.add("hidden");
-      lobby.classList.remove("hidden");
-      showLobbyHome();
-      if (profile.name) document.getElementById("profile-name").value = profile.name;
-      document.getElementById("profile-color").value = profile.color || "#2784d8";
-      updateProfilePreview();
-      socket.emit("profile:set", { playerId, name:profile.name, color:profile.color });
-      socket.emit("world:list");
-      socket.emit("friends:list");
     });
 
     function handleResize() {
@@ -1712,6 +2335,10 @@
       { id: "obsidian", name: "Obsidian", kind: "block", color: "#1f2937", metalness: 0.25, roughness: 0.45 }
     ];
 
+    function findCatalogItemById(id) {
+      return TOOLS_CATALOG.find((t) => t.id === id) || BLOCKS_CATALOG.find((b) => b.id === id) || null;
+    }
+
     const hotbarItems = [null, null, null, null, null, null];
     let selectedSlotIndex = -1;
     const placedBlocks = [];
@@ -1894,7 +2521,7 @@
       return Math.round(val / BLOCK_SIZE) * BLOCK_SIZE;
     }
 
-    function addWorldBlockAt(item, gx, gy, gz, countTowardsPlayerBuild = false) {
+    function addWorldBlockAt(item, gx, gy, gz, countTowardsPlayerBuild = false, fromNetwork = false) {
       const groundAtSlot = getTerrainHeight(gx, gz);
       const levelIndex = Math.max(0, Math.round((gy - groundAtSlot - BLOCK_SIZE * 0.5) / BLOCK_SIZE));
       const snappedY = groundAtSlot + levelIndex * BLOCK_SIZE + BLOCK_SIZE * 0.5;
@@ -1938,6 +2565,7 @@
       }
 
       mesh.userData.kind = item.kind;
+      mesh.userData.itemId = item.id;
       mesh.userData.ignited = false;
       mesh.userData.remaining = 0;
       mesh.userData.gridKey = key;
@@ -1960,9 +2588,19 @@
       scene.add(mesh);
       placedBlocks.push(mesh);
       placedBlockKeys.add(key);
-      if (activeWorldId && socket.connected && !applyingRemoteWorld) {
-        socket.emit("block:place", { worldId:activeWorldId, itemId:item.id, x:gx, y:snappedY, z:gz, key });
+
+      if (!fromNetwork && currentRoomInfo && countTowardsPlayerBuild) {
+        sendSocketMessage({
+          type: "block_place",
+          key,
+          itemId: item.id,
+          gx,
+          gy: snappedY,
+          gz,
+          yaw: item.kind === "flight_compass" ? yaw : 0
+        });
       }
+
       return mesh;
     }
 
@@ -2436,17 +3074,15 @@
             const job = shaper.userData.pendingJob;
             shaper.userData.pendingJob = null;
 
-            // 1. Actually form/build the 3D shaped blocks in front of the factory
             const shapeOffsets = computeShapeOffsets(job.shape, job.count);
             for (const off of shapeOffsets) {
               const bx = snapToGrid(shaper.position.x + BLOCK_SIZE * 2.5 + off.x);
               const bz = snapToGrid(shaper.position.z + off.z);
               const gy = getTerrainHeight(bx, bz);
               const by = gy + BLOCK_SIZE * 0.5 + Math.max(0, Math.round(off.y / BLOCK_SIZE)) * BLOCK_SIZE;
-              addWorldBlockAt(job.blockItem, bx, by, bz, false);
+              addWorldBlockAt(job.blockItem, bx, by, bz, true);
             }
 
-            // 2. Also drop mini pickup blocks right in front of the factory
             for (let i = 0; i < job.count; i++) {
               const ang = (i / Math.max(1, job.count)) * Math.PI * 2;
               const mx = shaper.position.x + BLOCK_SIZE * 1.3 + Math.cos(ang) * 0.42;
@@ -2456,7 +3092,6 @@
             }
           }
         } else {
-          // Lamp stays off when not shaping
           shaper.userData.lampMat.color.setHex(0x1e293b);
           shaper.userData.lampBulb.scale.setScalar(1.0);
         }
@@ -2488,7 +3123,6 @@
         const cz = snapToGrid(spec.z);
         const baseY = getTerrainHeight(cx, cz);
 
-        // Flatten a small pad under each house
         terrainLevelers.push({ x: cx, z: cz, radius: 5.5, targetY: baseY });
         updateGroundGeometry();
 
@@ -2499,7 +3133,6 @@
             const wx = cx + dx * BLOCK_SIZE;
             const wz = cz + dz * BLOCK_SIZE;
 
-            // Floor
             addWorldBlockAt(stoneItem, wx, groundY + BLOCK_SIZE * 0.5, wz, false);
 
             const isPerimeter = Math.abs(dx) === 2 || Math.abs(dz) === 2;
@@ -2519,7 +3152,6 @@
           }
         }
 
-        // Pitched block roof (2 tiers)
         for (let dx = -2; dx <= 2; dx++) {
           for (let dz = -2; dz <= 2; dz++) {
             addWorldBlockAt(spec.roof, cx + dx * BLOCK_SIZE, groundY + BLOCK_SIZE * 3.5, cz + dz * BLOCK_SIZE, false);
@@ -2536,7 +3168,7 @@
     }
 
     // =========================================================
-    // VILLAGERS (MEN & WOMEN), COWS, CHICKENS & BIRD SEED
+    // VILLAGERS, COWS, CHICKENS & BIRDS
     // =========================================================
     const villagers = [];
     const farmCows = [];
@@ -2782,7 +3414,6 @@
     }
 
     function initVillageLife() {
-      // 5 men + 5 women = 10 villagers
       for (let i = 0; i < 10; i++) {
         const isWoman = i >= 5;
         const fig = createVillagerFigure(isWoman, i);
@@ -2798,7 +3429,6 @@
         villagers.push({
           ...fig,
           isWoman,
-          // Half look at player when near; half look at player builds when present
           looksAtPlayer: i % 2 === 0,
           looksAtBuild: i % 3 === 0,
           canScatterSeed: i === 1 || i === 6,
@@ -2812,7 +3442,6 @@
         });
       }
 
-      // Cows around houses
       for (let c = 0; c < 6; c++) {
         const cow = createCowMesh();
         const h = villageHouses[c % villageHouses.length];
@@ -2831,7 +3460,6 @@
         });
       }
 
-      // Chickens around houses
       for (let k = 0; k < 8; k++) {
         const chk = createChickenMesh();
         const h = villageHouses[k % villageHouses.length];
@@ -2851,7 +3479,6 @@
     }
 
     function updateVillageAndAnimals(dt, playerPos) {
-      // Update bird food pellets
       for (let i = birdFoodPellets.length - 1; i >= 0; i--) {
         birdFoodPellets[i].life -= dt;
         if (birdFoodPellets[i].life <= 0) {
@@ -2867,7 +3494,6 @@
         v.moveTimer -= dt;
         v.seedCooldown -= dt;
 
-        // Check nearby villager to talk with
         let talkPartner = null;
         for (let j = 0; j < villagers.length; j++) {
           if (i === j) continue;
@@ -2884,13 +3510,11 @@
         }
         v.bubble.visible = v.talkTimer > 0;
 
-        // Scatter bird food periodically
         if (v.canScatterSeed && v.seedCooldown <= 0) {
           v.seedCooldown = 9.0 + Math.random() * 4.0;
           spawnBirdSeedFood(v.root.position);
         }
 
-        // Lift / carry a nearby cow or chicken occasionally
         if (v.canCarryAnimal) {
           if (v.carriedAnimal) {
             v.carryTimer -= dt;
@@ -2942,7 +3566,6 @@
           v.root.rotation.y = Math.atan2(-Math.cos(v.walkAngle), -Math.sin(v.walkAngle));
         }
 
-        // Limb & talking animation
         const swing = !isTalking ? Math.sin(performance.now() * 0.008 + i) * 0.5 : 0;
         v.leftLeg.rotation.x = swing;
         v.rightLeg.rotation.x = -swing;
@@ -2954,7 +3577,6 @@
           v.rightArm.rotation.x = isTalking ? -Math.sin(performance.now() * 0.015 + i) * 0.35 : swing * 0.4;
         }
 
-        // Head look behavior: some look at player when nearby, some look at player builds if present, others do not
         const distToPlayer = v.root.position.distanceTo(playerPos);
         if (v.looksAtPlayer && distToPlayer < 8.5) {
           const dx = playerPos.x - v.root.position.x;
@@ -2971,7 +3593,6 @@
         }
       }
 
-      // Update farm cows (eating & walking)
       for (let i = 0; i < farmCows.length; i++) {
         const cow = farmCows[i];
         if (cow.carriedBy) continue;
@@ -3000,7 +3621,6 @@
         }
       }
 
-      // Update farm chickens around houses
       for (let i = 0; i < farmChickens.length; i++) {
         const chk = farmChickens[i];
         if (chk.carriedBy) continue;
@@ -3018,9 +3638,6 @@
       }
     }
 
-    // =========================================================
-    // BIRDS (FLYING SKY BIRDS + SEED-EATING / FORAGING BIRDS)
-    // =========================================================
     const birds = [];
     const birdBodyMat = new THREE.MeshStandardMaterial({ color: 0x3b2f2f, roughness: 0.7 });
     const birdBellyMat = new THREE.MeshStandardMaterial({ color: 0xd9a773, roughness: 0.75 });
@@ -3077,7 +3694,6 @@
     }
 
     function initBirds() {
-      // Some birds stay flying in the sky
       for (let i = 0; i < 18; i++) {
         const model = createRealisticBirdMesh();
         const radius = 18 + Math.random() * 85;
@@ -3102,7 +3718,6 @@
         });
       }
 
-      // Ground/foraging birds that land to eat scattered bird food
       for (let i = 0; i < 14; i++) {
         const model = createRealisticBirdMesh();
         const homeAngle = Math.random() * Math.PI * 2;
@@ -3130,31 +3745,8 @@
     }
 
     initBirds();
-    const villageBlockStart = placedBlocks.length;
     buildReadyBlockHouses();
-    const villageBuiltBlocks = placedBlocks.slice(villageBlockStart);
-    for (const b of villageBuiltBlocks) b.userData.villagePart = true;
     initVillageLife();
-    let villageEnabled = true;
-    function setVillageEnabled(enabled) {
-      villageEnabled = !!enabled;
-      for (const b of villageBuiltBlocks) b.visible = villageEnabled;
-      for (const v of villagers) v.root.visible = villageEnabled;
-      for (const a of farmCows) a.group.visible = villageEnabled;
-      for (const a of farmChickens) a.group.visible = villageEnabled;
-    }
-    let lastWorldCullAt = 0;
-    function updateWorldDistanceCulling(now) {
-      if (now - lastWorldCullAt < 450) return;
-      lastWorldCullAt = now;
-      const cx = camera.position.x, cz = camera.position.z;
-      const maxDistSq = 145 * 145;
-      for (const b of placedBlocks) {
-        const dx = b.position.x - cx, dz = b.position.z - cz;
-        const inRange = dx * dx + dz * dz < maxDistSq;
-        b.visible = inRange && (!b.userData.villagePart || villageEnabled);
-      }
-    }
 
     function scareBirdsNear(originPos, scareRadius, isExplosion = false) {
       for (const b of birds) {
@@ -3239,7 +3831,6 @@
             continue;
           }
 
-          // Check if scattered bird food exists nearby -> land and eat it!
           const nearestFood = birdFoodPellets.find(
             (f) => f.pos.distanceTo(b.group.position) < 16.0
           );
@@ -3262,7 +3853,6 @@
               b.leftWingPivot.rotation.z = flap;
               b.rightWingPivot.rotation.z = -flap;
             } else {
-              // Landed and pecking food
               b.group.position.y = groundTargetY;
               b.peckPhase += dt * 11;
               b.group.rotation.x = Math.max(0, Math.sin(b.peckPhase)) * 0.55;
@@ -4348,8 +4938,10 @@
 
     function refreshActionButtons() {
       const activeItem = getSelectedItem();
+      const t = TRANSLATIONS[currentLang];
 
       switchControls.classList.toggle("visible", !!targetedSwitch);
+      destroyBtn.textContent = t.break;
       destroyBtn.classList.toggle("visible", !!targetedBlockToDestroy);
 
       const nearCompass = flightCompasses.find((c) => c.position.distanceTo(character.root.position) <= 2.4);
@@ -4372,10 +4964,10 @@
       }
 
       if (activeItem.kind === "lighter") {
-        buildBtn.textContent = "IGNITE";
+        buildBtn.textContent = t.ignite;
         buildBtn.classList.toggle("visible", !!targetedTntToIgnite);
       } else {
-        buildBtn.textContent = "PLACE";
+        buildBtn.textContent = t.place;
         buildBtn.classList.add("visible");
       }
     }
@@ -4566,8 +5158,10 @@
       if (mesh.userData.gridKey) placedBlockKeys.delete(mesh.userData.gridKey);
     }
 
-    function removeBlockMesh(mesh) {
-      if (activeWorldId && socket.connected && !applyingRemoteWorld) socket.emit("block:remove", { worldId:activeWorldId, key:mesh.userData.gridKey });
+    function removeBlockMesh(mesh, fromNetwork = false) {
+      if (!fromNetwork && currentRoomInfo && mesh.userData.gridKey) {
+        sendSocketMessage({ type: "block_remove", key: mesh.userData.gridKey });
+      }
       unregisterBlockFromWorld(mesh);
       scene.remove(mesh);
     }
@@ -4707,53 +5301,49 @@
           vx: Math.cos(randAngle) * horizSpeed,
           vy: upSpeed,
           vz: Math.sin(randAngle) * horizSpeed,
-          rx: (Math.random() - 0.5) * 18,
-          ry: (Math.random() - 0.5) * 18,
-          rz: (Math.random() - 0.5) * 18,
-          airTime: 0
+          rx: (Math.random() - 0.5) * 14,
+          ry: (Math.random() - 0.5) * 14,
+          rz: (Math.random() - 0.5) * 14,
+          life: isOtherTnt ? 2.5 : 3.4
         });
       }
     }
 
-    function updateExplosionParticles(dt) {
+    function updateLaunchedBlocksAndParticles(dt) {
       for (let i = launchedBlocks.length - 1; i >= 0; i--) {
         const lb = launchedBlocks[i];
-        lb.airTime += dt;
-        lb.vy -= 18.5 * dt;
-
+        lb.life -= dt;
+        lb.vy -= 18 * dt;
         lb.mesh.position.x += lb.vx * dt;
         lb.mesh.position.y += lb.vy * dt;
         lb.mesh.position.z += lb.vz * dt;
-
         lb.mesh.rotation.x += lb.rx * dt;
         lb.mesh.rotation.y += lb.ry * dt;
         lb.mesh.rotation.z += lb.rz * dt;
 
-        if (lb.isTnt && Math.random() < 0.65) {
-          const fMat = new THREE.MeshBasicMaterial({
-            color: Math.random() > 0.4 ? 0xff6b00 : 0xffd166,
-            transparent: true,
-            opacity: 0.9
-          });
-          const fMesh = new THREE.Mesh(fireGeo, fMat);
-          fMesh.position.copy(lb.mesh.position);
-          fMesh.scale.setScalar(0.65);
-          scene.add(fMesh);
-          fireParticles.push({
-            mesh: fMesh,
-            vx: (Math.random() - 0.5) * 2.0,
-            vy: 1.5 + Math.random() * 2.0,
-            vz: (Math.random() - 0.5) * 2.0,
-            life: 0.25,
-            maxLife: 0.25
-          });
+        const groundAtProj = getTerrainHeight(lb.mesh.position.x, lb.mesh.position.z);
+        const hitGround = lb.mesh.position.y <= groundAtProj + BLOCK_SIZE * 0.45 && lb.vy < 0;
+
+        if (lb.isTnt && (hitGround || lb.life <= 0)) {
+          const impactPos = lb.mesh.position.clone();
+          scene.remove(lb.mesh);
+          launchedBlocks.splice(i, 1);
+
+          craters.push({ x: impactPos.x, z: impactPos.z, radius: 2.3, depth: 0.7 });
+          updateGroundGeometry();
+          spawnExplosionEffects(impactPos, 1);
+          scareBirdsNear(impactPos, 22.0, true);
+          continue;
         }
 
-        const groundHere = getTerrainHeight(lb.mesh.position.x, lb.mesh.position.z);
-        if (lb.airTime > 0.08 && lb.mesh.position.y <= groundHere + BLOCK_SIZE * 0.45) {
-          if (lb.isTnt) {
-            spawnExplosionEffects(lb.mesh.position, 1);
-          }
+        if (hitGround) {
+          lb.mesh.position.y = groundAtProj + BLOCK_SIZE * 0.45;
+          lb.vy *= -0.35;
+          lb.vx *= 0.65;
+          lb.vz *= 0.65;
+        }
+
+        if (lb.life <= 0) {
           scene.remove(lb.mesh);
           launchedBlocks.splice(i, 1);
         }
@@ -4765,9 +5355,9 @@
         fp.mesh.position.x += fp.vx * dt;
         fp.mesh.position.y += fp.vy * dt;
         fp.mesh.position.z += fp.vz * dt;
-        fp.mesh.scale.multiplyScalar(1 + dt * 2.5);
+        fp.vy -= 5.0 * dt;
         fp.mesh.material.opacity = Math.max(0, fp.life / fp.maxLife);
-
+        fp.mesh.scale.multiplyScalar(1 + dt * 1.6);
         if (fp.life <= 0) {
           scene.remove(fp.mesh);
           fp.mesh.material.dispose();
@@ -4781,10 +5371,10 @@
         sp.mesh.position.x += sp.vx * dt;
         sp.mesh.position.y += sp.vy * dt;
         sp.mesh.position.z += sp.vz * dt;
-        sp.scale += dt * 1.45;
-        sp.mesh.scale.setScalar(sp.scale);
-        sp.mesh.material.opacity = Math.max(0, (sp.life / sp.maxLife) * 0.8);
-
+        sp.vx *= 0.98;
+        sp.vz *= 0.98;
+        sp.mesh.scale.multiplyScalar(1 + dt * 0.65);
+        sp.mesh.material.opacity = Math.max(0, (sp.life / sp.maxLife) * 0.85);
         if (sp.life <= 0) {
           scene.remove(sp.mesh);
           sp.mesh.material.dispose();
@@ -4800,52 +5390,518 @@
       activeIgnitedTnts.push(tntMesh);
     }
 
-    function findRootPlacedObject(obj) {
-      let curr = obj;
-      while (curr) {
-        if (placedBlocks.includes(curr)) return curr;
-        curr = curr.parent;
+    function updateIgnitedTnts(dt) {
+      if (activeIgnitedTnts.length === 0) {
+        tntTimerBadge.classList.remove("visible");
+        return;
       }
-      return null;
+
+      let minRemaining = Infinity;
+      for (let i = activeIgnitedTnts.length - 1; i >= 0; i--) {
+        const tnt = activeIgnitedTnts[i];
+        tnt.userData.remaining -= dt;
+
+        const flash = Math.sin(tnt.userData.remaining * 14) > 0;
+        tnt.material.emissive.setHex(flash ? 0xff4500 : 0x000000);
+        tnt.material.emissiveIntensity = flash ? 0.85 : 0;
+
+        if (tnt.userData.remaining < minRemaining) {
+          minRemaining = tnt.userData.remaining;
+        }
+
+        if (tnt.userData.remaining <= 0) {
+          detonateTntChain(tnt);
+        }
+      }
+
+      if (activeIgnitedTnts.length > 0 && isFinite(minRemaining)) {
+        tntTimerBadge.classList.add("visible");
+        tntSecondsSpan.textContent = String(Math.max(1, Math.ceil(minRemaining)));
+      } else {
+        tntTimerBadge.classList.remove("visible");
+      }
     }
 
-    const buildRaycaster = new THREE.Raycaster();
-    const screenCenter = new THREE.Vector2(0, 0);
-    let currentGhostGridKey = "";
-    let currentGhostSlotPos = new THREE.Vector3();
+    // =========================================================
+    // CHARACTER MODEL & REMOTE MULTIPLAYER AVATARS
+    // =========================================================
+    function buildArticulatedCharacter() {
+      const root = new THREE.Group();
 
-    function updatePlacementAndTarget() {
+      const skinMat = new THREE.MeshStandardMaterial({ color: 0xf1c29b, roughness: 0.65 });
+      const hairMat = new THREE.MeshStandardMaterial({ color: 0x3b2314, roughness: 0.78 });
+      const shirtMat = new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.62 });
+      const collarMat = new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.65 });
+      const pantsMat = new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.78 });
+      const shoeMat = new THREE.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.82 });
+      const soleMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.7 });
+
+      const pelvis = new THREE.Group();
+      pelvis.position.set(0, 0.76, 0);
+      root.add(pelvis);
+
+      const torso = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.56, 0.26), shirtMat);
+      torso.position.y = 0.28;
+      torso.castShadow = true;
+      torso.receiveShadow = true;
+      pelvis.add(torso);
+
+      const collar = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.06, 0.27), collarMat);
+      collar.position.set(0, 0.55, 0);
+      pelvis.add(collar);
+
+      const headPivot = new THREE.Group();
+      headPivot.position.set(0, 0.58, 0);
+      pelvis.add(headPivot);
+
+      const headMesh = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.42, 0.42), skinMat);
+      headMesh.position.y = 0.21;
+      headMesh.castShadow = true;
+      headMesh.receiveShadow = true;
+      headPivot.add(headMesh);
+
+      const hairTop = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.13, 0.44), hairMat);
+      hairTop.position.set(0, 0.39, 0);
+      headPivot.add(hairTop);
+
+      const hairBack = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.24, 0.1), hairMat);
+      hairBack.position.set(0, 0.27, 0.18);
+      headPivot.add(hairBack);
+
+      const eyeWhiteMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+      const pupilMat = new THREE.MeshBasicMaterial({ color: 0x1e293b });
+
+      const leftEyeWhite = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.06, 0.02), eyeWhiteMat);
+      leftEyeWhite.position.set(-0.095, 0.23, -0.212);
+      const leftPupil = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.05, 0.025), pupilMat);
+      leftPupil.position.set(-0.095, 0.23, -0.215);
+
+      const rightEyeWhite = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.06, 0.02), eyeWhiteMat);
+      rightEyeWhite.position.set(0.095, 0.23, -0.212);
+      const rightPupil = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.05, 0.025), pupilMat);
+      rightPupil.position.set(0.095, 0.23, -0.215);
+
+      const mouth = new THREE.Mesh(
+        new THREE.BoxGeometry(0.11, 0.025, 0.02),
+        new THREE.MeshBasicMaterial({ color: 0x9a3412 })
+      );
+      mouth.position.set(0, 0.11, -0.213);
+
+      headPivot.add(leftEyeWhite, leftPupil, rightEyeWhite, rightPupil, mouth);
+
+      function makeArm(sideX) {
+        const shoulderPivot = new THREE.Group();
+        shoulderPivot.position.set(sideX, 0.50, 0);
+
+        const sleeve = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.2, 0.18), shirtMat);
+        sleeve.position.y = -0.09;
+        sleeve.castShadow = true;
+        shoulderPivot.add(sleeve);
+
+        const armSkin = new THREE.Mesh(new THREE.BoxGeometry(0.145, 0.34, 0.155), skinMat);
+        armSkin.position.y = -0.34;
+        armSkin.castShadow = true;
+        shoulderPivot.add(armSkin);
+
+        return shoulderPivot;
+      }
+
+      const leftArm = makeArm(-0.31);
+      const rightArm = makeArm(0.31);
+
+      const handMount = new THREE.Group();
+      handMount.position.set(0, -0.46, -0.14);
+      rightArm.add(handMount);
+
+      pelvis.add(leftArm, rightArm);
+
+      function makeLeg(sideX) {
+        const hipPivot = new THREE.Group();
+        hipPivot.position.set(sideX, 0.0, 0);
+
+        const pantLeg = new THREE.Mesh(new THREE.BoxGeometry(0.19, 0.58, 0.21), pantsMat);
+        pantLeg.position.y = -0.29;
+        pantLeg.castShadow = true;
+        hipPivot.add(pantLeg);
+
+        const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.12, 0.27), shoeMat);
+        shoe.position.set(0, -0.63, -0.03);
+        shoe.castShadow = true;
+        hipPivot.add(shoe);
+
+        const sole = new THREE.Mesh(new THREE.BoxGeometry(0.205, 0.04, 0.28), soleMat);
+        sole.position.set(0, -0.70, -0.03);
+        hipPivot.add(sole);
+
+        return hipPivot;
+      }
+
+      const leftLeg = makeLeg(-0.115);
+      const rightLeg = makeLeg(0.115);
+      pelvis.add(leftLeg, rightLeg);
+
+      return {
+        root,
+        pelvis,
+        headPivot,
+        leftArm,
+        rightArm,
+        leftLeg,
+        rightLeg,
+        handMount
+      };
+    }
+
+    function createNameTagSprite(nameText) {
+      const c = document.createElement("canvas");
+      c.width = 256;
+      c.height = 64;
+      const g = c.getContext("2d");
+      g.fillStyle = "rgba(15, 23, 42, 0.76)";
+      g.beginPath();
+      g.roundRect(16, 12, 224, 40, 12);
+      g.fill();
+      g.fillStyle = "#ffffff";
+      g.font = "bold 22px sans-serif";
+      g.textAlign = "center";
+      g.textBaseline = "middle";
+      g.fillText(nameText, 128, 32);
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false });
+      const sp = new THREE.Sprite(mat);
+      sp.scale.set(1.5, 0.38, 1);
+      sp.position.set(0, 1.98, 0);
+      return sp;
+    }
+
+    function updateOrCreateRemotePlayer(data) {
+      let rp = remotePlayers.get(data.playerId);
+      if (!rp) {
+        const avatar = buildArticulatedCharacter();
+        const nameTag = createNameTagSprite(data.name || "Player");
+        avatar.root.add(nameTag);
+        avatar.root.position.set(data.x || 0, data.y || 0, data.z || 0);
+        scene.add(avatar.root);
+
+        rp = {
+          ...avatar,
+          nameTag,
+          targetPos: new THREE.Vector3(data.x || 0, data.y || 0, data.z || 0),
+          targetYaw: data.yaw || 0,
+          targetPitch: data.pitch || 0,
+          walkPhase: 0
+        };
+        remotePlayers.set(data.playerId, rp);
+      }
+
+      rp.targetPos.set(data.x, data.y, data.z);
+      rp.targetYaw = data.yaw || 0;
+      rp.targetPitch = data.pitch || 0;
+    }
+
+    function removeRemotePlayer(playerId) {
+      const rp = remotePlayers.get(playerId);
+      if (rp) {
+        scene.remove(rp.root);
+        remotePlayers.delete(playerId);
+      }
+    }
+
+    function clearRemotePlayers() {
+      for (const [, rp] of remotePlayers) {
+        scene.remove(rp.root);
+      }
+      remotePlayers.clear();
+    }
+
+    function updateRemotePlayers(dt) {
+      for (const [, rp] of remotePlayers) {
+        const distMove = rp.root.position.distanceTo(rp.targetPos);
+        rp.root.position.lerp(rp.targetPos, Math.min(1, dt * 12));
+        rp.root.rotation.y = rp.targetYaw;
+        rp.headPivot.rotation.x = rp.targetPitch;
+
+        if (distMove > 0.015) {
+          rp.walkPhase += dt * 12;
+          const swing = Math.sin(rp.walkPhase) * 0.55;
+          rp.leftLeg.rotation.x = swing;
+          rp.rightLeg.rotation.x = -swing;
+          rp.leftArm.rotation.x = -swing * 0.45;
+          rp.rightArm.rotation.x = swing * 0.45;
+        } else {
+          rp.leftLeg.rotation.x *= 0.82;
+          rp.rightLeg.rotation.x *= 0.82;
+          rp.leftArm.rotation.x *= 0.82;
+          rp.rightArm.rotation.x *= 0.82;
+        }
+      }
+    }
+
+    const character = buildArticulatedCharacter();
+    scene.add(character.root);
+
+    let heldVisualMesh = null;
+    let heldVisualId = null;
+
+    function syncHeldItemInHand(activeItem) {
+      const nextId = activeItem ? activeItem.id : null;
+      if (nextId === heldVisualId) return;
+
+      if (heldVisualMesh) {
+        character.handMount.remove(heldVisualMesh);
+        heldVisualMesh = null;
+      }
+      heldVisualId = nextId;
+      if (!activeItem) return;
+
+      if (activeItem.kind === "lighter") {
+        const lighterGroup = new THREE.Group();
+        const body = new THREE.Mesh(
+          new THREE.BoxGeometry(0.08, 0.14, 0.04),
+          new THREE.MeshStandardMaterial({ color: 0xea580c, metalness: 0.6, roughness: 0.3 })
+        );
+        const cap = new THREE.Mesh(
+          new THREE.BoxGeometry(0.082, 0.045, 0.042),
+          new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.85, roughness: 0.2 })
+        );
+        cap.position.y = 0.08;
+        const flame = new THREE.Mesh(
+          new THREE.ConeGeometry(0.025, 0.07, 8),
+          new THREE.MeshBasicMaterial({ color: 0xfacc15 })
+        );
+        flame.position.y = 0.135;
+        lighterGroup.add(body, cap, flame);
+        lighterGroup.position.set(0, -0.02, -0.05);
+        character.handMount.add(lighterGroup);
+        heldVisualMesh = lighterGroup;
+      } else if (activeItem.kind === "cable") {
+        const wireRoll = new THREE.Mesh(
+          new THREE.TorusGeometry(0.11, 0.032, 8, 16),
+          new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.4 })
+        );
+        wireRoll.position.set(0, -0.02, -0.06);
+        character.handMount.add(wireRoll);
+        heldVisualMesh = wireRoll;
+      } else {
+        const miniBlock = new THREE.Mesh(
+          new THREE.BoxGeometry(0.24, 0.24, 0.24),
+          createItemMaterial(activeItem)
+        );
+        miniBlock.castShadow = true;
+        miniBlock.position.set(0, -0.02, -0.08);
+        character.handMount.add(miniBlock);
+        heldVisualMesh = miniBlock;
+      }
+    }
+
+    const playerPos = new THREE.Vector3(0, getTerrainHeight(0, 0), 0);
+    character.root.position.copy(playerPos);
+
+    let yaw = 0;
+    let pitch = 0;
+    let velocityY = 0;
+    let isGrounded = true;
+    let isFirstPerson = false;
+    let isAdsZoomed = false;
+    let walkCycle = 0;
+
+    const PLAYER_RADIUS = 0.26;
+    const PLAYER_HEIGHT = 1.62;
+    const EYE_HEIGHT = 1.46;
+
+    const moveInput = { forward: 0, right: 0 };
+    const dpadState = { up: false, down: false, left: false, right: false };
+
+    const btnUp = document.getElementById("btn-up");
+    const btnDown = document.getElementById("btn-down");
+    const btnLeft = document.getElementById("btn-left");
+    const btnRight = document.getElementById("btn-right");
+
+    function updateDpadOutput() {
+      moveInput.forward = (dpadState.up ? 1 : 0) - (dpadState.down ? 1 : 0);
+      moveInput.right = (dpadState.right ? 1 : 0) - (dpadState.left ? 1 : 0);
+    }
+
+    function bindDpadButton(el, dirKey) {
+      let activeId = null;
+
+      const press = (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        activeId = e.pointerId;
+        el.setPointerCapture(e.pointerId);
+        dpadState[dirKey] = true;
+        el.classList.add("pressed");
+        updateDpadOutput();
+      };
+
+      const release = (e) => {
+        if (activeId !== null && e.pointerId !== activeId) return;
+        activeId = null;
+        dpadState[dirKey] = false;
+        el.classList.remove("pressed");
+        updateDpadOutput();
+      };
+
+      el.addEventListener("pointerdown", press);
+      el.addEventListener("pointerup", release);
+      el.addEventListener("pointercancel", release);
+      el.addEventListener("lostpointercapture", release);
+    }
+
+    bindDpadButton(btnUp, "up");
+    bindDpadButton(btnDown, "down");
+    bindDpadButton(btnLeft, "left");
+    bindDpadButton(btnRight, "right");
+
+    const keyState = { w: false, s: false, a: false, d: false };
+    window.addEventListener("keydown", (e) => {
+      if (document.activeElement === playerNameInput || document.activeElement === serverNameInput) return;
+      const k = e.key.toLowerCase();
+      if (k === "w" || e.key === "ArrowUp") keyState.w = true;
+      if (k === "s" || e.key === "ArrowDown") keyState.s = true;
+      if (k === "a" || e.key === "ArrowLeft") keyState.a = true;
+      if (k === "d" || e.key === "ArrowRight") keyState.d = true;
+      if (e.code === "Space" && isGrounded) {
+        velocityY = 7.4;
+        isGrounded = false;
+      }
+      syncKeyboardMove();
+    });
+
+    window.addEventListener("keyup", (e) => {
+      const k = e.key.toLowerCase();
+      if (k === "w" || e.key === "ArrowUp") keyState.w = false;
+      if (k === "s" || e.key === "ArrowDown") keyState.s = false;
+      if (k === "a" || e.key === "ArrowLeft") keyState.a = false;
+      if (k === "d" || e.key === "ArrowRight") keyState.d = false;
+      syncKeyboardMove();
+    });
+
+    function syncKeyboardMove() {
+      const fwd = (keyState.w || dpadState.up ? 1 : 0) - (keyState.s || dpadState.down ? 1 : 0);
+      const rgt = (keyState.d || dpadState.right ? 1 : 0) - (keyState.a || dpadState.left ? 1 : 0);
+      moveInput.forward = fwd;
+      moveInput.right = rgt;
+    }
+
+    let lookPointerId = null;
+    let lastLookX = 0;
+    let lastLookY = 0;
+    const MAX_PITCH = THREE.MathUtils.degToRad(84);
+
+    canvas.addEventListener("pointerdown", (e) => {
+      if (lookPointerId !== null) return;
+      lookPointerId = e.pointerId;
+      lastLookX = e.clientX;
+      lastLookY = e.clientY;
+      canvas.setPointerCapture(e.pointerId);
+    });
+
+    canvas.addEventListener("pointermove", (e) => {
+      if (e.pointerId !== lookPointerId) return;
+      const rawDx = e.clientX - lastLookX;
+      const rawDy = e.clientY - lastLookY;
+      lastLookX = e.clientX;
+      lastLookY = e.clientY;
+
+      const isForcedRotate = window.innerHeight > window.innerWidth;
+      const dx = isForcedRotate ? rawDy : rawDx;
+      const dy = isForcedRotate ? -rawDx : rawDy;
+
+      const sens = isAdsZoomed ? 0.0021 : 0.0044;
+      yaw -= dx * sens;
+      pitch = THREE.MathUtils.clamp(pitch - dy * sens, -MAX_PITCH, MAX_PITCH);
+    });
+
+    function endLook(e) {
+      if (e.pointerId === lookPointerId) {
+        lookPointerId = null;
+      }
+    }
+
+    canvas.addEventListener("pointerup", endLook);
+    canvas.addEventListener("pointercancel", endLook);
+
+    camToggleBtn.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      isFirstPerson = !isFirstPerson;
+      camToggleBtn.textContent = isFirstPerson ? "FPP" : "TPP";
+      camToggleBtn.classList.toggle("active", isFirstPerson);
+    });
+
+    jumpBtn.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      jumpBtn.classList.add("active");
+      if (isGrounded) {
+        velocityY = 7.4;
+        isGrounded = false;
+      }
+    });
+
+    jumpBtn.addEventListener("pointerup", () => jumpBtn.classList.remove("active"));
+    jumpBtn.addEventListener("pointercancel", () => jumpBtn.classList.remove("active"));
+
+    function setAdsState(active) {
+      isAdsZoomed = active;
+      adsBtn.classList.toggle("active", active);
+      crosshair.classList.toggle("ads-active", active);
+      scopeVignette.classList.toggle("active", active);
+    }
+
+    adsBtn.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      setAdsState(!isAdsZoomed);
+    });
+
+    const raycaster = new THREE.Raycaster();
+    raycaster.far = 9.0;
+    const centerNDC = new THREE.Vector2(0, 0);
+    const desiredGhostPos = new THREE.Vector3();
+    let isGhostCableShape = false;
+
+    function setGhostShape(isCable) {
+      if (isGhostCableShape === isCable) return;
+      isGhostCableShape = isCable;
+      ghostMesh.geometry = isCable ? cableGhostGeo : sharedBlockGeo;
+      ghostEdges.geometry = isCable ? cableGhostEdges : sharedEdgesGeo;
+    }
+
+    function updateBlockPlacementAndTargets() {
       const activeItem = getSelectedItem();
+
+      raycaster.setFromCamera(centerNDC, camera);
+      const blockHits = placedBlocks.length > 0 ? raycaster.intersectObjects(placedBlocks, true) : [];
+
       targetedBlockToDestroy = null;
       targetedTntToIgnite = null;
       targetedSwitch = null;
 
-      buildRaycaster.setFromCamera(screenCenter, camera);
-      const targets = [groundMesh, ...placedBlocks];
-      const hits = buildRaycaster.intersectObjects(targets, true);
-
-      let firstPlacedHit = null;
-      for (const h of hits) {
-        if (h.distance > 13.5) break;
-        const rootBlk = findRootPlacedObject(h.object);
-        if (rootBlk) {
-          firstPlacedHit = { hit: h, block: rootBlk };
-          break;
-        }
-      }
-
-      if (firstPlacedHit) {
-        const hitBlock = firstPlacedHit.block;
-        targetedBlockToDestroy = hitBlock;
-        if (hitBlock.userData.kind === "tnt" && !hitBlock.userData.ignited) {
-          targetedTntToIgnite = hitBlock;
-        }
-        if (hitBlock.userData.kind === "switch" || hitBlock.userData.kind === "pulse_switch") {
-          targetedSwitch = hitBlock;
+      if (blockHits.length > 0) {
+        let hitObj = blockHits[0].object;
+        while (hitObj && !placedBlocks.includes(hitObj)) {
+          hitObj = hitObj.parent;
         }
 
-        destroyHighlight.position.copy(hitBlock.userData.slotCenter || hitBlock.position);
-        destroyHighlight.visible = true;
+        if (hitObj) {
+          targetedBlockToDestroy = hitObj;
+          destroyHighlight.visible = true;
+          destroyHighlight.position.copy(hitObj.userData.slotCenter || hitObj.position);
+
+          if (hitObj.userData.kind === "tnt" && !hitObj.userData.ignited) {
+            targetedTntToIgnite = hitObj;
+          }
+          if (hitObj.userData.kind === "switch" || hitObj.userData.kind === "pulse_switch") {
+            targetedSwitch = hitObj;
+          }
+        } else {
+          destroyHighlight.visible = false;
+        }
       } else {
         destroyHighlight.visible = false;
       }
@@ -4856,89 +5912,57 @@
         return;
       }
 
-      ghostMat.color.set(activeItem.color);
-      if (activeItem.kind === "cable") {
-        ghostMesh.geometry = cableGhostGeo;
-        ghostEdges.geometry = cableGhostEdges;
-      } else {
-        ghostMesh.geometry = sharedBlockGeo;
-        ghostEdges.geometry = sharedEdgesGeo;
-      }
+      setGhostShape(activeItem.kind === "cable");
 
-      let gx = 0;
-      let gy = BLOCK_SIZE * 0.5;
-      let gz = 0;
+      let placedSlotFound = false;
 
-      const validSurfaceHit = hits.find((h) => h.distance <= 13.5);
-      if (validSurfaceHit) {
-        const hit = validSurfaceHit;
-
-        if (hit.object === groundMesh) {
-          gx = snapToGrid(hit.point.x);
-          gz = snapToGrid(hit.point.z);
-          const groundY = getTerrainHeight(gx, gz);
-          gy = groundY + BLOCK_SIZE * 0.5;
-        } else {
-          const rootBlk = findRootPlacedObject(hit.object);
-          const refCenter = rootBlk
-            ? rootBlk.userData.slotCenter || rootBlk.position
-            : hit.point;
-
-          const worldNormal = hit.face
-            ? hit.face.normal.clone().transformDirection(hit.object.matrixWorld).normalize()
-            : new THREE.Vector3(0, 1, 0);
-
-          const absX = Math.abs(worldNormal.x);
-          const absY = Math.abs(worldNormal.y);
-          const absZ = Math.abs(worldNormal.z);
-
-          if (absY >= absX && absY >= absZ) {
-            gx = snapToGrid(refCenter.x);
-            gz = snapToGrid(refCenter.z);
-            const stepY = worldNormal.y >= 0 ? BLOCK_SIZE : -BLOCK_SIZE;
-            const groundY = getTerrainHeight(gx, gz);
-            gy = Math.max(groundY + BLOCK_SIZE * 0.5, refCenter.y + stepY);
-          } else if (absX >= absZ) {
-            gx = snapToGrid(refCenter.x + Math.sign(worldNormal.x || 1) * BLOCK_SIZE);
-            gz = snapToGrid(refCenter.z);
-            const groundY = getTerrainHeight(gx, gz);
-            gy = Math.max(groundY + BLOCK_SIZE * 0.5, refCenter.y);
-          } else {
-            gx = snapToGrid(refCenter.x);
-            gz = snapToGrid(refCenter.z + Math.sign(worldNormal.z || 1) * BLOCK_SIZE);
-            const groundY = getTerrainHeight(gx, gz);
-            gy = Math.max(groundY + BLOCK_SIZE * 0.5, refCenter.y);
-          }
+      if (blockHits.length > 0) {
+        const hit = blockHits[0];
+        let hitBlk = hit.object;
+        while (hitBlk && !placedBlocks.includes(hitBlk)) {
+          hitBlk = hitBlk.parent;
         }
+        const normal = hit.face ? hit.face.normal.clone() : new THREE.Vector3(0, 1, 0);
+        const normalMatrix = new THREE.Matrix3().getNormalMatrix(hit.object.matrixWorld);
+        normal.applyMatrix3(normalMatrix).normalize();
+
+        const baseCenter = (hitBlk && hitBlk.userData.slotCenter) ? hitBlk.userData.slotCenter : hit.object.position;
+        const candidate = baseCenter.clone().addScaledVector(normal, BLOCK_SIZE);
+        const gx = snapToGrid(candidate.x);
+        const gz = snapToGrid(candidate.z);
+        const groundAtSlot = getTerrainHeight(gx, gz);
+        const levelIndex = Math.max(0, Math.round((candidate.y - groundAtSlot - BLOCK_SIZE * 0.5) / BLOCK_SIZE));
+        const gy = groundAtSlot + levelIndex * BLOCK_SIZE + BLOCK_SIZE * 0.5;
+        desiredGhostPos.set(gx, gy, gz);
+        placedSlotFound = true;
       } else {
-        const fallbackPoint = new THREE.Vector3();
-        buildRaycaster.ray.at(4.2, fallbackPoint);
-        gx = snapToGrid(fallbackPoint.x);
-        gz = snapToGrid(fallbackPoint.z);
-        const groundY = getTerrainHeight(gx, gz);
-        gy = Math.max(groundY + BLOCK_SIZE * 0.5, snapToGrid(fallbackPoint.y - BLOCK_SIZE * 0.5) + BLOCK_SIZE * 0.5);
+        const groundHits = raycaster.intersectObject(groundMesh, false);
+        if (groundHits.length > 0) {
+          const pt = groundHits[0].point;
+          const gx = snapToGrid(pt.x);
+          const gz = snapToGrid(pt.z);
+          const gy = getTerrainHeight(gx, gz) + BLOCK_SIZE * 0.5;
+          desiredGhostPos.set(gx, gy, gz);
+          placedSlotFound = true;
+        }
       }
 
-      const groundAtSlot = getTerrainHeight(gx, gz);
-      const levelIndex = Math.max(0, Math.round((gy - groundAtSlot - BLOCK_SIZE * 0.5) / BLOCK_SIZE));
-      gy = groundAtSlot + levelIndex * BLOCK_SIZE + BLOCK_SIZE * 0.5;
-
-      currentGhostGridKey = `${gx.toFixed(2)}_${levelIndex}_${gz.toFixed(2)}`;
-      currentGhostSlotPos.set(gx, gy, gz);
-
-      if (activeItem.kind === "cable") {
-        ghostMesh.position.set(gx, gy - BLOCK_SIZE * 0.5 + 0.06, gz);
+      if (placedSlotFound) {
+        ghostMesh.visible = true;
+        if (activeItem.kind === "cable") {
+          ghostMesh.position.set(desiredGhostPos.x, desiredGhostPos.y - BLOCK_SIZE * 0.5 + 0.08, desiredGhostPos.z);
+        } else {
+          ghostMesh.position.copy(desiredGhostPos);
+        }
+        ghostMat.color.set(activeItem.color);
       } else {
-        ghostMesh.position.set(gx, gy, gz);
+        ghostMesh.visible = false;
       }
 
-      const occupied = placedBlockKeys.has(currentGhostGridKey);
-      ghostMat.color.set(occupied ? "#ef4444" : activeItem.color);
-      ghostMesh.visible = true;
       refreshActionButtons();
     }
 
-    function placeSelectedBlock() {
+    function performPrimaryAction() {
       const activeItem = getSelectedItem();
       if (!activeItem) return;
 
@@ -4952,27 +5976,46 @@
       if (!ghostMesh.visible) return;
 
       if (activeItem.kind === "ground_leveler") {
-        const levelY = getTerrainHeight(currentGhostSlotPos.x, currentGhostSlotPos.z);
+        const targetFlatY = getTerrainHeight(desiredGhostPos.x, desiredGhostPos.z);
         terrainLevelers.push({
-          x: currentGhostSlotPos.x,
-          z: currentGhostSlotPos.z,
-          radius: 8.5,
-          targetY: levelY
+          x: desiredGhostPos.x,
+          z: desiredGhostPos.z,
+          radius: 4.5,
+          targetY: targetFlatY
         });
         updateGroundGeometry();
+
+        for (const blk of placedBlocks) {
+          const gY = getTerrainHeight(blk.position.x, blk.position.z);
+          if (blk.userData.kind === "cable") {
+            blk.position.y = gY + 0.06;
+          } else {
+            blk.position.y = gY + BLOCK_SIZE * 0.5;
+          }
+          blk.userData.slotCenter.y = gY + BLOCK_SIZE * 0.5;
+        }
+        return;
       }
 
-      if (placedBlockKeys.has(currentGhostGridKey)) return;
+      const half = BLOCK_SIZE * 0.5;
+      const overlapX = Math.abs(playerPos.x - desiredGhostPos.x) < (PLAYER_RADIUS + half - 0.04);
+      const overlapZ = Math.abs(playerPos.z - desiredGhostPos.z) < (PLAYER_RADIUS + half - 0.04);
+      const overlapY =
+        playerPos.y < (desiredGhostPos.y + half - 0.05) &&
+        (playerPos.y + PLAYER_HEIGHT) > (desiredGhostPos.y - half + 0.05);
 
-      const added = addWorldBlockAt(
+      if (overlapX && overlapZ && overlapY && activeItem.kind !== "cable") return;
+
+      const placedMesh = addWorldBlockAt(
         activeItem,
-        currentGhostSlotPos.x,
-        currentGhostSlotPos.y,
-        currentGhostSlotPos.z,
-        true
+        desiredGhostPos.x,
+        desiredGhostPos.y,
+        desiredGhostPos.z,
+        true,
+        false
       );
-      if (added && activeItem.kind === "flight_compass") {
-        added.rotation.y = yaw;
+      if (placedMesh && activeItem.kind === "flight_compass") {
+        placedMesh.rotation.y = yaw;
       }
     }
 
@@ -4980,51 +6023,21 @@
       if (!targetedBlockToDestroy) return;
       const tntIdx = activeIgnitedTnts.indexOf(targetedBlockToDestroy);
       if (tntIdx !== -1) activeIgnitedTnts.splice(tntIdx, 1);
-      removeBlockMesh(targetedBlockToDestroy);
+
+      removeBlockMesh(targetedBlockToDestroy, false);
       targetedBlockToDestroy = null;
-      targetedTntToIgnite = null;
-      targetedSwitch = null;
+      destroyHighlight.visible = false;
       refreshActionButtons();
-    }
-
-    function updateIgnitedTnts(dt) {
-      if (activeIgnitedTnts.length === 0) {
-        tntTimerBadge.classList.remove("visible");
-        return;
-      }
-
-      let minLeft = Infinity;
-      for (let i = activeIgnitedTnts.length - 1; i >= 0; i--) {
-        const tnt = activeIgnitedTnts[i];
-        if (!tnt) continue;
-        tnt.userData.remaining -= dt;
-        if (tnt.userData.remaining < minLeft) minLeft = tnt.userData.remaining;
-
-        const pulse = Math.sin(performance.now() * 0.025) > 0;
-        tnt.material.emissive.setHex(pulse ? 0xff5500 : 0x000000);
-        tnt.material.emissiveIntensity = pulse ? 0.9 : 0;
-
-        if (tnt.userData.remaining <= 0) detonateTntChain(tnt);
-      }
-
-      if (activeIgnitedTnts.length > 0 && minLeft > 0) {
-        tntSecondsSpan.textContent = String(Math.ceil(minLeft));
-        tntTimerBadge.classList.add("visible");
-      } else {
-        tntTimerBadge.classList.remove("visible");
-      }
     }
 
     buildBtn.addEventListener("pointerdown", (e) => {
       e.preventDefault();
       e.stopPropagation();
       buildBtn.classList.add("active");
-      placeSelectedBlock();
+      performPrimaryAction();
     });
-
-    const releaseBuildBtn = () => buildBtn.classList.remove("active");
-    buildBtn.addEventListener("pointerup", releaseBuildBtn);
-    buildBtn.addEventListener("pointercancel", releaseBuildBtn);
+    buildBtn.addEventListener("pointerup", () => buildBtn.classList.remove("active"));
+    buildBtn.addEventListener("pointercancel", () => buildBtn.classList.remove("active"));
 
     destroyBtn.addEventListener("pointerdown", (e) => {
       e.preventDefault();
@@ -5032,581 +6045,71 @@
       destroyBtn.classList.add("active");
       destroyTargetedBlock();
     });
-
-    const releaseDestroyBtn = () => destroyBtn.classList.remove("active");
-    destroyBtn.addEventListener("pointerup", releaseDestroyBtn);
-    destroyBtn.addEventListener("pointercancel", releaseDestroyBtn);
-
-    // =========================================================
-    // IMPROVED MINECRAFT-STYLE CHARACTER (HAT, EYES, EYEBROWS, NOSE, MOUTH, T-SHIRT, PANTS, SHOES)
-    // =========================================================
-    function createMinecraftCharacter(shirtColor = 0x0ea5e9) {
-      const root = new THREE.Group();
-
-      const tShirtMat = new THREE.MeshStandardMaterial({
-        color: shirtColor,
-        roughness: 0.65,
-        metalness: 0.06
-      });
-      root.userData.shirtMaterial = tShirtMat;
-      const pantsMat = new THREE.MeshStandardMaterial({
-        color: 0x1e3a8a,
-        roughness: 0.78,
-        metalness: 0.05
-      });
-      const shoeMat = new THREE.MeshStandardMaterial({
-        color: 0x292524,
-        roughness: 0.75,
-        metalness: 0.12
-      });
-      const skinMat = new THREE.MeshStandardMaterial({
-        color: 0xf1c29b,
-        roughness: 0.62
-      });
-      const hatMat = new THREE.MeshStandardMaterial({
-        color: 0xdc2626,
-        roughness: 0.58,
-        metalness: 0.08
-      });
-      const hatTrimMat = new THREE.MeshStandardMaterial({
-        color: 0xfacc15,
-        roughness: 0.45
-      });
-      const browMat = new THREE.MeshStandardMaterial({
-        color: 0x451a03,
-        roughness: 0.8
-      });
-      const eyeWhiteMat = new THREE.MeshStandardMaterial({
-        color: 0xffffff,
-        roughness: 0.3
-      });
-      const pupilMat = new THREE.MeshStandardMaterial({
-        color: 0x1e1b4b,
-        roughness: 0.25
-      });
-      const mouthMat = new THREE.MeshStandardMaterial({
-        color: 0x7f1d1d,
-        roughness: 0.6
-      });
-
-      const pelvis = new THREE.Group();
-      pelvis.position.set(0, 0.78, 0);
-      root.add(pelvis);
-
-      const torso = new THREE.Group();
-      torso.position.set(0, 0.04, 0);
-      pelvis.add(torso);
-
-      const tShirtMesh = new THREE.Mesh(
-        new THREE.BoxGeometry(0.46, 0.54, 0.26),
-        tShirtMat
-      );
-      tShirtMesh.position.y = 0.27;
-      tShirtMesh.castShadow = true;
-      tShirtMesh.receiveShadow = true;
-      torso.add(tShirtMesh);
-
-      const headPivot = new THREE.Group();
-      headPivot.position.set(0, 0.56, 0);
-      torso.add(headPivot);
-
-      const headMesh = new THREE.Mesh(
-        new THREE.BoxGeometry(0.42, 0.42, 0.42),
-        skinMat
-      );
-      headMesh.position.y = 0.21;
-      headMesh.castShadow = true;
-      headMesh.receiveShadow = true;
-      headPivot.add(headMesh);
-
-      const hatCrown = new THREE.Mesh(
-        new THREE.BoxGeometry(0.46, 0.14, 0.46),
-        hatMat
-      );
-      hatCrown.position.set(0, 0.44, 0.01);
-      hatCrown.castShadow = true;
-      headPivot.add(hatCrown);
-
-      const hatBand = new THREE.Mesh(
-        new THREE.BoxGeometry(0.47, 0.03, 0.47),
-        hatTrimMat
-      );
-      hatBand.position.set(0, 0.37, 0.01);
-      headPivot.add(hatBand);
-
-      const hatBrim = new THREE.Mesh(
-        new THREE.BoxGeometry(0.46, 0.032, 0.16),
-        hatMat
-      );
-      hatBrim.position.set(0, 0.37, -0.25);
-      hatBrim.rotation.x = -0.06;
-      hatBrim.castShadow = true;
-      headPivot.add(hatBrim);
-
-      const leftBrow = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.026, 0.02), browMat);
-      leftBrow.position.set(-0.095, 0.295, -0.215);
-      const rightBrow = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.026, 0.02), browMat);
-      rightBrow.position.set(0.095, 0.295, -0.215);
-      headPivot.add(leftBrow, rightBrow);
-
-      const leftEyeWhite = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.055, 0.018), eyeWhiteMat);
-      leftEyeWhite.position.set(-0.095, 0.245, -0.214);
-      const leftPupil = new THREE.Mesh(new THREE.BoxGeometry(0.038, 0.055, 0.022), pupilMat);
-      leftPupil.position.set(-0.082, 0.245, -0.216);
-
-      const rightEyeWhite = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.055, 0.018), eyeWhiteMat);
-      rightEyeWhite.position.set(0.095, 0.245, -0.214);
-      const rightPupil = new THREE.Mesh(new THREE.BoxGeometry(0.038, 0.055, 0.022), pupilMat);
-      rightPupil.position.set(0.082, 0.245, -0.216);
-
-      headPivot.add(leftEyeWhite, leftPupil, rightEyeWhite, rightPupil);
-
-      const nose = new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.065, 0.055), skinMat);
-      nose.position.set(0, 0.195, -0.232);
-      nose.castShadow = true;
-      headPivot.add(nose);
-
-      const mouth = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.036, 0.02), mouthMat);
-      mouth.position.set(0, 0.12, -0.214);
-      headPivot.add(mouth);
-
-      function buildArm(side) {
-        const shoulder = new THREE.Group();
-        shoulder.position.set(side * 0.30, 0.45, 0);
-
-        const sleeve = new THREE.Mesh(
-          new THREE.BoxGeometry(0.17, 0.22, 0.18),
-          tShirtMat
-        );
-        sleeve.position.y = -0.09;
-        sleeve.castShadow = true;
-        shoulder.add(sleeve);
-
-        const forearm = new THREE.Mesh(
-          new THREE.BoxGeometry(0.165, 0.32, 0.175),
-          skinMat
-        );
-        forearm.position.y = -0.34;
-        forearm.castShadow = true;
-        shoulder.add(forearm);
-
-        const elbow = new THREE.Group();
-        elbow.position.y = -0.25;
-        shoulder.add(elbow);
-
-        return { shoulder, elbow };
-      }
-
-      const leftArm = buildArm(-1);
-      const rightArm = buildArm(1);
-      torso.add(leftArm.shoulder, rightArm.shoulder);
-
-      function buildLeg(side) {
-        const hip = new THREE.Group();
-        hip.position.set(side * 0.115, -0.02, 0);
-
-        const pantsLeg = new THREE.Mesh(
-          new THREE.BoxGeometry(0.19, 0.56, 0.20),
-          pantsMat
-        );
-        pantsLeg.position.y = -0.28;
-        pantsLeg.castShadow = true;
-        hip.add(pantsLeg);
-
-        const shoe = new THREE.Mesh(
-          new THREE.BoxGeometry(0.205, 0.16, 0.26),
-          shoeMat
-        );
-        shoe.position.set(0, -0.64, -0.03);
-        shoe.castShadow = true;
-        hip.add(shoe);
-
-        const knee = new THREE.Group();
-        knee.position.y = -0.35;
-        hip.add(knee);
-
-        return { hip, knee };
-      }
-
-      const leftLeg = buildLeg(-1);
-      const rightLeg = buildLeg(1);
-      pelvis.add(leftLeg.hip, rightLeg.hip);
-
-      return { root, pelvis, headPivot, leftArm, rightArm, leftLeg, rightLeg };
-    }
-
-    const character = createMinecraftCharacter(profile.color || '#0ea5e9');
-    
-    const LANG = {
-      en:{languageTitle:'Language',chooseLanguage:'Choose game language',saveLanguage:'SAVE LANGUAGE',languageNote:'English is the default language. Your choice is saved on this device.',create:'CREATE NEW WORLD',servers:'PLAY WORLDS',friends:'FRIENDS',profile:'CHARACTER',manage:'MY WORLD',settings:'LANGUAGE / SETTINGS',language:'LANGUAGE / SETTINGS',back:'← MAIN MENU',enterWorld:'CREATE & ENTER WORLD',worldName:'World name',capacity:'Maximum visitors',village:'Village',weather:'Weather',time:'Time of day',createSave:'CREATE & ENTER WORLD',refresh:'Refresh list',search:'Search',myFriends:'My friends',invitations:'Invitations',playerName:'Player name',clothes:'Clothes color',saveCharacter:'Save character',players:'Players in my world',requests:'Visit requests · Approve or reject',apply:'Apply world settings',delete:'Delete my world'},
-      ar:{languageTitle:'اللغة',chooseLanguage:'اختر لغة اللعبة',saveLanguage:'حفظ اللغة',languageNote:'اللغة الافتراضية هي الإنجليزية. سيتم حفظ اختيارك على هذا الجهاز.',create:'إنشاء عالم جديد',servers:'استكشاف العوالم',friends:'الأصدقاء',profile:'الشخصية',manage:'عالمي',settings:'اللغة والإعدادات',language:'اللغة والإعدادات',back:'← القائمة الرئيسية',enterWorld:'دخول العالم',worldName:'اسم العالم',capacity:'الحد الأقصى للزوار',village:'القرية',weather:'الطقس',time:'وقت اليوم',ground:'لون الأرض',preset:'نوع مادة الأرض',createSave:'إنشاء العالم',refresh:'تحديث القائمة',search:'بحث',myFriends:'أصدقائي',invitations:'الدعوات',playerName:'اسم اللاعب',clothes:'لون الملابس',saveCharacter:'حفظ الشخصية',players:'اللاعبون في عالمي',requests:'طلبات الزيارة · قبول أو رفض',apply:'تطبيق الطقس والوقت والأرض',delete:'حذف عالمي'},
-      tr:{languageTitle:'Dil',chooseLanguage:'Oyun dilini seç',saveLanguage:'DİLİ KAYDET',languageNote:'Varsayılan dil İngilizcedir. Seçiminiz bu cihazda saklanır.',create:'YENİ DÜNYA OLUŞTUR',servers:'DÜNYALARI KEŞFET',friends:'ARKADAŞLAR',profile:'KARAKTER',manage:'DÜNYAM',settings:'DİL / AYARLAR',language:'DİL / AYARLAR',back:'← ANA MENÜ',enterWorld:'DÜNYAYA GİR',worldName:'Dünya adı',capacity:'Maksimum ziyaretçi',village:'Köy',weather:'Hava durumu',time:'Günün saati',ground:'Zemin rengi',preset:'Zemin malzemesi',createSave:'DÜNYA OLUŞTUR',refresh:'Listeyi yenile',search:'Ara',myFriends:'Arkadaşlarım',invitations:'Davetler',playerName:'Oyuncu adı',clothes:'Kıyafet rengi',saveCharacter:'Karakteri kaydet',players:'Dünyamdaki oyuncular',requests:'Ziyaret istekleri · Kabul veya reddet',apply:'Hava / saat / zemini uygula',delete:'Dünyamı sil'}
-    };
-    const langElements = [
-      ['#panel-create .lobby-field:nth-child(1)','worldName'],['#panel-create .lobby-field:nth-child(2)','capacity'],['#panel-create .lobby-field:nth-child(3)','village'],['#panel-create .lobby-field:nth-child(4)','weather'],['#panel-create .lobby-field:nth-child(5)','time'],['#panel-create .lobby-field:nth-child(6)','ground'],['#panel-create .lobby-field:nth-child(7)','preset'],
-      ['#create-world-btn','createSave'],['#refresh-worlds-btn','refresh'],['#friend-search-btn','search'],['#panel-friends h3:nth-of-type(1)','myFriends'],['#panel-friends h3:nth-of-type(2)','invitations'],['#panel-profile .lobby-field:nth-child(1)','playerName'],['#panel-profile .lobby-field:nth-child(2)','clothes'],['#save-profile-btn','saveCharacter'],['#panel-manage h3:nth-of-type(1)','players'],['#panel-manage h3:nth-of-type(2)','requests'],['#save-world-settings-btn','apply'],['#delete-world-btn','delete']
-    ];
-    function applyLanguage(code){
-      const d=LANG[code]||LANG.en;document.documentElement.lang=code;document.documentElement.dir=code==='ar'?'rtl':'ltr';
-      document.querySelectorAll('[data-open-panel]').forEach(b=>{const k=b.dataset.openPanel;b.textContent=d[k]||LANG.en[k]||b.textContent;});
-      const weather=document.getElementById('world-weather');if(weather){const vals={en:['Clear','Cloudy','Fog'],ar:['صافٍ','غائم','ضباب'],tr:['Açık','Bulutlu','Sis']};[...weather.options].forEach((o,i)=>o.textContent=(vals[code]||vals.en)[i]);}
-      const village=document.getElementById('world-village');if(village){const vals={en:['With village, villagers & animals','Without village'],ar:['مع قرية وسكان وحيوانات','بدون قرية'],tr:['Köy, köylüler ve hayvanlarla','Köysüz']};[...village.options].forEach((o,i)=>o.textContent=(vals[code]||vals.en)[i]);}
-      const time=document.getElementById('world-time');if(time){const vals={en:['Day','Night'],ar:['نهار','ليل'],tr:['Gündüz','Gece']};[...time.options].forEach((o,i)=>o.textContent=(vals[code]||vals.en)[i]);}
-      document.querySelectorAll('[data-back-menu]').forEach(b=>b.textContent=d.back);
-      document.querySelectorAll('[data-i18n]').forEach(el=>{const k=el.dataset.i18n;if(d[k])el.textContent=d[k];});
-      const languageLabel=document.querySelector('#panel-language .lobby-field');if(languageLabel){const n=[...languageLabel.childNodes].find(x=>x.nodeType===3);if(n)n.textContent=d.chooseLanguage;}
-      for(const [sel,key] of langElements){const el=document.querySelector(sel);if(!el)continue;const value=d[key]||LANG.en[key];if(el.tagName==='LABEL'){const first=[...el.childNodes].find(n=>n.nodeType===3);if(first)first.textContent=value;}else el.textContent=value;}
-      const saved=document.getElementById('game-language');if(saved)saved.value=code;
-      localStorage.setItem('minblo_language',code);
-    }
-    function openLobbyPanel(id){document.getElementById('lobby-home').style.display='none';document.querySelectorAll('.lobby-panel').forEach(p=>p.classList.toggle('active',p.id==='panel-'+id));if(id==='servers')socket.emit('world:list');if(id==='friends')socket.emit('friends:list');if(id==='manage'&&activeWorldId)socket.emit('friends:list');}
-    function showLobbyHome(){document.querySelectorAll('.lobby-panel').forEach(p=>p.classList.remove('active'));document.getElementById('lobby-home').style.display='flex';}
-    document.querySelectorAll('[data-open-panel]').forEach(b=>b.addEventListener('click',()=>openLobbyPanel(b.dataset.openPanel)));
-    document.querySelectorAll('[data-back-menu]').forEach(b=>b.addEventListener('click',showLobbyHome));
-    document.getElementById('save-language-btn').onclick=()=>{const v=document.getElementById('game-language').value;applyLanguage(v);lobbyMessage(v==='ar'?'تم حفظ اللغة.':v==='tr'?'Dil kaydedildi.':'Language saved.');};
-    applyLanguage(localStorage.getItem('minblo_language')||'en');
-    function setWorldRuntimeActive(on){canvas.classList.toggle('world-active',!!on);document.getElementById('hud').classList.toggle('world-active',!!on);if(!on){canvas.style.display='none';}else{canvas.style.display='block';clock.getDelta();if(!animationRunning){animationRunning=true;animate();}}}
-    function lobbyMessage(msg, bad=false){ lobbyStatus.textContent=msg; lobbyStatus.style.color=bad?'#fca5a5':'#a7f3d0'; }
-    function updateProfilePreview(){ const n=document.getElementById('profile-name').value || profile.name || 'Player'; document.getElementById('profile-preview-name').textContent=n; document.getElementById('profile-shirt').style.background=document.getElementById('profile-color').value || profile.color; }
-
-     document.getElementById('world-menu-btn').addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();lobby.classList.remove('hidden');startScreen.classList.add('hidden');if(activeWorldId)openLobbyPanel(activeWorldOwner?'manage':'friends');else showLobbyHome();if(activeWorldId)socket.emit('friends:list');});
-     document.getElementById('profile-name').addEventListener('input',updateProfilePreview);
-    document.getElementById('profile-color').addEventListener('input',updateProfilePreview);
-    document.getElementById('save-profile-btn').onclick=()=>{profile={name:document.getElementById('profile-name').value.trim().slice(0,18)||'Player',color:document.getElementById('profile-color').value};localStorage.setItem('minblo_profile',JSON.stringify(profile));if(character.root.userData.shirtMaterial)character.root.userData.shirtMaterial.color.set(profile.color);socket.emit('profile:set',{playerId,...profile});lobbyMessage('Character saved.');updateProfilePreview();};
-    function enterActiveWorld(){
-      if(!activeWorldId)return;
-      if(selectedWorld)loadWorldSnapshot(selectedWorld);
-      setWorldRuntimeActive(true);
-      lobby.classList.add('hidden');
-      startScreen.classList.add('hidden');
-      
-    }
-    document.getElementById('create-world-btn').onclick=()=>{
-      if(!socket.connected){lobbyMessage('Cannot connect to the game server. Check your internet connection and try again.',true);return;}
-      const btn=document.getElementById('create-world-btn');
-      if(btn.dataset.busy==='1')return;
-      btn.dataset.busy='1';btn.disabled=true;
-      const settings={name:document.getElementById('world-name').value.trim()||'My World',capacity:+document.getElementById('world-capacity').value,village:document.getElementById('world-village').value==='true',weather:document.getElementById('world-weather').value,time:document.getElementById('world-time').value};
-      socket.timeout(12000).emit('world:create',{playerId,profile,settings},(timeoutErr,res)=>{
-        btn.dataset.busy='0';btn.disabled=false;
-        if(timeoutErr){lobbyMessage('The server did not respond. Please check that the updated server is deployed, then try again.',true);return;}
-        if(!res?.ok){lobbyMessage(res?.error||'Could not create world.',true);return;}
-        selectedWorld=res.world;activeWorldId=res.world.id;activeWorldOwner=true;
-        document.getElementById('my-world-info').textContent=`${res.world.name} • ${res.world.capacity} players • Owner`;
-        
-        renderWorldList([res.world]);
-        enterActiveWorld();
-      });
-    };
-    document.getElementById('refresh-worlds-btn').onclick=()=>socket.emit('world:list');
-    document.getElementById('friend-search-btn').onclick=()=>socket.emit('friends:search',{query:document.getElementById('friend-search').value.trim()});
-    document.getElementById('save-world-settings-btn').onclick=()=>{if(!activeWorldId||!activeWorldOwner)return lobbyMessage('Only the world owner can change these settings.',true);const settings={village:document.getElementById('world-village').value==='true',weather:document.getElementById('world-weather').value,time:document.getElementById('world-time').value};socket.emit('world:settings',{worldId:activeWorldId,settings});};
-    document.getElementById('delete-world-btn').onclick=()=>{if(!activeWorldId||!activeWorldOwner)return; if(confirm('Delete this saved world permanently?'))socket.emit('world:delete',{worldId:activeWorldId},res=>{if(res?.ok){activeWorldId=null;activeWorldOwner=false;setWorldRuntimeActive(false);showLobbyHome();lobbyMessage('World deleted.');socket.emit('world:list');}});};
-    function renderWorldList(worlds){const el=document.getElementById('world-list');el.innerHTML='';if(!worlds?.length){el.textContent='No saved worlds found.';return;}for(const w of worlds){const row=document.createElement('div');row.className='lobby-item';const info=document.createElement('div');info.innerHTML='';const name=document.createElement('b');name.textContent=w.name;const sub=document.createElement('small');sub.textContent=`${w.active?'● Active':'○ Inactive'} • ${w.count}/${w.capacity} players • Owner: ${w.ownerName}`;info.append(name,sub);const actions=document.createElement('div');const join=document.createElement('button');join.textContent='Join';join.disabled=w.count>=w.capacity;join.textContent=w.ownerId===playerId?'Open':'Request visit';join.onclick=()=>socket.emit('world:join',{worldId:w.id,playerId,profile},res=>{if(!res?.ok)return lobbyMessage(res?.error||'Join failed.',true);if(res.pending){lobbyMessage('Visit request sent. The owner must approve it.');join.disabled=true;join.textContent='Request sent';return;}selectedWorld=res.world;activeWorldId=w.id;activeWorldOwner=!!res.owner;selectedWorld=res.world;loadWorldSnapshot(res.world);document.getElementById('my-world-info').textContent=`${w.name} • ${w.capacity} players • ${res.owner?'Owner':'Visitor'}`;enterActiveWorld();lobbyMessage('World joined.');});actions.append(join);row.append(info,actions);el.append(row);}}
-    function renderFriends(friends){const el=document.getElementById('friends-list');el.innerHTML='';for(const f of friends||[]){const row=document.createElement('div');row.className='lobby-item';const t=document.createElement('span');t.textContent=f.name+(f.online?' • Online':' • Offline');const b=document.createElement('button');b.textContent='Visit friend';b.disabled=!f.online;b.onclick=()=>socket.emit('world:invite-friend',{targetPlayerId:f.playerId},r=>lobbyMessage(r?.ok?'Invitation sent from your friend’s world.':r?.error||'Could not invite.',!r?.ok));row.append(t,b);el.append(row);}if(!el.children.length)el.textContent='No friends yet.';}
-    function renderPlayers(players){const el=document.getElementById('world-players');el.innerHTML='';for(const p of players||[]){const row=document.createElement('div');row.className='lobby-item';const t=document.createElement('span');t.textContent=p.name+(p.playerId===playerId?' (You)':'');row.append(t);if(activeWorldOwner&&p.playerId!==playerId){const b=document.createElement('button');b.textContent='Remove';b.className='lobby-danger';b.onclick=()=>socket.emit('world:kick',{worldId:activeWorldId,targetPlayerId:p.playerId});row.append(b);}el.append(row);}}
-    function applyWorldSettings(st){if(!st)return;document.getElementById('world-village').value=st.village===false?'false':'true';document.getElementById('world-weather').value=st.weather||'clear';document.getElementById('world-time').value=st.time||'day';setVillageEnabled(st.village!==false);if(st.time==='night'){scene.background.set(0x10182b);scene.fog.color.set(0x202b42);sunLight.intensity=.38;hemiLight.intensity=.32;}else{scene.background.copy(baseSkyColor);scene.fog.color.copy(baseFogColor);sunLight.intensity=1.95;hemiLight.intensity=1.08;}if(st.weather==='fog')scene.fog.density=.009;else if(st.weather==='rain')scene.fog.density=.004;else if(st.weather==='cloudy')scene.fog.density=.003;else scene.fog.density=.0022;rainActive=st.weather==='rain';rainField.visible=rainActive;}
-    function loadWorldSnapshot(world){if(!world)return;applyWorldSettings(world.settings);applyingRemoteWorld=true;try{for(const old of [...placedBlocks])if(old.userData.isPlayerBuild){unregisterBlockFromWorld(old);scene.remove(old);}for(const a of remotePlayers.values())scene.remove(a.root);remotePlayers.clear();for(const b of world.blocks||[]){if(placedBlockKeys.has(b.key))continue;const item=BLOCKS_CATALOG.find(x=>x.id===b.itemId);if(item)addWorldBlockAt(item,b.x,b.y,b.z,false);}}finally{applyingRemoteWorld=false;}renderPlayers(world.players||[]);}
-    function bindSocketEvents(){
-    socket.on('connect',()=>{document.getElementById('online-status').textContent='● Connected';document.getElementById('online-status').style.color='#86efac';socket.emit('profile:set',{playerId,...profile});socket.emit('world:list');});
-    socket.on('disconnect',()=>{document.getElementById('online-status').textContent='● Reconnecting';document.getElementById('online-status').style.color='#fca5a5';});
-    socket.on('world:list',renderWorldList);
-    socket.on('friends:results',list=>{const el=document.getElementById('friend-results');el.innerHTML='';for(const f of list||[]){const row=document.createElement('div');row.className='lobby-item';const t=document.createElement('span');t.textContent=f.name+(f.online?' • Online':'');const b=document.createElement('button');b.textContent='Add friend';b.onclick=()=>socket.emit('friends:add',{targetPlayerId:f.playerId},r=>lobbyMessage(r?.ok?'Friend request sent.':r?.error||'Failed',!r?.ok));row.append(t,b);el.append(row);}if(!el.children.length)el.textContent='No matching players.';});
-    socket.on('friends:list',renderFriends);
-    socket.on('world:join-request',req=>{const el=document.getElementById('world-requests');const row=document.createElement('div');row.className='lobby-item';const label=document.createElement('span');label.textContent=(req.fromName||'Player')+' wants to visit '+(req.worldName||'your world');const actions=document.createElement('div');const yes=document.createElement('button');yes.textContent='Accept';yes.onclick=()=>socket.emit('world:join-request:answer',{requestId:req.id,accept:true},r=>{if(r?.ok){row.remove();lobbyMessage('Visit request accepted.');}else lobbyMessage(r?.error||'Could not accept request.',true);});const no=document.createElement('button');no.textContent='Reject';no.onclick=()=>socket.emit('world:join-request:answer',{requestId:req.id,accept:false},r=>{if(r?.ok)row.remove();});actions.append(yes,no);row.append(label,actions);el.prepend(row);});
-    socket.on('world:join-denied',d=>lobbyMessage('Your visit request was declined by the world owner.',true));
-    socket.on('invite:received',inv=>{const el=document.getElementById('invite-list');const row=document.createElement('div');row.className='lobby-item';const t=document.createElement('span');t.textContent=`${inv.fromName} invited you to ${inv.worldName}`;const yes=document.createElement('button');yes.textContent='Accept';yes.onclick=()=>socket.emit('invite:answer',{inviteId:inv.id,accept:true,playerId,profile},res=>{if(res?.ok){activeWorldId=res.world.id;activeWorldOwner=false;selectedWorld=res.world;loadWorldSnapshot(res.world);enterActiveWorld();lobbyMessage('Invitation accepted.');}});const no=document.createElement('button');no.textContent='Decline';no.onclick=()=>socket.emit('invite:answer',{inviteId:inv.id,accept:false});row.append(t,yes,no);el.prepend(row);});
-    socket.on('world:joined',data=>{if(data.worldId===activeWorldId)renderPlayers(data.players);});
-    socket.on('world:visit-approved',data=>{if(data.world){activeWorldId=data.world.id;activeWorldOwner=false;selectedWorld=data.world;loadWorldSnapshot(data.world);enterActiveWorld();}});
-    socket.on('world:players',data=>{if(data.worldId===activeWorldId)renderPlayers(data.players);});
-    socket.on('world:settings',data=>{if(data.worldId===activeWorldId)applyWorldSettings(data.settings);});
-    socket.on('block:placed',b=>{if(b.worldId!==activeWorldId||placedBlockKeys.has(b.key))return;const item=BLOCKS_CATALOG.find(x=>x.id===b.itemId);if(item){applyingRemoteWorld=true;addWorldBlockAt(item,b.x,b.y,b.z,false);applyingRemoteWorld=false;}});
-    socket.on('block:removed',b=>{if(b.worldId!==activeWorldId)return;const target=placedBlocks.find(x=>x.userData.gridKey===b.key);if(target){applyingRemoteWorld=true;unregisterBlockFromWorld(target);scene.remove(target);applyingRemoteWorld=false;}});
-    socket.on('player:move',p=>{if(p.worldId!==activeWorldId||p.playerId===playerId)return;let a=remotePlayers.get(p.playerId);if(!a){a=createMinecraftCharacter(p.color||0x0ea5e9);a.root.scale.setScalar(.92);scene.add(a.root);remotePlayers.set(p.playerId,a);}a.root.position.set(p.x,p.y,p.z);a.root.rotation.y=p.yaw||0;a.root.visible=true;});
-    socket.on('player:left',p=>{const a=remotePlayers.get(p.playerId);if(a){scene.remove(a.root);remotePlayers.delete(p.playerId);}});
-    socket.on('world:kicked',()=>{activeWorldId=null;activeWorldOwner=false;setWorldRuntimeActive(false);lobby.classList.remove('hidden');showLobbyHome();lobbyMessage('You were removed from this world.',true);});
-    socket.on('world:deleted',()=>{activeWorldId=null;activeWorldOwner=false;setWorldRuntimeActive(false);lobby.classList.remove('hidden');showLobbyHome();lobbyMessage('This saved world was deleted by its owner.',true);});
-    socket.on('world:owner-left',()=>{activeWorldId=null;activeWorldOwner=false;setWorldRuntimeActive(false);lobby.classList.remove('hidden');showLobbyHome();lobbyMessage('The owner left. Everyone was returned to the lobby; the world remains saved.',true);});
-    socket.on('world:error',m=>lobbyMessage(m,true));
-    }
-    socket.on('connect_error', (err)=>{
-      const status=document.getElementById('online-status');
-      if(status){status.textContent='● Connection failed';status.style.color='#fca5a5';}
-      lobbyMessage('Cannot reach the MinBlo game server: '+(err?.message||'connection error'),true);
-    });
-    socket.on('connect_timeout', ()=>{
-      const status=document.getElementById('online-status');
-      if(status){status.textContent='● Connection timeout';status.style.color='#fca5a5';}
-    });
-    bindSocketEvents();
-    socket.connect();
-
-    scene.add(character.root);
-
-    const MIN_PITCH = -1.45;
-    const MAX_PITCH = 1.45;
-
-    let isFPP = false;
-    let isADS = false;
-    let yaw = 0;
-    let pitch = 0.04;
-    let walkPhase = 0;
-
-    let verticalVel = 0;
-    let isGrounded = true;
-    const JUMP_FORCE = 7.6;
-    const GRAVITY = 21.0;
-
-    const PLAYER_RADIUS = 0.34;
-    const PLAYER_HEIGHT = 1.72;
+    destroyBtn.addEventListener("pointerup", () => destroyBtn.classList.remove("active"));
+    destroyBtn.addEventListener("pointercancel", () => destroyBtn.classList.remove("active"));
 
     function getSupportHeightAt(x, z, currentFeetY) {
-      let supportY = getTerrainHeight(x, z);
+      let highest = getTerrainHeight(x, z);
       const half = BLOCK_SIZE * 0.5;
+      const reach = PLAYER_RADIUS + half - 0.03;
 
-      for (const blk of placedBlocks) {
+      for (let i = 0; i < placedBlocks.length; i++) {
+        const blk = placedBlocks[i];
         if (blk.userData.kind === "cable") continue;
-        const center = blk.userData.slotCenter || blk.position;
-        const minX = center.x - half;
-        const maxX = center.x + half;
-        const minZ = center.z - half;
-        const maxZ = center.z + half;
-        const topY = center.y + half;
-
-        if (x >= minX - PLAYER_RADIUS * 0.65 && x <= maxX + PLAYER_RADIUS * 0.65 &&
-            z >= minZ - PLAYER_RADIUS * 0.65 && z <= maxZ + PLAYER_RADIUS * 0.65) {
-          if (currentFeetY >= topY - 0.28 && topY > supportY) {
-            supportY = topY;
+        if (Math.abs(x - blk.position.x) < reach && Math.abs(z - blk.position.z) < reach) {
+          const blockTop = blk.position.y + half;
+          if (currentFeetY >= blockTop - 0.22 && blockTop > highest) {
+            highest = blockTop;
           }
         }
       }
-
-      return supportY;
+      return highest;
     }
 
-    function resolveHorizontalBlockCollisions(pos, feetY) {
+    function collidesHorizontallyAt(x, z, feetY) {
       const half = BLOCK_SIZE * 0.5;
-      const topHead = feetY + PLAYER_HEIGHT;
+      const reach = PLAYER_RADIUS + half - 0.02;
+      const playerTop = feetY + PLAYER_HEIGHT;
 
-      for (const blk of placedBlocks) {
+      for (let i = 0; i < placedBlocks.length; i++) {
+        const blk = placedBlocks[i];
         if (blk.userData.kind === "cable") continue;
-        const center = blk.userData.slotCenter || blk.position;
-        const minY = center.y - half;
-        const maxY = center.y + half;
+        const blockBottom = blk.position.y - half;
+        const blockTop = blk.position.y + half;
 
-        if (feetY >= maxY - 0.18 || topHead <= minY + 0.08) continue;
-
-        const minX = center.x - half;
-        const maxX = center.x + half;
-        const minZ = center.z - half;
-        const maxZ = center.z + half;
-
-        const closestX = THREE.MathUtils.clamp(pos.x, minX, maxX);
-        const closestZ = THREE.MathUtils.clamp(pos.z, minZ, maxZ);
-
-        const dx = pos.x - closestX;
-        const dz = pos.z - closestZ;
-        const distSq = dx * dx + dz * dz;
-
-        if (distSq < PLAYER_RADIUS * PLAYER_RADIUS) {
-          const dist = Math.sqrt(distSq);
-          if (dist > 0.0001) {
-            const overlap = PLAYER_RADIUS - dist;
-            pos.x += (dx / dist) * overlap;
-            pos.z += (dz / dist) * overlap;
-          } else {
-            const penLeft = Math.abs(pos.x - minX);
-            const penRight = Math.abs(maxX - pos.x);
-            const penBack = Math.abs(pos.z - minZ);
-            const penFront = Math.abs(maxZ - pos.z);
-            const minPen = Math.min(penLeft, penRight, penBack, penFront);
-            if (minPen === penLeft) pos.x = minX - PLAYER_RADIUS;
-            else if (minPen === penRight) pos.x = maxX + PLAYER_RADIUS;
-            else if (minPen === penBack) pos.z = minZ - PLAYER_RADIUS;
-            else pos.z = maxZ + PLAYER_RADIUS;
+        if (feetY < blockTop - 0.08 && playerTop > blockBottom + 0.05) {
+          if (Math.abs(x - blk.position.x) < reach && Math.abs(z - blk.position.z) < reach) {
+            return true;
           }
         }
       }
+      return false;
     }
 
-    const movePad = {
-      up: false,
-      down: false,
-      left: false,
-      right: false
-    };
-    const keys = {};
+    const forwardVec = new THREE.Vector3();
+    const rightVec = new THREE.Vector3();
+    const moveDir = new THREE.Vector3();
+    const camOffset = new THREE.Vector3();
+    const camLookTarget = new THREE.Vector3();
+    const camRay = new THREE.Raycaster();
+    const camDirNorm = new THREE.Vector3();
 
-    function updatePerspective() {
-      camToggleBtn.textContent = isFPP ? "FPP" : "TPP";
-      camToggleBtn.classList.toggle("active", isFPP);
-      character.headPivot.visible = !isFPP;
-    }
+    const WORLD_LIMIT = 195;
+    let lastTime = performance.now();
+    let networkSyncTimer = 0;
 
-    function toggleADS() {
-      isADS = !isADS;
-      adsBtn.classList.toggle("active", isADS);
-      crosshair.classList.toggle("ads-active", isADS);
-      scopeVignette.classList.toggle("active", isADS);
-    }
+    // بدء الاتصال بالسيرفر المخفي وتطبيق اللغة الافتراضية
+    applyLanguage("ar");
+    connectRelayServer();
 
-    function triggerJump() {
-      if (isGrounded) {
-        verticalVel = JUMP_FORCE;
-        isGrounded = false;
-      }
-    }
-
-    camToggleBtn.addEventListener("pointerdown", (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      isFPP = !isFPP;
-      updatePerspective();
-    });
-
-    jumpBtn.addEventListener("pointerdown", (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      jumpBtn.classList.add("active");
-      triggerJump();
-    });
-
-    const releaseJumpBtn = () => jumpBtn.classList.remove("active");
-    jumpBtn.addEventListener("pointerup", releaseJumpBtn);
-    jumpBtn.addEventListener("pointercancel", releaseJumpBtn);
-
-    adsBtn.addEventListener("pointerdown", (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      toggleADS();
-    });
-
-    function bindArrowButton(el, dirKey) {
-      let activePointer = null;
-
-      const press = (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        if (activePointer === null) {
-          activePointer = e.pointerId;
-          try {
-            el.setPointerCapture(e.pointerId);
-          } catch (_) {}
-          movePad[dirKey] = true;
-          el.classList.add("pressed");
-        }
-      };
-
-      const release = (e) => {
-        if (e.pointerId !== activePointer) return;
-        e.preventDefault();
-        e.stopPropagation();
-        activePointer = null;
-        movePad[dirKey] = false;
-        el.classList.remove("pressed");
-      };
-
-      el.addEventListener("pointerdown", press);
-      el.addEventListener("pointerup", release);
-      el.addEventListener("pointercancel", release);
-    }
-
-    bindArrowButton(document.getElementById("btn-up"), "up");
-    bindArrowButton(document.getElementById("btn-down"), "down");
-    bindArrowButton(document.getElementById("btn-left"), "left");
-    bindArrowButton(document.getElementById("btn-right"), "right");
-
-    window.addEventListener("keydown", (e) => {
-      keys[e.code] = true;
-      if (e.code === "KeyV") {
-        isFPP = !isFPP;
-        updatePerspective();
-      }
-      if (e.code === "Space") {
-        e.preventDefault();
-        triggerJump();
-      }
-      if (e.code === "KeyB") {
-        placeSelectedBlock();
-      }
-      if (e.code === "KeyX") {
-        destroyTargetedBlock();
-      }
-    });
-    window.addEventListener("keyup", (e) => {
-      keys[e.code] = false;
-    });
-
-    let dragPointerId = null;
-    let lastX = 0;
-    let lastY = 0;
-
-    function getStagePointerCoords(e) {
-      const dims = getStageDimensions();
-      if (dims.isForcedRotate) {
-        return {
-          x: e.clientY,
-          y: window.innerWidth - e.clientX
-        };
-      }
-      return {
-        x: e.clientX,
-        y: e.clientY
-      };
-    }
-
-    canvas.addEventListener("pointerdown", (e) => {
-      if (!startScreen.classList.contains("hidden")) return;
-      if (bagModal.classList.contains("open") || compassModal.classList.contains("open") || shaperModal.classList.contains("open")) return;
-      if (e.pointerType === "mouse" && e.button === 2) {
-        toggleADS();
-        return;
-      }
-      if (dragPointerId === null) {
-        dragPointerId = e.pointerId;
-        const pt = getStagePointerCoords(e);
-        lastX = pt.x;
-        lastY = pt.y;
-        try {
-          canvas.setPointerCapture(e.pointerId);
-        } catch (_) {}
-      }
-    });
-
-    canvas.addEventListener("pointermove", (e) => {
-      if (e.pointerId !== dragPointerId) return;
-      const sens = isADS ? 0.0034 : 0.0058;
-      const pt = getStagePointerCoords(e);
-      const dx = pt.x - lastX;
-      const dy = pt.y - lastY;
-      lastX = pt.x;
-      lastY = pt.y;
-
-      yaw -= dx * sens;
-      pitch = THREE.MathUtils.clamp(pitch - dy * sens, MIN_PITCH, MAX_PITCH);
-    });
-
-    function stopDrag(e) {
-      if (e.pointerId === dragPointerId) {
-        dragPointerId = null;
-      }
-    }
-
-    canvas.addEventListener("pointerup", stopDrag);
-    canvas.addEventListener("pointercancel", stopDrag);
-    canvas.addEventListener("contextmenu", (e) => e.preventDefault());
-
-    const headPos = new THREE.Vector3();
-    const desiredCamPos = new THREE.Vector3();
-    const lookTarget = new THREE.Vector3();
-    const clock = new THREE.Clock();
-
-    function animate() {
-      if(!activeWorldId){animationRunning=false;return;}
+    function animate(now) {
       requestAnimationFrame(animate);
-      const dt = Math.min(clock.getDelta(), 0.05);
 
-      for (const c of clouds) {
+      const dt = Math.min((now - lastTime) / 1000, 0.05);
+      lastTime = now;
+
+      for (let i = 0; i < clouds.length; i++) {
+        const c = clouds[i];
         c.angle += c.angularSpeed * dt;
         c.group.position.set(
           Math.cos(c.angle) * c.dist,
@@ -5616,173 +6119,187 @@
         c.group.lookAt(0, c.height, 0);
       }
 
-      if(!lobby.classList.contains('hidden')){renderer.render(scene,camera);return;}
-      updateElectricalGrid(dt);
-      updateIgnitedTnts(dt);
-      updateExplosionParticles(dt);
       updatePowerPlants(dt);
+      updateElectricalGrid(dt);
       updateBlockShapers(dt);
-      updateMiniPickups(dt, character.root.position);
+      updateMiniPickups(dt, playerPos);
       updateNukeMissileAndSim(dt);
-      updateRain(dt);
+      updateIgnitedTnts(dt);
+      updateLaunchedBlocksAndParticles(dt);
+      updateBirds(dt, playerPos);
+      updateVillageAndAnimals(dt, playerPos);
+      updateRemotePlayers(dt);
 
-      let inputX = 0;
-      let inputY = 0;
-      if (movePad.up || keys["KeyW"] || keys["ArrowUp"]) inputY += 1;
-      if (movePad.down || keys["KeyS"] || keys["ArrowDown"]) inputY -= 1;
-      if (movePad.right || keys["KeyD"] || keys["ArrowRight"]) inputX += 1;
-      if (movePad.left || keys["KeyA"] || keys["ArrowLeft"]) inputX -= 1;
+      const activeItem = getSelectedItem();
+      syncHeldItemInHand(activeItem);
 
-      const mag = Math.hypot(inputX, inputY);
-      if (mag > 1) {
-        inputX /= mag;
-        inputY /= mag;
+      const isAnyModalOpen =
+        !startScreen.classList.contains("hidden") ||
+        bagModal.classList.contains("open") ||
+        compassModal.classList.contains("open") ||
+        shaperModal.classList.contains("open");
+
+      const moveSpeed = isAdsZoomed ? 3.2 : 5.6;
+      forwardVec.set(-Math.sin(yaw), 0, -Math.cos(yaw));
+      rightVec.set(Math.cos(yaw), 0, -Math.sin(yaw));
+
+      moveDir.set(0, 0, 0);
+      if (!isAnyModalOpen) {
+        moveDir.addScaledVector(forwardVec, moveInput.forward);
+        moveDir.addScaledVector(rightVec, moveInput.right);
       }
 
-      const forwardX = -Math.sin(yaw);
-      const forwardZ = -Math.cos(yaw);
-      const rightX = Math.cos(yaw);
-      const rightZ = -Math.sin(yaw);
-
-      const moveDirX = forwardX * inputY + rightX * inputX;
-      const moveDirZ = forwardZ * inputY + rightZ * inputX;
-      const speed = 4.8;
-
-      character.root.position.x = THREE.MathUtils.clamp(
-        character.root.position.x + moveDirX * speed * dt,
-        -170,
-        170
-      );
-      character.root.position.z = THREE.MathUtils.clamp(
-        character.root.position.z + moveDirZ * speed * dt,
-        -170,
-        170
-      );
-
-      resolveHorizontalBlockCollisions(character.root.position, character.root.position.y);
-
-      const supportY = getSupportHeightAt(
-        character.root.position.x,
-        character.root.position.z,
-        character.root.position.y
-      );
-
-      if (!isGrounded) {
-        verticalVel -= GRAVITY * dt;
-        character.root.position.y += verticalVel * dt;
-
-        if (character.root.position.y <= supportY) {
-          character.root.position.y = supportY;
-          verticalVel = 0;
-          isGrounded = true;
-        }
-      } else {
-        if (supportY - character.root.position.y > 0.25) {
-          isGrounded = false;
-        } else {
-          character.root.position.y = supportY;
-          verticalVel = 0;
-        }
-      }
-
-      if (villageEnabled) updateVillageAndAnimals(dt, character.root.position);
-      updateBirds(dt, character.root.position);
-
-      character.root.rotation.y = yaw;
-
-      const isMoving = mag > 0.05 && isGrounded;
+      const isMoving = moveDir.lengthSq() > 0.0001;
       if (isMoving) {
-        walkPhase += dt * 10.5;
-      } else {
-        walkPhase = THREE.MathUtils.lerp(walkPhase, 0, Math.min(1, dt * 12));
+        moveDir.normalize();
+
+        const nextX = THREE.MathUtils.clamp(playerPos.x + moveDir.x * moveSpeed * dt, -WORLD_LIMIT, WORLD_LIMIT);
+        if (!collidesHorizontallyAt(nextX, playerPos.z, playerPos.y)) {
+          playerPos.x = nextX;
+        }
+
+        const nextZ = THREE.MathUtils.clamp(playerPos.z + moveDir.z * moveSpeed * dt, -WORLD_LIMIT, WORLD_LIMIT);
+        if (!collidesHorizontallyAt(playerPos.x, nextZ, playerPos.y)) {
+          playerPos.z = nextZ;
+        }
       }
 
-      const swing = isMoving ? Math.sin(walkPhase) * 0.72 : 0;
-      const bob = isMoving ? Math.abs(Math.cos(walkPhase)) * 0.05 : 0;
+      velocityY -= 20.0 * dt;
+      playerPos.y += velocityY * dt;
 
-      character.pelvis.position.y = 0.78 + bob;
-      character.leftLeg.hip.rotation.x = swing;
-      character.rightLeg.hip.rotation.x = -swing;
-      character.leftLeg.knee.rotation.x = Math.max(0, -swing) * 0.45;
-      character.rightLeg.knee.rotation.x = Math.max(0, swing) * 0.45;
-
-      const selectedItem = getSelectedItem();
-      const holdingItem = !!selectedItem;
-
-      character.leftArm.shoulder.rotation.x = -swing * 0.65;
-      character.leftArm.shoulder.rotation.z = 0.06;
-
-      if (holdingItem) {
-        character.rightArm.shoulder.rotation.x = -0.82 + Math.sin(performance.now() * 0.008) * 0.03;
-        character.rightArm.shoulder.rotation.z = -0.14;
+      const supportY = getSupportHeightAt(playerPos.x, playerPos.z, playerPos.y);
+      if (playerPos.y <= supportY) {
+        playerPos.y = supportY;
+        velocityY = 0;
+        isGrounded = true;
       } else {
-        character.rightArm.shoulder.rotation.x = swing * 0.65;
-        character.rightArm.shoulder.rotation.z = -0.06;
+        isGrounded = false;
       }
 
-      character.headPivot.rotation.x = THREE.MathUtils.clamp(pitch * 0.75, -0.75, 0.75);
-      character.headPivot.rotation.y = 0;
+      character.root.position.copy(playerPos);
+      character.root.rotation.y = yaw;
+      character.headPivot.rotation.x = pitch * 0.65;
 
-      const targetFov = isADS ? 38 : 68;
+      const hasHeldItem = !!activeItem;
+      if (isMoving && isGrounded) {
+        walkCycle += dt * 11.5;
+        const swing = Math.sin(walkCycle) * 0.62;
+        character.leftLeg.rotation.x = swing;
+        character.rightLeg.rotation.x = -swing;
+        character.leftArm.rotation.x = -swing * 0.55;
+        character.rightArm.rotation.x = hasHeldItem ? (0.48 + swing * 0.1) : (swing * 0.55);
+        character.pelvis.position.y = 0.76 + Math.abs(Math.cos(walkCycle)) * 0.035;
+      } else {
+        character.leftLeg.rotation.x *= 0.8;
+        character.rightLeg.rotation.x *= 0.8;
+        character.leftArm.rotation.x *= 0.8;
+        if (hasHeldItem) {
+          character.rightArm.rotation.x = THREE.MathUtils.lerp(character.rightArm.rotation.x, 0.52, 0.25);
+        } else {
+          character.rightArm.rotation.x *= 0.8;
+        }
+        character.pelvis.position.y = THREE.MathUtils.lerp(character.pelvis.position.y, 0.76, 0.2);
+      }
+
+      const targetFov = isAdsZoomed ? 30 : 68;
       if (Math.abs(camera.fov - targetFov) > 0.05) {
-        camera.fov = THREE.MathUtils.lerp(camera.fov, targetFov, Math.min(1, dt * 16));
+        camera.fov = THREE.MathUtils.lerp(camera.fov, targetFov, 0.22);
         camera.updateProjectionMatrix();
       }
 
-      character.headPivot.getWorldPosition(headPos);
-      headPos.y += 0.21;
+      if (isFirstPerson) {
+        character.headPivot.visible = false;
+        character.pelvis.visible = true;
 
-      if (isFPP) {
-        desiredCamPos.set(headPos.x, headPos.y, headPos.z);
-        camera.position.copy(desiredCamPos);
-
-        const lookDist = 12;
-        lookTarget.set(
-          headPos.x - Math.sin(yaw) * Math.cos(pitch) * lookDist,
-          headPos.y + Math.sin(pitch) * lookDist,
-          headPos.z - Math.cos(yaw) * Math.cos(pitch) * lookDist
+        camera.position.set(
+          playerPos.x - Math.sin(yaw) * 0.08,
+          playerPos.y + EYE_HEIGHT,
+          playerPos.z - Math.cos(yaw) * 0.08
         );
-        camera.lookAt(lookTarget);
+
+        camLookTarget.set(
+          camera.position.x - Math.sin(yaw) * Math.cos(pitch) * 10,
+          camera.position.y + Math.sin(pitch) * 10,
+          camera.position.z - Math.cos(yaw) * Math.cos(pitch) * 10
+        );
+        camera.lookAt(camLookTarget);
       } else {
-        const camDist = isADS ? 1.85 : 3.45;
-        const horizDist = Math.cos(pitch) * camDist;
-        const vertDist = Math.sin(pitch) * camDist;
+        character.headPivot.visible = true;
+        character.pelvis.visible = true;
 
-        desiredCamPos.set(
-          headPos.x + Math.sin(yaw) * horizDist,
-          Math.max(getTerrainHeight(headPos.x + Math.sin(yaw) * horizDist, headPos.z + Math.cos(yaw) * horizDist) + 0.5, headPos.y - vertDist),
-          headPos.z + Math.cos(yaw) * horizDist
+        const shoulderHeight = playerPos.y + 1.48;
+        const pivotPoint = new THREE.Vector3(
+          playerPos.x + Math.cos(yaw) * 0.24,
+          shoulderHeight,
+          playerPos.z - Math.sin(yaw) * 0.24
         );
+
+        const desiredDist = isAdsZoomed ? 1.35 : 3.2;
+        const horizDist = Math.cos(pitch) * desiredDist;
+        const vertOffset = -Math.sin(pitch) * desiredDist;
+
+        camOffset.set(
+          Math.sin(yaw) * horizDist,
+          vertOffset + 0.12,
+          Math.cos(yaw) * horizDist
+        );
+
+        const desiredCamPos = pivotPoint.clone().add(camOffset);
+
+        camDirNorm.copy(desiredCamPos).sub(pivotPoint);
+        const fullDist = camDirNorm.length();
+        if (fullDist > 0.001) {
+          camDirNorm.divideScalar(fullDist);
+          camRay.set(pivotPoint, camDirNorm);
+          camRay.far = fullDist;
+          const camHits = placedBlocks.length > 0 ? camRay.intersectObjects(placedBlocks, true) : [];
+          if (camHits.length > 0) {
+            const safeDist = Math.max(0.45, camHits[0].distance - 0.18);
+            desiredCamPos.copy(pivotPoint).addScaledVector(camDirNorm, safeDist);
+          }
+        }
+
+        const camGround = getTerrainHeight(desiredCamPos.x, desiredCamPos.z) + 0.35;
+        if (desiredCamPos.y < camGround) desiredCamPos.y = camGround;
+
         camera.position.copy(desiredCamPos);
 
-        lookTarget.set(headPos.x, headPos.y - 0.1, headPos.z);
-        camera.lookAt(lookTarget);
+        camLookTarget.set(
+          pivotPoint.x - Math.sin(yaw) * Math.cos(pitch) * 14,
+          pivotPoint.y + Math.sin(pitch) * 14,
+          pivotPoint.z - Math.cos(yaw) * Math.cos(pitch) * 14
+        );
+        camera.lookAt(camLookTarget);
       }
 
-      if (nukeGroundShake > 0) {
-        nukeGroundShake = Math.max(0, nukeGroundShake - dt * 1.4);
-        const sAmp = nukeGroundShake * 0.14;
-        camera.position.x += (Math.random() - 0.5) * sAmp;
-        camera.position.y += (Math.random() - 0.5) * sAmp;
+      if (nukeGroundShake > 0.01) {
+        camera.position.x += (Math.random() - 0.5) * 0.24 * nukeGroundShake;
+        camera.position.y += (Math.random() - 0.5) * 0.24 * nukeGroundShake;
+        nukeGroundShake = Math.max(0, nukeGroundShake - dt * 0.65);
       }
 
-      sunLight.position.set(
-        character.root.position.x,
-        95,
-        character.root.position.z - 180
-      );
-      sunLight.target.position.copy(character.root.position);
-      sunLight.target.updateMatrixWorld();
+      // إرسال موقع وحركة اللاعب للسيرفر المشترك
+      if (currentRoomInfo && isSocketConnected) {
+        networkSyncTimer += dt;
+        if (networkSyncTimer >= 0.06) {
+          networkSyncTimer = 0;
+          sendSocketMessage({
+            type: "player_state",
+            x: Number(playerPos.x.toFixed(3)),
+            y: Number(playerPos.y.toFixed(3)),
+            z: Number(playerPos.z.toFixed(3)),
+            yaw: Number(yaw.toFixed(3)),
+            pitch: Number(pitch.toFixed(3)),
+            holding: activeItem ? activeItem.id : null
+          });
+        }
+      }
 
-      updateWorldDistanceCulling(performance.now());
-      updatePlacementAndTarget();
-      if(activeWorldId && socket.connected && performance.now()-lastMoveSync>80){lastMoveSync=performance.now();socket.emit('player:move',{worldId:activeWorldId,x:character.root.position.x,y:character.root.position.y,z:character.root.position.z,yaw, name:profile.name,color:profile.color});}
+      updateBlockPlacementAndTargets();
       renderer.render(scene, camera);
     }
 
-    updatePerspective();
-    setWorldRuntimeActive(false);
-    lobby.classList.remove('hidden');startScreen.classList.add('hidden');showLobbyHome();
+    requestAnimationFrame(animate);
   </script>
 </body>
 </html>
