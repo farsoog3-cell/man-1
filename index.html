@@ -1121,7 +1121,7 @@
     const canvas = document.getElementById("game-canvas");
     const lobby = document.getElementById("social-lobby");
     const lobbyStatus = document.getElementById("lobby-status");
-    const serverAddress = "https://minblo-world-server.onrender.com";
+    const serverAddress = "https://man-1-3q9y.onrender.com";
     let socket = io(serverAddress, { autoConnect:false, reconnection:true, reconnectionAttempts:Infinity, reconnectionDelay:1000, reconnectionDelayMax:8000, timeout:20000 });
     const playerId = localStorage.getItem("minblo_player_id") || (()=>{const v=crypto.randomUUID();localStorage.setItem("minblo_player_id",v);return v;})();
     let profile = JSON.parse(localStorage.getItem("minblo_profile") || '{"name":"Player","color":"#2784d8"}');
@@ -5331,13 +5331,12 @@
     }
     socket.on('connect_error', (err)=>{
       const status=document.getElementById('online-status');
-      status.textContent='● Connection failed';
-      status.style.color='#fca5a5';
-      lobbyMessage('Cannot reach the game server ('+(err?.message||'connection error')+'). Check the Render service URL and deployment.',true);
+      if(status){status.textContent='● Connection failed';status.style.color='#fca5a5';}
+      lobbyMessage('Cannot reach the MinBlo game server: '+(err?.message||'connection error'),true);
     });
     socket.on('connect_timeout', ()=>{
-      document.getElementById('online-status').textContent='● Connection timeout';
-      document.getElementById('online-status').style.color='#fca5a5';
+      const status=document.getElementById('online-status');
+      if(status){status.textContent='● Connection timeout';status.style.color='#fca5a5';}
     });
     bindSocketEvents();
     socket.connect();
