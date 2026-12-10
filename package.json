@@ -1,6 +1,7 @@
 {
-  "name": "minblo-multiplayer-server",
-  "version": "1.0.0",
+  "name": "iron-bowl-server",
+  "version": "1.1.0",
+  "description": "WebSocket relay server for Iron Bowl Arena",
   "main": "server.js",
   "scripts": {
     "start": "node server.js"
