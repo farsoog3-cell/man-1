@@ -22,7 +22,7 @@
       width: 100%;
       height: 100%;
       overflow: hidden;
-      background: #060911;
+      background: #04070e;
       font-family: "Segoe UI", Tahoma, Arial, sans-serif;
       touch-action: none;
     }
@@ -73,8 +73,8 @@
       padding: 14px 20px;
       background: linear-gradient(
         180deg,
-        rgba(9, 15, 28, 0.68) 0%,
-        rgba(7, 11, 20, 0.88) 100%
+        rgba(8, 14, 26, 0.72) 0%,
+        rgba(5, 9, 17, 0.9) 100%
       );
       backdrop-filter: blur(11px);
       -webkit-backdrop-filter: blur(11px);
@@ -105,7 +105,7 @@
       font-weight: 900;
       letter-spacing: 1.5px;
       color: #ffffff;
-      text-shadow: 0 3px 14px rgba(0, 0, 0, 0.6), 0 0 18px rgba(249, 115, 22, 0.45);
+      text-shadow: 0 3px 14px rgba(0, 0, 0, 0.65), 0 0 18px rgba(249, 115, 22, 0.55);
       margin: 0;
     }
 
@@ -114,14 +114,14 @@
       font-weight: 800;
       padding: 4px 10px;
       border-radius: 999px;
-      background: rgba(15, 23, 42, 0.82);
-      border: 1px solid rgba(255, 255, 255, 0.2);
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(255, 255, 255, 0.22);
       color: #facc15;
     }
 
     #conn-badge.online {
       color: #4ade80;
-      border-color: rgba(74, 222, 128, 0.45);
+      border-color: rgba(74, 222, 128, 0.5);
     }
 
     .topbar-controls {
@@ -136,7 +136,7 @@
       padding: 0 10px;
       border-radius: 8px;
       border: 1.5px solid rgba(148, 163, 184, 0.45);
-      background: rgba(15, 23, 42, 0.82);
+      background: rgba(15, 23, 42, 0.85);
       color: #ffffff;
       font-size: 12px;
       font-weight: 700;
@@ -147,7 +147,7 @@
 
     .lang-switcher {
       display: flex;
-      background: rgba(15, 23, 42, 0.85);
+      background: rgba(15, 23, 42, 0.88);
       border: 1.5px solid rgba(148, 163, 184, 0.4);
       border-radius: 8px;
       overflow: hidden;
@@ -178,14 +178,14 @@
     }
 
     .lobby-panel {
-      background: rgba(18, 25, 39, 0.78);
+      background: rgba(15, 22, 36, 0.82);
       border: 1.5px solid rgba(255, 255, 255, 0.16);
       border-radius: 14px;
       padding: 10px 12px;
       display: flex;
       flex-direction: column;
       min-height: 0;
-      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.4);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
     }
 
     .panel-header {
@@ -224,7 +224,7 @@
       gap: 6px;
       padding: 7px 9px;
       border-radius: 9px;
-      background: rgba(30, 41, 59, 0.82);
+      background: rgba(30, 41, 59, 0.85);
       border: 1px solid rgba(148, 163, 184, 0.22);
     }
 
@@ -262,7 +262,7 @@
       padding: 5px 10px;
       border-radius: 7px;
       border: 1px solid #fb923c;
-      background: rgba(234, 88, 12, 0.32);
+      background: rgba(234, 88, 12, 0.35);
       color: #ffffff;
       font-size: 11px;
       font-weight: 800;
@@ -295,7 +295,7 @@
       padding: 0 10px;
       border-radius: 8px;
       border: 1px solid rgba(148, 163, 184, 0.4);
-      background: rgba(15, 23, 42, 0.88);
+      background: rgba(15, 23, 42, 0.9);
       color: #ffffff;
       font-size: 12px;
       font-weight: 700;
@@ -308,7 +308,7 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      background: rgba(15, 23, 42, 0.88);
+      background: rgba(15, 23, 42, 0.9);
       border: 1px solid rgba(148, 163, 184, 0.35);
       border-radius: 8px;
       padding: 4px 8px;
@@ -342,24 +342,24 @@
       font-size: 12px;
       font-weight: 900;
       cursor: pointer;
-      box-shadow: 0 4px 14px rgba(22, 163, 74, 0.35);
+      box-shadow: 0 4px 14px rgba(22, 163, 74, 0.38);
     }
 
     #play-btn {
       width: 100%;
       height: 38px;
       border-radius: 999px;
-      border: 1.5px solid rgba(253, 186, 116, 0.92);
-      background: linear-gradient(90deg, rgba(234, 88, 12, 0.92), rgba(194, 65, 12, 0.96));
+      border: 1.5px solid rgba(253, 186, 116, 0.95);
+      background: linear-gradient(90deg, rgba(249, 115, 22, 0.94), rgba(194, 65, 12, 0.98));
       color: #ffffff;
       font-size: 14px;
       font-weight: 900;
       letter-spacing: 1.5px;
       cursor: pointer;
-      box-shadow: 0 6px 22px rgba(234, 88, 12, 0.45);
+      box-shadow: 0 6px 24px rgba(249, 115, 22, 0.5);
     }
 
-    /* ================= HUD ================= */
+    /* ================= HUD STYLED LIKE REFERENCE ================= */
     #hud {
       position: absolute;
       inset: 0;
@@ -383,24 +383,25 @@
       display: flex;
       align-items: center;
       gap: 8px;
-      padding: 6px 12px;
+      padding: 6px 14px;
       border-radius: 10px;
-      background: rgba(15, 23, 42, 0.78);
-      border: 1.5px solid rgba(251, 146, 60, 0.5);
+      background: rgba(24, 15, 10, 0.78);
+      border: 1.5px solid rgba(251, 146, 60, 0.85);
+      box-shadow: 0 0 14px rgba(249, 115, 22, 0.28);
       color: #ffedd5;
       font-size: 12px;
-      font-weight: 800;
+      font-weight: 900;
       pointer-events: auto;
     }
 
     #leave-room-btn {
-      padding: 3px 8px;
+      padding: 3px 9px;
       border-radius: 6px;
-      border: 1px solid #f87171;
-      background: rgba(220, 38, 38, 0.82);
+      border: 1px solid #fdba74;
+      background: linear-gradient(135deg, #ea580c, #c2410c);
       color: #fff;
       font-size: 11px;
-      font-weight: 800;
+      font-weight: 900;
       cursor: pointer;
     }
 
@@ -410,9 +411,10 @@
       gap: 8px;
       padding: 6px 14px;
       border-radius: 12px;
-      background: rgba(15, 23, 42, 0.82);
-      border: 1.5px solid rgba(148, 163, 184, 0.35);
-      color: #f8fafc;
+      background: rgba(10, 22, 38, 0.8);
+      border: 1.5px solid rgba(56, 189, 248, 0.72);
+      box-shadow: 0 0 14px rgba(56, 189, 248, 0.25);
+      color: #e0f2fe;
       font-size: 12px;
       font-weight: 900;
     }
@@ -426,15 +428,15 @@
       width: 12px;
       height: 12px;
       border-radius: 50%;
-      background: #38bdf8;
-      box-shadow: 0 0 8px rgba(56, 189, 248, 0.85);
+      background: radial-gradient(circle at 35% 30%, #bae6fd, #0284c7);
+      box-shadow: 0 0 9px rgba(56, 189, 248, 0.9);
       transition: transform 0.2s ease, background 0.2s ease, opacity 0.2s ease;
     }
 
     .life-orb.lost {
       background: #334155;
       box-shadow: none;
-      opacity: 0.45;
+      opacity: 0.42;
       transform: scale(0.75);
     }
 
@@ -449,8 +451,9 @@
       height: 36px;
       padding: 0 13px;
       border-radius: 10px;
-      background: rgba(20, 27, 41, 0.78);
-      border: 1.5px solid rgba(255, 255, 255, 0.28);
+      background: rgba(15, 23, 42, 0.78);
+      border: 1.5px solid rgba(251, 146, 60, 0.65);
+      box-shadow: 0 0 12px rgba(249, 115, 22, 0.2);
       color: #f8fafc;
       font-size: 11px;
       font-weight: 900;
@@ -465,7 +468,7 @@
       padding: 7px 18px;
       border-radius: 999px;
       background: rgba(15, 23, 42, 0.86);
-      border: 1.5px solid rgba(251, 191, 36, 0.65);
+      border: 1.5px solid rgba(251, 191, 36, 0.75);
       color: #fef08a;
       font-size: 13px;
       font-weight: 900;
@@ -496,12 +499,12 @@
       height: 68px;
       border-radius: 50%;
       padding: 4px;
-      background: conic-gradient(var(--ring-color) var(--pct), rgba(30, 41, 59, 0.55) 0);
+      background: conic-gradient(var(--ring-color) var(--pct), rgba(30, 41, 59, 0.45) 0);
       display: none;
       align-items: center;
       justify-content: center;
       pointer-events: auto;
-      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.55);
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
     }
 
     .pickup-btn-wrap.visible {
@@ -525,16 +528,16 @@
     }
 
     .pickup-btn.freeze {
-      background: linear-gradient(145deg, #0284c7, #1e3a8a);
+      background: linear-gradient(145deg, rgba(2, 132, 199, 0.85), rgba(30, 58, 138, 0.9));
     }
 
     .pickup-btn.shock {
-      background: linear-gradient(145deg, #eab308, #ca8a04);
+      background: linear-gradient(145deg, rgba(234, 179, 8, 0.88), rgba(202, 138, 4, 0.92));
       color: #0f172a;
     }
 
     .pickup-btn.hammer {
-      background: linear-gradient(145deg, #dc2626, #7f1d1d);
+      background: linear-gradient(145deg, rgba(220, 38, 38, 0.86), rgba(127, 29, 29, 0.92));
     }
 
     .pickup-timer-num {
@@ -554,11 +557,11 @@
     }
 
     #rebound-btn {
-      width: 72px;
-      height: 72px;
+      width: 74px;
+      height: 74px;
       border-radius: 50%;
-      background: linear-gradient(145deg, rgba(168, 85, 247, 0.9), rgba(107, 33, 168, 0.96));
-      border: 2px solid #e9d5ff;
+      background: radial-gradient(circle at 35% 30%, rgba(192, 132, 252, 0.78), rgba(107, 33, 168, 0.82) 82%);
+      border: 2.5px solid rgba(233, 213, 255, 0.88);
       color: #ffffff;
       font-size: 12px;
       font-weight: 900;
@@ -567,7 +570,7 @@
       justify-content: center;
       pointer-events: auto;
       cursor: pointer;
-      box-shadow: 0 0 20px rgba(168, 85, 247, 0.65), 0 8px 20px rgba(88, 28, 135, 0.5);
+      box-shadow: 0 0 22px rgba(168, 85, 247, 0.65);
       transition: transform 0.12s ease, opacity 0.15s ease;
     }
 
@@ -577,11 +580,11 @@
     }
 
     #dash-btn {
-      width: 78px;
-      height: 78px;
+      width: 80px;
+      height: 80px;
       border-radius: 50%;
-      background: linear-gradient(145deg, rgba(249, 115, 22, 0.84), rgba(194, 65, 12, 0.94));
-      border: 2px solid #fed7aa;
+      background: radial-gradient(circle at 35% 30%, rgba(251, 146, 60, 0.82), rgba(194, 65, 12, 0.86) 82%);
+      border: 2.5px solid rgba(254, 215, 170, 0.9);
       color: #ffffff;
       font-size: 13px;
       font-weight: 900;
@@ -590,7 +593,7 @@
       justify-content: center;
       pointer-events: auto;
       cursor: pointer;
-      box-shadow: 0 8px 22px rgba(234, 88, 12, 0.45);
+      box-shadow: 0 0 22px rgba(249, 115, 22, 0.65);
       transition: transform 0.12s ease, opacity 0.15s ease;
     }
 
@@ -600,32 +603,38 @@
     }
 
     #dash-btn.ready-glow {
-      box-shadow: 0 0 22px rgba(251, 146, 60, 0.85), 0 8px 22px rgba(234, 88, 12, 0.5);
+      box-shadow: 0 0 26px rgba(251, 146, 60, 0.85);
     }
 
-    /* ================= STEERING WHEEL (دولاب التحكم) ================= */
+    /* ================= TRANSPARENT STEERING WHEEL (دولاب تحكم شفاف) ================= */
     #wheel-zone {
       position: absolute;
       bottom: 20px;
       left: 20px;
-      width: 146px;
-      height: 146px;
+      width: 148px;
+      height: 148px;
       border-radius: 50%;
       pointer-events: auto;
       touch-action: none;
       display: flex;
       align-items: center;
       justify-content: center;
+      background: transparent;
     }
 
     #steering-wheel {
-      width: 138px;
-      height: 138px;
+      width: 140px;
+      height: 140px;
       border-radius: 50%;
       position: relative;
-      background: radial-gradient(circle, rgba(15, 23, 42, 0.25) 54%, rgba(30, 41, 59, 0.92) 56%, rgba(15, 23, 42, 0.98) 100%);
-      border: 8px solid #334155;
-      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.65), inset 0 0 12px rgba(255, 255, 255, 0.14);
+      background: radial-gradient(
+        circle,
+        rgba(15, 23, 42, 0.04) 52%,
+        rgba(148, 163, 184, 0.14) 55%,
+        rgba(30, 41, 59, 0.28) 100%
+      );
+      border: 7px solid rgba(226, 232, 240, 0.36);
+      box-shadow: 0 0 18px rgba(249, 115, 22, 0.28), inset 0 0 14px rgba(255, 255, 255, 0.14);
       transform: rotate(0deg);
       will-change: transform;
     }
@@ -633,9 +642,9 @@
     #steering-wheel::before {
       content: "";
       position: absolute;
-      inset: -8px;
+      inset: -7px;
       border-radius: 50%;
-      border: 2px solid rgba(251, 146, 60, 0.55);
+      border: 2px solid rgba(251, 146, 60, 0.65);
       pointer-events: none;
     }
 
@@ -644,21 +653,21 @@
       top: -9px;
       left: 50%;
       transform: translateX(-50%);
-      width: 14px;
+      width: 15px;
       height: 10px;
       border-radius: 3px;
-      background: #f97316;
-      box-shadow: 0 0 8px rgba(249, 115, 22, 0.9);
+      background: rgba(249, 115, 22, 0.92);
+      box-shadow: 0 0 10px rgba(249, 115, 22, 0.95);
     }
 
     .wheel-spoke-h {
       position: absolute;
       top: 50%;
-      left: 4px;
-      right: 4px;
-      height: 11px;
+      left: 6px;
+      right: 6px;
+      height: 9px;
       transform: translateY(-50%);
-      background: linear-gradient(180deg, #475569, #1e293b);
+      background: linear-gradient(180deg, rgba(226, 232, 240, 0.34), rgba(51, 65, 85, 0.36));
       border-radius: 6px;
     }
 
@@ -666,10 +675,10 @@
       position: absolute;
       left: 50%;
       top: 50%;
-      bottom: 4px;
-      width: 11px;
+      bottom: 6px;
+      width: 9px;
       transform: translateX(-50%);
-      background: linear-gradient(90deg, #475569, #1e293b);
+      background: linear-gradient(90deg, rgba(226, 232, 240, 0.34), rgba(51, 65, 85, 0.36));
       border-radius: 6px;
     }
 
@@ -677,20 +686,19 @@
       position: absolute;
       top: 50%;
       left: 50%;
-      width: 40px;
-      height: 40px;
+      width: 42px;
+      height: 42px;
       transform: translate(-50%, -50%);
       border-radius: 50%;
-      background: radial-gradient(circle at 35% 30%, #64748b, #0f172a 85%);
-      border: 2.5px solid #fb923c;
+      background: radial-gradient(circle at 35% 30%, rgba(148, 163, 184, 0.28), rgba(15, 23, 42, 0.45) 85%);
+      border: 2px solid rgba(251, 146, 60, 0.78);
       display: flex;
       align-items: center;
       justify-content: center;
-      color: #fed7aa;
+      color: rgba(255, 237, 213, 0.92);
       font-size: 9px;
       font-weight: 900;
       letter-spacing: 0.5px;
-      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.6);
     }
 
     /* ================= GAME OVER OVERLAY ================= */
@@ -698,7 +706,7 @@
       position: fixed;
       inset: 0;
       z-index: 50;
-      background: rgba(5, 9, 17, 0.82);
+      background: rgba(5, 9, 17, 0.84);
       backdrop-filter: blur(8px);
       display: none;
       align-items: center;
@@ -713,12 +721,12 @@
     .end-card {
       width: min(380px, 90%);
       background: #151d2d;
-      border: 2px solid rgba(251, 146, 60, 0.55);
+      border: 2px solid rgba(251, 146, 60, 0.65);
       border-radius: 16px;
       padding: 20px;
       text-align: center;
       color: #f8fafc;
-      box-shadow: 0 18px 42px rgba(0, 0, 0, 0.65);
+      box-shadow: 0 18px 42px rgba(0, 0, 0, 0.7);
     }
 
     .end-title {
@@ -836,7 +844,7 @@
       <div id="hud">
         <div class="hud-top-bar">
           <div id="room-hud-badge">
-            <span id="hud-room-name">Solo</span>
+            <span id="hud-room-name">حلبة أونلاين</span>
             <button id="leave-room-btn" type="button">خروج</button>
           </div>
 
@@ -860,7 +868,7 @@
 
         <div id="center-banner"></div>
 
-        <!-- أزرار القدرات العشوائية (تظهر عند الالتقاط وتُستخدم لمرة واحدة مع مؤقت دائري) -->
+        <!-- أزرار القدرات العشوائية -->
         <div id="powerup-slot">
           <div id="freeze-btn-wrap" class="pickup-btn-wrap" style="--ring-color:#38bdf8;">
             <button id="freeze-btn" class="pickup-btn freeze" type="button">
@@ -879,12 +887,12 @@
           <div id="hammer-btn-wrap" class="pickup-btn-wrap" style="--ring-color:#f87171;">
             <button id="hammer-btn" class="pickup-btn hammer" type="button">
               <span id="lbl-hammer">مطرقة</span>
-              <span id="hammer-timer-txt" class="pickup-timer-num">8s</span>
+              <span id="hammer-timer-num" class="pickup-timer-num">8s</span>
             </button>
           </div>
         </div>
 
-        <!-- دولاب التحكم باللمس -->
+        <!-- دولاب تحكم شفاف -->
         <div id="wheel-zone" aria-label="Steering Wheel">
           <div id="steering-wheel">
             <div class="wheel-top-marker"></div>
@@ -925,15 +933,59 @@
     import * as THREE from "three";
 
     // =========================================================
-    // SOUND ENGINE (Buttons, Pre-Game Lobby, In-Game & SFX)
+    // CUSTOM GITHUB AUDIO LOADER (./sounds/...) + QUIET FALLBACK
     // =========================================================
+    const AUDIO_FILES = {
+      button: "./sounds/button.mp3",
+      lobby: "./sounds/lobby.mp3",
+      game: "./sounds/game.mp3",
+      dash: "./sounds/dash.mp3",
+      rebound: "./sounds/rebound.mp3",
+      collision: "./sounds/collision.mp3",
+      pickup: "./sounds/pickup.mp3",
+      freeze: "./sounds/freeze.mp3",
+      shock: "./sounds/shock.mp3",
+      hammer: "./sounds/hammer.mp3",
+      out: "./sounds/out.mp3"
+    };
+
     class SoundEngine {
       constructor() {
         this.ctx = null;
         this.muted = false;
-        this.lobbyTimer = null;
-        this.gameTimer = null;
-        this.mode = "none";
+        this.mode = "none"; // "none" | "lobby" | "game"
+        this.buffers = new Map();
+        this.lobbyLoopAudio = null;
+        this.gameLoopAudio = null;
+        this.fallbackTimer = null;
+        this._preloadCustomFiles();
+      }
+
+      _preloadCustomFiles() {
+        for (const [key, url] of Object.entries(AUDIO_FILES)) {
+          if (key === "lobby" || key === "game") {
+            const el = new Audio(url);
+            el.loop = true;
+            el.preload = "auto";
+            el.volume = 0.45;
+            if (key === "lobby") this.lobbyLoopAudio = el;
+            if (key === "game") this.gameLoopAudio = el;
+          } else {
+            fetch(url)
+              .then((res) => (res.ok ? res.arrayBuffer() : null))
+              .then((arr) => {
+                if (!arr) return;
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                const tmpCtx = this.ctx || (AudioCtx ? new AudioCtx() : null);
+                if (tmpCtx) {
+                  tmpCtx.decodeAudioData(arr).then((buf) => {
+                    this.buffers.set(key, buf);
+                  }).catch(() => {});
+                }
+              })
+              .catch(() => {});
+          }
+        }
       }
 
       unlock() {
@@ -950,8 +1002,10 @@
 
       setMuted(mute) {
         this.muted = Boolean(mute);
+        if (this.lobbyLoopAudio) this.lobbyLoopAudio.muted = this.muted;
+        if (this.gameLoopAudio) this.gameLoopAudio.muted = this.muted;
         if (this.muted) {
-          this._clearTimers();
+          this._stopLoops();
         } else if (this.mode === "lobby") {
           this.startLobbyAmbience();
         } else if (this.mode === "game") {
@@ -959,154 +1013,108 @@
         }
       }
 
-      _clearTimers() {
-        if (this.lobbyTimer) {
-          clearInterval(this.lobbyTimer);
-          this.lobbyTimer = null;
+      _stopLoops() {
+        if (this.fallbackTimer) {
+          clearInterval(this.fallbackTimer);
+          this.fallbackTimer = null;
         }
-        if (this.gameTimer) {
-          clearInterval(this.gameTimer);
-          this.gameTimer = null;
+        if (this.lobbyLoopAudio) {
+          this.lobbyLoopAudio.pause();
+          this.lobbyLoopAudio.currentTime = 0;
+        }
+        if (this.gameLoopAudio) {
+          this.gameLoopAudio.pause();
+          this.gameLoopAudio.currentTime = 0;
         }
       }
 
-      _tone(freq, endFreq, duration, type = "sine", gainVal = 0.14, delay = 0) {
+      _softFallbackTone(freq, duration = 0.08, gainVal = 0.04) {
         if (this.muted) return;
         this.unlock();
         if (!this.ctx) return;
-
-        const now = this.ctx.currentTime + delay;
+        const now = this.ctx.currentTime;
         const osc = this.ctx.createOscillator();
         const gain = this.ctx.createGain();
-
-        osc.type = type;
+        osc.type = "sine";
         osc.frequency.setValueAtTime(freq, now);
-        if (endFreq !== null && endFreq !== freq) {
-          osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), now + duration);
-        }
-
         gain.gain.setValueAtTime(0.0001, now);
-        gain.gain.linearRampToValueAtTime(gainVal, now + 0.015);
+        gain.gain.linearRampToValueAtTime(gainVal, now + 0.01);
         gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
-
         osc.connect(gain);
         gain.connect(this.ctx.destination);
-
         osc.start(now);
-        osc.stop(now + duration + 0.02);
+        osc.stop(now + duration + 0.01);
       }
 
-      _noiseBurst(duration = 0.18, filterFreq = 900, gainVal = 0.16) {
+      _playCustomOrFallback(key, fallbackFreq, fallbackGain = 0.04) {
         if (this.muted) return;
         this.unlock();
-        if (!this.ctx) return;
-
-        const sampleRate = this.ctx.sampleRate;
-        const length = Math.max(1, Math.floor(sampleRate * duration));
-        const buffer = this.ctx.createBuffer(1, length, sampleRate);
-        const data = buffer.getChannelData(0);
-        for (let i = 0; i < length; i++) {
-          data[i] = (Math.random() * 2 - 1) * (1 - i / length);
+        const buf = this.buffers.get(key);
+        if (buf && this.ctx) {
+          const src = this.ctx.createBufferSource();
+          src.buffer = buf;
+          const gain = this.ctx.createGain();
+          gain.gain.value = 0.85;
+          src.connect(gain);
+          gain.connect(this.ctx.destination);
+          src.start();
+          return;
         }
-
-        const src = this.ctx.createBufferSource();
-        src.buffer = buffer;
-
-        const filter = this.ctx.createBiquadFilter();
-        filter.type = "bandpass";
-        filter.frequency.setValueAtTime(filterFreq, this.ctx.currentTime);
-
-        const gain = this.ctx.createGain();
-        gain.gain.setValueAtTime(gainVal, this.ctx.currentTime);
-        gain.gain.exponentialRampToValueAtTime(0.0001, this.ctx.currentTime + duration);
-
-        src.connect(filter);
-        filter.connect(gain);
-        gain.connect(this.ctx.destination);
-
-        src.start();
+        this._softFallbackTone(fallbackFreq, 0.09, fallbackGain);
       }
 
       playButton() {
-        this._tone(520, 760, 0.08, "triangle", 0.14, 0);
+        this._playCustomOrFallback("button", 440, 0.035);
       }
 
       startLobbyAmbience() {
         this.mode = "lobby";
-        this._clearTimers();
+        this._stopLoops();
         if (this.muted) return;
-
-        const notes = [220, 277.18, 329.63, 440];
-        let idx = 0;
-
-        const step = () => {
-          if (this.muted || this.mode !== "lobby") return;
-          const n = notes[idx % notes.length];
-          this._tone(n, n * 1.01, 0.42, "sine", 0.055, 0);
-          idx += 1;
-        };
-
-        step();
-        this.lobbyTimer = setInterval(step, 520);
+        if (this.lobbyLoopAudio) {
+          this.lobbyLoopAudio.play().catch(() => {});
+        }
       }
 
       startGameAmbience() {
         this.mode = "game";
-        this._clearTimers();
+        this._stopLoops();
         if (this.muted) return;
-
-        const pulseNotes = [110, 110, 146.83, 130.81];
-        let stepIdx = 0;
-
-        const beat = () => {
-          if (this.muted || this.mode !== "game") return;
-          const f = pulseNotes[stepIdx % pulseNotes.length];
-          this._tone(f, f * 0.85, 0.22, "sawtooth", 0.04, 0);
-          this._tone(f * 2, f * 2, 0.14, "triangle", 0.03, 0.16);
-          stepIdx += 1;
-        };
-
-        beat();
-        this.gameTimer = setInterval(beat, 340);
+        if (this.gameLoopAudio) {
+          this.gameLoopAudio.play().catch(() => {});
+        }
       }
 
       playDash() {
-        this._tone(190, 480, 0.16, "sawtooth", 0.16, 0);
-        this._noiseBurst(0.14, 1400, 0.12);
+        this._playCustomOrFallback("dash", 240, 0.045);
       }
 
       playRebound() {
-        this._tone(260, 680, 0.24, "sine", 0.18, 0);
-        this._tone(520, 920, 0.2, "triangle", 0.1, 0.04);
+        this._playCustomOrFallback("rebound", 340, 0.045);
       }
 
       playCollision() {
-        this._tone(150, 62, 0.14, "square", 0.15, 0);
-        this._noiseBurst(0.1, 750, 0.14);
+        this._playCustomOrFallback("collision", 130, 0.05);
       }
 
       playPickup() {
-        this._tone(587.33, 880, 0.12, "triangle", 0.15, 0);
-        this._tone(880, 1174.66, 0.16, "sine", 0.14, 0.08);
+        this._playCustomOrFallback("pickup", 520, 0.04);
       }
 
       playFreeze() {
-        this._tone(1200, 420, 0.35, "sine", 0.16, 0);
-        this._tone(920, 320, 0.35, "triangle", 0.11, 0.06);
+        this._playCustomOrFallback("freeze", 620, 0.04);
       }
 
       playShock() {
-        this._noiseBurst(0.24, 2400, 0.2);
-        this._tone(740, 190, 0.22, "sawtooth", 0.15, 0);
+        this._playCustomOrFallback("shock", 480, 0.045);
       }
 
       playHammer() {
-        this._tone(210, 48, 0.28, "sawtooth", 0.24, 0);
-        this._noiseBurst(0.26, 520, 0.24);
+        this._playCustomOrFallback("hammer", 150, 0.055);
       }
 
       playOutOfRing() {
-        this._tone(340, 110, 0.42, "sawtooth", 0.18, 0);
+        this._playCustomOrFallback("out", 210, 0.05);
       }
     }
 
@@ -1136,7 +1144,7 @@
         serverNamePlaceholder: "سيرفر الأصدقاء",
         maxPlayers: "عدد اللاعبين في السيرفر",
         createAndEnter: "إنشاء ودخول السيرفر",
-        playWide: "ابدأ اللعب (مباشر)",
+        playWide: "ابدأ اللعب (أونلاين)",
         leave: "خروج",
         soloMode: "حلبة أونلاين",
         livesLabel: "الإحياء:",
@@ -1158,7 +1166,7 @@
         botShockedYou: "البوت صعقك وعطّل حركتك!",
         botHammeredYou: "البوت ضربك بالمطرقة!",
         outOfRing: "خرجت من الحلبة! إحياء متبقي:",
-        knockedOut: "أخرجت خصماً من الحلبة!",
+        knockedOut: "تم إخراج خصم من الحلبة!",
         endTitle: "انتهت الأرواح الـ 5!",
         endSub: "تم إخراجك خارج الحلبة 5 مرات. ابدأ جولة جديدة الآن!",
         retry: "إعادة اللعب",
@@ -1184,7 +1192,7 @@
         serverNamePlaceholder: "Friends Server",
         maxPlayers: "Max Players",
         createAndEnter: "Create & Enter Game",
-        playWide: "PLAY NOW",
+        playWide: "PLAY ONLINE",
         leave: "Leave",
         soloMode: "Online Bowl",
         livesLabel: "Revives:",
@@ -1206,7 +1214,7 @@
         botShockedYou: "Bot shocked & stunned you!",
         botHammeredYou: "Bot smashed you with a hammer!",
         outOfRing: "Out of the bowl! Remaining lives:",
-        knockedOut: "Knocked an opponent out!",
+        knockedOut: "Opponent knocked out!",
         endTitle: "All 5 Lives Used!",
         endSub: "You were knocked out of the bowl 5 times. Start a fresh match!",
         retry: "Play Again",
@@ -1232,7 +1240,7 @@
         serverNamePlaceholder: "Arkadaş Sunucusu",
         maxPlayers: "Oyuncu Sayısı",
         createAndEnter: "Oluştur ve Oyuna Gir",
-        playWide: "OYNA",
+        playWide: "ONLINE OYNA",
         leave: "Çıkış",
         soloMode: "Online Arena",
         livesLabel: "Can:",
@@ -1254,7 +1262,7 @@
         botShockedYou: "Bot seni şokladı!",
         botHammeredYou: "Bot balyozla vurdu!",
         outOfRing: "Halka dışına çıktın! Kalan can:",
-        knockedOut: "Rakibi halka dışına attın!",
+        knockedOut: "Rakip halka dışına çıktı!",
         endTitle: "5 Can Da Bitti!",
         endSub: "5 kez halka dışına çıktın. Yeni tura başla!",
         retry: "Tekrar Oyna",
@@ -1324,6 +1332,7 @@
 
     let selectedMaxPlayers = 6;
     let currentRoomInfo = null;
+    let isOnlineMatchActive = false;
 
     function getMyDisplayName() {
       const typed = playerNameInput.value.trim();
@@ -1439,7 +1448,7 @@
     }, { passive: true });
 
     // =========================================================
-    // ONLINE RELAY SERVER CONNECTION
+    // ONLINE RELAY SERVER CONNECTION (NO BOTS IN ONLINE MODE)
     // =========================================================
     const RELAY_WS_URL = "wss://man-1-qyvv.onrender.com/";
     let socket = null;
@@ -1494,6 +1503,8 @@
           renderLobbyLists();
         } else if (msg.type === "room_joined") {
           currentRoomInfo = msg.room;
+          isOnlineMatchActive = true;
+          botBall.group.visible = false;
           hudRoomName.textContent = `${msg.room.name} (${msg.room.maxPlayers})`;
           clearRemoteBalls();
           resetMatchState();
@@ -1647,6 +1658,8 @@
         });
       } else {
         currentRoomInfo = { id: "LOCAL", name: rName, maxPlayers: selectedMaxPlayers };
+        isOnlineMatchActive = true;
+        botBall.group.visible = false;
         hudRoomName.textContent = `${rName} (1/${selectedMaxPlayers})`;
         resetMatchState();
         startScreen.classList.add("hidden");
@@ -1660,6 +1673,8 @@
       sfx.playButton();
       sendSocketMessage({ type: "leave_room" });
       currentRoomInfo = null;
+      isOnlineMatchActive = false;
+      botBall.group.visible = false;
       clearRemoteBalls();
       matchEndModal.classList.remove("open");
       hudRoomName.textContent = TRANSLATIONS[currentLang].soloMode;
@@ -1668,7 +1683,7 @@
     });
 
     // =========================================================
-    // THREE.JS WORLD LIGHTING, GLOSSY DARK SILVER BOWL & FORWARD POINTER
+    // THREE.JS SPACE BACKDROP, GLOSSY SILVER BOWL & HEAVY IRON BALLS
     // =========================================================
     const canvas = document.getElementById("game-canvas");
 
@@ -1694,17 +1709,17 @@
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.25;
+    renderer.toneMappingExposure = 1.28;
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x090e1a);
-    scene.fog = new THREE.FogExp2(0x090e1a, 0.0075);
+    scene.background = new THREE.Color(0x050811);
+    scene.fog = new THREE.FogExp2(0x050811, 0.0055);
 
     const camera = new THREE.PerspectiveCamera(
       58,
       initialDims.width / initialDims.height,
       0.1,
-      420
+      460
     );
 
     function handleResize() {
@@ -1720,13 +1735,34 @@
       setTimeout(handleResize, 120);
     });
 
+    const starCount = 750;
+    const starPositions = new Float32Array(starCount * 3);
+    for (let i = 0; i < starCount; i++) {
+      const r = 65 + Math.random() * 145;
+      const theta = Math.random() * Math.PI * 2;
+      const phi = (Math.random() - 0.35) * Math.PI * 0.7;
+      starPositions[i * 3] = Math.cos(theta) * Math.cos(phi) * r;
+      starPositions[i * 3 + 1] = Math.sin(phi) * r + 12;
+      starPositions[i * 3 + 2] = Math.sin(theta) * Math.cos(phi) * r;
+    }
+    const starGeo = new THREE.BufferGeometry();
+    starGeo.setAttribute("position", new THREE.BufferAttribute(starPositions, 3));
+    const starMat = new THREE.PointsMaterial({
+      color: 0xe2e8f0,
+      size: 0.75,
+      transparent: true,
+      opacity: 0.85
+    });
+    const starField = new THREE.Points(starGeo, starMat);
+    scene.add(starField);
+
     const ambientWorldLight = new THREE.AmbientLight(0xdbeafe, 0.75);
     scene.add(ambientWorldLight);
 
-    const hemiLight = new THREE.HemisphereLight(0xf1f5f9, 0x0f172a, 1.45);
+    const hemiLight = new THREE.HemisphereLight(0xf8fafc, 0x090d16, 1.5);
     scene.add(hemiLight);
 
-    const keyLight = new THREE.DirectionalLight(0xffffff, 2.8);
+    const keyLight = new THREE.DirectionalLight(0xffffff, 2.9);
     keyLight.position.set(22, 42, 24);
     keyLight.castShadow = true;
     keyLight.shadow.mapSize.width = 1024;
@@ -1740,22 +1776,22 @@
     keyLight.shadow.camera.bottom = -sc;
     scene.add(keyLight);
 
-    const specFillLight = new THREE.DirectionalLight(0xe0f2fe, 1.6);
+    const specFillLight = new THREE.DirectionalLight(0xe0f2fe, 1.65);
     specFillLight.position.set(-24, 26, -20);
     scene.add(specFillLight);
 
-    const arenaTopLight = new THREE.SpotLight(0xf8fafc, 55, 82, Math.PI * 0.4, 0.45, 1.0);
+    const arenaTopLight = new THREE.SpotLight(0xf8fafc, 58, 86, Math.PI * 0.42, 0.45, 1.0);
     arenaTopLight.position.set(0, 38, 4);
     arenaTopLight.target.position.set(0, 0, 0);
     scene.add(arenaTopLight);
     scene.add(arenaTopLight.target);
 
-    const rimLight = new THREE.PointLight(0xf97316, 4.2, 65);
-    rimLight.position.set(-20, 14, -20);
+    const rimLight = new THREE.PointLight(0xf97316, 5.2, 70);
+    rimLight.position.set(22, 12, 14);
     scene.add(rimLight);
 
-    const cyanRimLight = new THREE.PointLight(0x38bdf8, 3.2, 62);
-    cyanRimLight.position.set(20, 13, -18);
+    const cyanRimLight = new THREE.PointLight(0x38bdf8, 3.4, 65);
+    cyanRimLight.position.set(-22, 13, -18);
     scene.add(cyanRimLight);
 
     const purplePulseLight = new THREE.PointLight(0xa855f7, 0, 18);
@@ -1764,7 +1800,7 @@
     const BOWL_RADIUS = 28.5;
     const BOWL_DEPTH = 6.2;
     const BOWL_CURVE_EXP = 2.45;
-    const BALL_RADIUS = 0.8;
+    const BALL_RADIUS = 1.28; // كرات كبيرة واضحة
     const MAX_LIVES = 5;
 
     function createGlossySilverTexture() {
@@ -1774,10 +1810,10 @@
       const g = c.getContext("2d");
 
       const grad = g.createRadialGradient(512, 512, 30, 512, 512, 512);
-      grad.addColorStop(0, "#27303f");
-      grad.addColorStop(0.45, "#3b4659");
-      grad.addColorStop(0.82, "#2a3343");
-      grad.addColorStop(1, "#1a202c");
+      grad.addColorStop(0, "#232b38");
+      grad.addColorStop(0.45, "#394456");
+      grad.addColorStop(0.82, "#262f3d");
+      grad.addColorStop(1, "#161b24");
       g.fillStyle = grad;
       g.fillRect(0, 0, 1024, 1024);
 
@@ -1801,7 +1837,7 @@
         { r: 120, col: "rgba(226, 232, 240, 0.32)", w: 4 },
         { r: 240, col: "rgba(148, 163, 184, 0.25)", w: 3 },
         { r: 365, col: "rgba(226, 232, 240, 0.3)", w: 4 },
-        { r: 475, col: "rgba(248, 250, 252, 0.45)", w: 6 }
+        { r: 475, col: "rgba(251, 146, 60, 0.55)", w: 7 }
       ];
       for (const rg of rings) {
         g.strokeStyle = rg.col;
@@ -1825,6 +1861,9 @@
       return Math.pow(normR, BOWL_CURVE_EXP) * BOWL_DEPTH;
     }
 
+    const rimArcSparks = [];
+    const arcSparkGeo = new THREE.OctahedronGeometry(0.14, 0);
+
     function buildIronBowlArena() {
       const radialSegs = 96;
       const ringSegs = 40;
@@ -1843,8 +1882,8 @@
       const bowlMat = new THREE.MeshStandardMaterial({
         map: glossySilverTex,
         color: 0x475569,
-        metalness: 0.94,
-        roughness: 0.16,
+        metalness: 0.95,
+        roughness: 0.15,
         side: THREE.DoubleSide
       });
 
@@ -1864,12 +1903,14 @@
       lowerRim.castShadow = true;
       scene.add(lowerRim);
 
-      const upperHighRimGeo = new THREE.TorusGeometry(BOWL_RADIUS + 0.08, 0.34, 18, 96);
+      const upperHighRimGeo = new THREE.TorusGeometry(BOWL_RADIUS + 0.08, 0.36, 18, 96);
       upperHighRimGeo.rotateX(Math.PI / 2);
       const upperHighRimMat = new THREE.MeshStandardMaterial({
         color: 0xf97316,
-        metalness: 0.82,
-        roughness: 0.22
+        emissive: 0xea580c,
+        emissiveIntensity: 0.72,
+        metalness: 0.8,
+        roughness: 0.2
       });
       const upperHighRim = new THREE.Mesh(upperHighRimGeo, upperHighRimMat);
       upperHighRim.position.y = BOWL_DEPTH + 1.05;
@@ -1891,6 +1932,23 @@
           Math.sin(ang) * (BOWL_RADIUS + 0.04)
         );
         scene.add(post);
+      }
+
+      for (let i = 0; i < 36; i++) {
+        const spMat = new THREE.MeshBasicMaterial({
+          color: i % 3 === 0 ? 0xfef08a : 0xf97316,
+          transparent: true,
+          opacity: 0.9
+        });
+        const sp = new THREE.Mesh(arcSparkGeo, spMat);
+        scene.add(sp);
+        rimArcSparks.push({
+          mesh: sp,
+          angle: Math.random() * Math.PI * 2,
+          speed: (0.4 + Math.random() * 0.9) * (Math.random() < 0.5 ? 1 : -1),
+          radialJitter: (Math.random() - 0.5) * 0.9,
+          yOffset: 0.6 + Math.random() * 1.4
+        });
       }
 
       const baseGeo = new THREE.CylinderGeometry(BOWL_RADIUS * 0.48, BOWL_RADIUS * 0.62, 3.6, 42);
@@ -1921,12 +1979,12 @@
       c.height = 72;
       const g = c.getContext("2d");
 
-      g.fillStyle = "rgba(15, 23, 42, 0.78)";
+      g.fillStyle = "rgba(15, 23, 42, 0.82)";
       g.beginPath();
       g.roundRect(14, 12, 228, 48, 16);
       g.fill();
 
-      g.strokeStyle = "rgba(56, 189, 248, 0.85)";
+      g.strokeStyle = "rgba(56, 189, 248, 0.9)";
       g.lineWidth = 3;
       g.stroke();
 
@@ -1940,18 +1998,18 @@
       tex.colorSpace = THREE.SRGBColorSpace;
       const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
       const sprite = new THREE.Sprite(mat);
-      sprite.scale.set(2.4, 0.68, 1);
+      sprite.scale.set(2.6, 0.74, 1);
       return sprite;
     }
 
-    const ballGeo = new THREE.SphereGeometry(BALL_RADIUS, 28, 28);
+    const ballGeo = new THREE.SphereGeometry(BALL_RADIUS, 32, 32);
 
     function createIronBallMesh(tintHex = 0xe2e8f0, labelText = null) {
       const group = new THREE.Group();
       const mat = new THREE.MeshStandardMaterial({
         color: tintHex,
-        metalness: 0.92,
-        roughness: 0.18
+        metalness: 0.96,
+        roughness: 0.15
       });
       const sphere = new THREE.Mesh(ballGeo, mat);
       sphere.castShadow = true;
@@ -1959,13 +2017,19 @@
       group.add(sphere);
 
       const band = new THREE.Mesh(
-        new THREE.TorusGeometry(BALL_RADIUS * 0.99, 0.035, 10, 28),
-        new THREE.MeshStandardMaterial({ color: 0xf97316, metalness: 0.75, roughness: 0.25 })
+        new THREE.TorusGeometry(BALL_RADIUS * 0.99, 0.045, 12, 32),
+        new THREE.MeshStandardMaterial({
+          color: 0xf97316,
+          emissive: 0xea580c,
+          emissiveIntensity: 0.35,
+          metalness: 0.82,
+          roughness: 0.22
+        })
       );
       group.add(band);
 
       const iceShell = new THREE.Mesh(
-        new THREE.SphereGeometry(BALL_RADIUS * 1.18, 20, 20),
+        new THREE.SphereGeometry(BALL_RADIUS * 1.18, 22, 22),
         new THREE.MeshBasicMaterial({
           color: 0x7dd3fc,
           transparent: true,
@@ -1978,7 +2042,7 @@
       let nameSprite = null;
       if (labelText) {
         nameSprite = createNameTagSprite(labelText);
-        nameSprite.position.set(0, BALL_RADIUS + 0.95, 0);
+        nameSprite.position.set(0, BALL_RADIUS + 1.15, 0);
         group.add(nameSprite);
       }
 
@@ -1988,29 +2052,41 @@
     const playerBall = createIronBallMesh(0xf1f5f9);
     scene.add(playerBall.group);
 
+    const playerTrailMesh = new THREE.Mesh(
+      new THREE.ConeGeometry(BALL_RADIUS * 0.92, 3.2, 18, 1, true),
+      new THREE.MeshBasicMaterial({
+        color: 0x38bdf8,
+        transparent: true,
+        opacity: 0.0,
+        side: THREE.DoubleSide
+      })
+    );
+    playerTrailMesh.rotation.x = Math.PI / 2;
+    scene.add(playerTrailMesh);
+
     const forwardGroundGroup = new THREE.Group();
     const groundRing = new THREE.Mesh(
-      new THREE.RingGeometry(0.95, 1.12, 32),
+      new THREE.RingGeometry(BALL_RADIUS + 0.2, BALL_RADIUS + 0.42, 32),
       new THREE.MeshBasicMaterial({
         color: 0x38bdf8,
         side: THREE.DoubleSide,
         transparent: true,
-        opacity: 0.55
+        opacity: 0.6
       })
     );
     groundRing.rotation.x = -Math.PI / 2;
     forwardGroundGroup.add(groundRing);
 
     const groundArrow = new THREE.Mesh(
-      new THREE.ConeGeometry(0.34, 0.75, 3),
+      new THREE.ConeGeometry(0.42, 0.9, 3),
       new THREE.MeshBasicMaterial({
         color: 0xfbbf24,
         transparent: true,
-        opacity: 0.92
+        opacity: 0.95
       })
     );
     groundArrow.rotation.x = -Math.PI / 2;
-    groundArrow.position.set(0, 0.03, -1.55);
+    groundArrow.position.set(0, 0.03, -(BALL_RADIUS + 0.95));
     forwardGroundGroup.add(groundArrow);
     scene.add(forwardGroundGroup);
 
@@ -2028,17 +2104,17 @@
 
     const hammerGroup = new THREE.Group();
     const hammerHandle = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.11, 0.13, 3.6, 12),
+      new THREE.CylinderGeometry(0.13, 0.15, 4.0, 12),
       new THREE.MeshStandardMaterial({ color: 0x92400e, metalness: 0.35, roughness: 0.65 })
     );
-    hammerHandle.position.y = 1.8;
+    hammerHandle.position.y = 2.0;
     hammerGroup.add(hammerHandle);
 
     const hammerHead = new THREE.Mesh(
-      new THREE.BoxGeometry(1.45, 0.95, 1.15),
+      new THREE.BoxGeometry(1.7, 1.1, 1.35),
       new THREE.MeshStandardMaterial({ color: 0xef4444, metalness: 0.85, roughness: 0.25 })
     );
-    hammerHead.position.y = 3.35;
+    hammerHead.position.y = 3.75;
     hammerHead.castShadow = true;
     hammerGroup.add(hammerHead);
     hammerGroup.visible = false;
@@ -2049,10 +2125,10 @@
 
     let reboundCooldown = 0;
     let reboundWaveTimer = 0;
-    const REBOUND_RADIUS = 5.8;
+    const REBOUND_RADIUS = 6.2;
 
     const sparks = [];
-    const sparkGeo = new THREE.OctahedronGeometry(0.095, 0);
+    const sparkGeo = new THREE.OctahedronGeometry(0.11, 0);
 
     function spawnSparks(pos, count = 10, primaryHex = 0xfbbf24, secondaryHex = 0xf97316) {
       for (let i = 0; i < count; i++) {
@@ -2066,9 +2142,9 @@
         scene.add(sp);
         sparks.push({
           mesh: sp,
-          vx: (Math.random() - 0.5) * 13,
-          vy: 3.0 + Math.random() * 6.2,
-          vz: (Math.random() - 0.5) * 13,
+          vx: (Math.random() - 0.5) * 14,
+          vy: 3.5 + Math.random() * 6.5,
+          vz: (Math.random() - 0.5) * 14,
           life: 0.36 + Math.random() * 0.22
         });
       }
@@ -2078,7 +2154,7 @@
       for (let i = sparks.length - 1; i >= 0; i--) {
         const s = sparks[i];
         s.life -= dt;
-        s.vy -= 15 * dt;
+        s.vy -= 22 * dt;
         s.mesh.position.x += s.vx * dt;
         s.mesh.position.y += s.vy * dt;
         s.mesh.position.z += s.vz * dt;
@@ -2092,7 +2168,7 @@
     }
 
     // =========================================================
-    // RANDOM ARENA PICKUPS, PLAYER & BOT ABILITIES
+    // RANDOM ARENA PICKUPS & ABILITIES
     // =========================================================
     const PICKUP_TYPES = ["freeze", "shock", "hammer"];
     const PICKUP_COLORS = {
@@ -2130,23 +2206,23 @@
       const dist = 3.0 + Math.random() * (BOWL_RADIUS * 0.65);
       const px = Math.cos(ang) * dist;
       const pz = Math.sin(ang) * dist;
-      const py = getBowlSurfaceHeight(px, pz) + 0.95;
+      const py = getBowlSurfaceHeight(px, pz) + 1.15;
 
       const group = new THREE.Group();
       const core = new THREE.Mesh(
-        new THREE.OctahedronGeometry(0.65, 0),
+        new THREE.OctahedronGeometry(0.72, 0),
         new THREE.MeshStandardMaterial({
           color: PICKUP_COLORS[type],
           emissive: PICKUP_COLORS[type],
           emissiveIntensity: 0.6,
-          metalness: 0.6,
+          metalness: 0.65,
           roughness: 0.2
         })
       );
       group.add(core);
 
       const ring = new THREE.Mesh(
-        new THREE.RingGeometry(0.78, 0.98, 28),
+        new THREE.RingGeometry(0.86, 1.08, 28),
         new THREE.MeshBasicMaterial({
           color: PICKUP_COLORS[type],
           side: THREE.DoubleSide,
@@ -2155,7 +2231,7 @@
         })
       );
       ring.rotation.x = -Math.PI / 2;
-      ring.position.y = -0.65;
+      ring.position.y = -0.7;
       group.add(ring);
 
       group.position.set(px, py, pz);
@@ -2214,7 +2290,7 @@
     function triggerHammerStrike(targetPos, targetVel, sourcePos) {
       sfx.playHammer();
       hammerTargetPos.copy(targetPos);
-      hammerGroup.position.set(hammerTargetPos.x, hammerTargetPos.y + 4.5, hammerTargetPos.z);
+      hammerGroup.position.set(hammerTargetPos.x, hammerTargetPos.y + 4.8, hammerTargetPos.z);
       hammerGroup.visible = true;
       hammerSwingTimer = 0.45;
 
@@ -2223,9 +2299,9 @@
       if (pushDir.length() < 0.01) pushDir.set(1, 0, 0);
       pushDir.normalize();
 
-      targetVel.x += pushDir.x * 26.0;
-      targetVel.z += pushDir.z * 26.0;
-      targetVel.y += 6.5;
+      targetVel.x += pushDir.x * 23.0;
+      targetVel.z += pushDir.z * 23.0;
+      targetVel.y += 5.5;
 
       spawnSparks(targetPos.clone(), 22, 0xf87171, 0xfbbf24);
     }
@@ -2236,11 +2312,11 @@
       if (!consumeOneTimeButton("freeze")) return;
       sfx.playFreeze();
       enemiesFrozenTimer = 3.6;
-      botState.vel.set(0, 0, 0);
+      if (!isOnlineMatchActive) botState.vel.set(0, 0, 0);
       for (const [, rb] of remoteBalls) {
         rb.vel.set(0, 0, 0);
       }
-      spawnSparks(botState.pos.clone(), 16, 0x7dd3fc, 0x0284c7);
+      spawnSparks(ballPos.clone(), 16, 0x7dd3fc, 0x0284c7);
       showBanner(TRANSLATIONS[currentLang].frozePlayers);
     });
 
@@ -2250,11 +2326,11 @@
       if (!consumeOneTimeButton("shock")) return;
       sfx.playShock();
       enemiesShockedTimer = 3.4;
-      botState.vel.set(0, 0, 0);
+      if (!isOnlineMatchActive) botState.vel.set(0, 0, 0);
       for (const [, rb] of remoteBalls) {
         rb.vel.set(0, 0, 0);
       }
-      spawnSparks(botState.pos.clone(), 20, 0xfef08a, 0xeab308);
+      spawnSparks(ballPos.clone(), 20, 0xfef08a, 0xeab308);
       showBanner(TRANSLATIONS[currentLang].shockedPlayers);
     });
 
@@ -2262,7 +2338,9 @@
       e.preventDefault();
       e.stopPropagation();
       if (!consumeOneTimeButton("hammer")) return;
-      triggerHammerStrike(botState.pos, botState.vel, ballPos);
+      if (!isOnlineMatchActive) {
+        triggerHammerStrike(botState.pos, botState.vel, ballPos);
+      }
       for (const [, rb] of remoteBalls) {
         triggerHammerStrike(rb.pos, rb.vel, ballPos);
       }
@@ -2291,7 +2369,7 @@
     }
 
     function respawnBallInCenter() {
-      ballPos.set((Math.random() - 0.5) * 4.0, BALL_RADIUS + 0.8, (Math.random() - 0.5) * 4.0);
+      ballPos.set((Math.random() - 0.5) * 3.0, BALL_RADIUS + 1.0, (Math.random() - 0.5) * 3.0);
       ballVel.set(0, 0, 0);
       invulnTimer = 1.8;
     }
@@ -2315,6 +2393,8 @@
         ownedButtons[key].timer = 0;
         ownedButtons[key].wrap.classList.remove("visible");
       }
+      botState.pos.set(7.5, getBowlSurfaceHeight(7.5, 0) + BALL_RADIUS, 0);
+      botState.vel.set(0, 0, 0);
       botState.heldPowerup = null;
       botState.powerupCooldown = 2.0;
       wheelAngle = 0;
@@ -2353,6 +2433,8 @@
       e.preventDefault();
       e.stopPropagation();
       sfx.playButton();
+      isOnlineMatchActive = false;
+      botBall.group.visible = false;
       matchEndModal.classList.remove("open");
       startScreen.classList.remove("hidden");
       sfx.startLobbyAmbience();
@@ -2379,7 +2461,7 @@
           rb.meshObj.nameSprite.material.dispose();
         }
         rb.meshObj.nameSprite = createNameTagSprite(displayLabel);
-        rb.meshObj.nameSprite.position.set(0, BALL_RADIUS + 0.95, 0);
+        rb.meshObj.nameSprite.position.set(0, BALL_RADIUS + 1.15, 0);
         rb.meshObj.group.add(rb.meshObj.nameSprite);
       }
       rb.pos.set(state.x || 0, state.y || BALL_RADIUS, state.z || 0);
@@ -2402,11 +2484,12 @@
     }
 
     const botBall = createIronBallMesh(0xef4444, "BOT");
+    botBall.group.visible = false;
     scene.add(botBall.group);
+
     const botState = {
-      pos: new THREE.Vector3(7.0, getBowlSurfaceHeight(7.0, 0) + BALL_RADIUS, 0),
+      pos: new THREE.Vector3(7.5, getBowlSurfaceHeight(7.5, 0) + BALL_RADIUS, 0),
       vel: new THREE.Vector3(0, 0, 0),
-      lives: MAX_LIVES,
       aiTimer: 1.0,
       aiDir: new THREE.Vector2(-1, 0),
       heldPowerup: null,
@@ -2414,7 +2497,7 @@
     };
 
     function useBotHeldPowerup() {
-      if (!botState.heldPowerup || isMatchOver) return;
+      if (isOnlineMatchActive || !botState.heldPowerup || isMatchOver) return;
       const pType = botState.heldPowerup;
       botState.heldPowerup = null;
       botState.powerupCooldown = 3.5;
@@ -2445,10 +2528,10 @@
       if (dist <= REBOUND_RADIUS) {
         const dir = dist > 0.001 ? toTarget.normalize() : new THREE.Vector3(1, 0, 0);
         const falloff = 1 - Math.min(0.55, dist / (REBOUND_RADIUS * 1.2));
-        const pushForce = 21.5 * falloff;
+        const pushForce = 18.5 * falloff;
         targetVel.x += dir.x * pushForce;
         targetVel.z += dir.z * pushForce;
-        targetVel.y += 3.5 * falloff;
+        targetVel.y += 2.2 * falloff;
         spawnSparks(targetPos.clone(), 12, 0xd8b4fe, 0x9333ea);
       }
     }
@@ -2461,7 +2544,7 @@
       reboundBtn.classList.add("active");
       setTimeout(() => reboundBtn.classList.remove("active"), 180);
 
-      purplePulseLight.position.set(ballPos.x, ballPos.y + 1.3, ballPos.z);
+      purplePulseLight.position.set(ballPos.x, ballPos.y + 1.4, ballPos.z);
       purplePulseLight.intensity = 8.5;
 
       reboundWaveMesh.position.set(ballPos.x, ballPos.y - BALL_RADIUS * 0.35, ballPos.z);
@@ -2470,7 +2553,9 @@
 
       spawnSparks(ballPos.clone(), 16, 0xd8b4fe, 0xa855f7);
 
-      applyRepulsionToTarget(botState.pos, botState.vel);
+      if (!isOnlineMatchActive) {
+        applyRepulsionToTarget(botState.pos, botState.vel);
+      }
       for (const [, rb] of remoteBalls) {
         applyRepulsionToTarget(rb.pos, rb.vel);
       }
@@ -2569,10 +2654,10 @@
       setTimeout(() => dashBtn.classList.remove("active"), 180);
 
       const dir = getSteerDirectionVector();
-      const pushPower = 23.0;
+      const pushPower = 20.5;
       ballVel.x = dir.x * pushPower;
       ballVel.z = dir.z * pushPower;
-      ballVel.y += 3.8;
+      ballVel.y += 2.2;
 
       spawnSparks(ballPos.clone(), 12);
     }
@@ -2591,10 +2676,18 @@
       if (!currentRoomInfo) {
         hudRoomName.textContent = TRANSLATIONS[currentLang].soloMode;
       }
+      isOnlineMatchActive = Boolean(currentRoomInfo || isSocketConnected);
+      botBall.group.visible = !isOnlineMatchActive;
       resetMatchState();
       startScreen.classList.add("hidden");
       sfx.startGameAmbience();
     });
+
+    // جاذبية وكتلة حديدية ثقيلة للكرات
+    const IRON_GRAVITY = 42.0;
+    const IRON_SLOPE_PULL = 24.5;
+    const IRON_ACCEL = 23.0;
+    const IRON_DAMPING_BASE = 0.34;
 
     let prevTime = performance.now();
     let netAccum = 0;
@@ -2614,11 +2707,11 @@
         const sepVel = relVel.dot(normal);
         if (sepVel < 0) {
           sfx.playCollision();
-          const impulse = -(1 + 0.78) * sepVel * 0.5 * impulseScale;
-          velA.addScaledVector(normal, Math.max(impulse, 5.8 * impulseScale));
-          velB.addScaledVector(normal, -Math.max(impulse, 5.8 * impulseScale));
+          const impulse = -(1 + 0.65) * sepVel * 0.5 * impulseScale;
+          velA.addScaledVector(normal, Math.max(impulse, 6.2 * impulseScale));
+          velB.addScaledVector(normal, -Math.max(impulse, 6.2 * impulseScale));
           const mid = posA.clone().add(posB).multiplyScalar(0.5);
-          spawnSparks(mid, 12);
+          spawnSparks(mid, 14);
         }
       }
     }
@@ -2627,6 +2720,16 @@
       requestAnimationFrame(animate);
       const dt = Math.min((now - prevTime) / 1000, 0.05);
       prevTime = now;
+
+      for (const sp of rimArcSparks) {
+        sp.angle += sp.speed * dt;
+        const r = BOWL_RADIUS + 0.1 + sp.radialJitter * Math.sin(now * 0.006 + sp.angle);
+        sp.mesh.position.set(
+          Math.cos(sp.angle) * r,
+          BOWL_DEPTH + sp.yOffset + Math.sin(now * 0.008 + sp.angle * 2) * 0.25,
+          Math.sin(sp.angle) * r
+        );
+      }
 
       if (bannerTimer > 0) {
         bannerTimer -= dt;
@@ -2663,7 +2766,7 @@
         const p = 1 - hammerSwingTimer / 0.45;
         hammerGroup.position.set(
           hammerTargetPos.x,
-          hammerTargetPos.y + (1 - p) * 3.5,
+          hammerTargetPos.y + (1 - p) * 3.8,
           hammerTargetPos.z
         );
         hammerGroup.rotation.z = THREE.MathUtils.lerp(1.1, -0.35, Math.min(1, p * 1.4));
@@ -2681,7 +2784,7 @@
 
       if (!isMatchOver && startScreen.classList.contains("hidden")) {
         const anyOwned = Object.values(ownedButtons).some((b) => b.active);
-        if (!arenaPickup && !anyOwned && !botState.heldPowerup) {
+        if (!arenaPickup && !anyOwned && (isOnlineMatchActive || !botState.heldPowerup)) {
           pickupSpawnTimer -= dt;
           if (pickupSpawnTimer <= 0) {
             spawnRandomArenaPickup();
@@ -2691,23 +2794,22 @@
           arenaPickup.mesh.rotation.y += dt * 2.2;
           arenaPickup.mesh.position.y =
             getBowlSurfaceHeight(arenaPickup.pos.x, arenaPickup.pos.z) +
-            0.95 +
+            1.15 +
             Math.sin(now * 0.005) * 0.16;
 
           const playerPickupDist = Math.hypot(
             ballPos.x - arenaPickup.pos.x,
             ballPos.z - arenaPickup.pos.z
           );
-          const botPickupDist = Math.hypot(
-            botState.pos.x - arenaPickup.pos.x,
-            botState.pos.z - arenaPickup.pos.z
-          );
+          const botPickupDist = !isOnlineMatchActive
+            ? Math.hypot(botState.pos.x - arenaPickup.pos.x, botState.pos.z - arenaPickup.pos.z)
+            : Infinity;
 
           if (playerPickupDist <= BALL_RADIUS + 1.15) {
             const grabbedType = arenaPickup.type;
             clearArenaPickupMesh();
             grantOneTimeButton(grabbedType);
-          } else if (botPickupDist <= BALL_RADIUS + 1.15 && !botState.heldPowerup) {
+          } else if (!isOnlineMatchActive && botPickupDist <= BALL_RADIUS + 1.15 && !botState.heldPowerup) {
             sfx.playPickup();
             botState.heldPowerup = arenaPickup.type;
             botState.powerupCooldown = 1.2;
@@ -2740,23 +2842,19 @@
 
       if (!isMatchOver && startScreen.classList.contains("hidden")) {
         const slope = getBowlSlopeVector(ballPos.x, ballPos.z);
-        const accelPower = 26.5;
-        const slopeGravity = 16.5;
-        const ballGravity = 28.5;
+        const centerPullX = -ballPos.x * 0.35;
+        const centerPullZ = -ballPos.z * 0.35;
 
-        const centerPullX = -ballPos.x * 0.25;
-        const centerPullZ = -ballPos.z * 0.25;
-
-        ballVel.x += (inputX * accelPower - slope.x * slopeGravity + centerPullX) * dt;
-        ballVel.z += (inputZ * accelPower - slope.y * slopeGravity + centerPullZ) * dt;
-        ballVel.y -= ballGravity * dt;
+        ballVel.x += (inputX * IRON_ACCEL - slope.x * IRON_SLOPE_PULL + centerPullX) * dt;
+        ballVel.z += (inputZ * IRON_ACCEL - slope.y * IRON_SLOPE_PULL + centerPullZ) * dt;
+        ballVel.y -= IRON_GRAVITY * dt;
 
         if (playerStunned) {
-          ballVel.x *= 0.2;
-          ballVel.z *= 0.2;
+          ballVel.x *= 0.12;
+          ballVel.z *= 0.12;
         }
 
-        const damping = Math.pow(0.45, dt);
+        const damping = Math.pow(IRON_DAMPING_BASE, dt);
         ballVel.x *= damping;
         ballVel.z *= damping;
 
@@ -2785,53 +2883,80 @@
 
       playerBall.group.position.copy(ballPos);
 
+      const pSpeed = Math.hypot(ballVel.x, ballVel.z);
+      if (pSpeed > 5.5) {
+        const dirAngle = Math.atan2(-ballVel.x, -ballVel.z);
+        playerTrailMesh.position.set(
+          ballPos.x - (ballVel.x / pSpeed) * 1.65,
+          ballPos.y,
+          ballPos.z - (ballVel.z / pSpeed) * 1.65
+        );
+        playerTrailMesh.rotation.set(Math.PI / 2, 0, -dirAngle);
+        playerTrailMesh.material.opacity = Math.min(0.55, (pSpeed - 5.5) / 26);
+      } else {
+        playerTrailMesh.material.opacity = 0;
+      }
+
       const groundAtBallY = getBowlSurfaceHeight(ballPos.x, ballPos.z) + 0.04;
       forwardGroundGroup.position.set(ballPos.x, groundAtBallY, ballPos.z);
       forwardGroundGroup.rotation.y = wheelHeading;
 
       const enemiesDisabled = enemiesFrozenTimer > 0 || enemiesShockedTimer > 0;
-      botBall.iceShell.material.opacity = enemiesFrozenTimer > 0 ? 0.65 : 0.0;
 
-      if (botState.heldPowerup && !enemiesDisabled) {
-        botState.powerupCooldown -= dt;
-        if (botState.powerupCooldown <= 0) {
-          useBotHeldPowerup();
-        }
-      }
+      if (!isOnlineMatchActive) {
+        botBall.group.visible = true;
+        botBall.iceShell.material.opacity = enemiesFrozenTimer > 0 ? 0.65 : 0.0;
 
-      if (!enemiesDisabled) {
-        botState.aiTimer -= dt;
-        if (botState.aiTimer <= 0) {
-          botState.aiTimer = 0.75 + Math.random() * 1.0;
-          const targetVec = arenaPickup
-            ? new THREE.Vector2(arenaPickup.pos.x - botState.pos.x, arenaPickup.pos.z - botState.pos.z)
-            : new THREE.Vector2(ballPos.x - botState.pos.x, ballPos.z - botState.pos.z);
-          if (targetVec.length() > 0.1) {
-            targetVec.normalize();
-            botState.aiDir.copy(targetVec);
+        if (botState.heldPowerup && !enemiesDisabled) {
+          botState.powerupCooldown -= dt;
+          if (botState.powerupCooldown <= 0) {
+            useBotHeldPowerup();
           }
         }
-        const botSlope = getBowlSlopeVector(botState.pos.x, botState.pos.z);
-        botState.vel.x += (botState.aiDir.x * 17.5 - botSlope.x * 16.5 - botState.pos.x * 0.25) * dt;
-        botState.vel.z += (botState.aiDir.y * 17.5 - botSlope.y * 16.5 - botState.pos.z * 0.25) * dt;
-        botState.vel.y -= 28.5 * dt;
-        botState.vel.x *= Math.pow(0.45, dt);
-        botState.vel.z *= Math.pow(0.45, dt);
-        botState.pos.addScaledVector(botState.vel, dt);
+
+        if (!enemiesDisabled) {
+          botState.aiTimer -= dt;
+          if (botState.aiTimer <= 0) {
+            botState.aiTimer = 0.75 + Math.random() * 1.0;
+            const targetVec = arenaPickup
+              ? new THREE.Vector2(arenaPickup.pos.x - botState.pos.x, arenaPickup.pos.z - botState.pos.z)
+              : new THREE.Vector2(ballPos.x - botState.pos.x, ballPos.z - botState.pos.z);
+            if (targetVec.length() > 0.1) {
+              targetVec.normalize();
+              botState.aiDir.copy(targetVec);
+            }
+          }
+          const botSlope = getBowlSlopeVector(botState.pos.x, botState.pos.z);
+          botState.vel.x += (botState.aiDir.x * 16.5 - botSlope.x * IRON_SLOPE_PULL - botState.pos.x * 0.35) * dt;
+          botState.vel.z += (botState.aiDir.y * 16.5 - botSlope.y * IRON_SLOPE_PULL - botState.pos.z * 0.35) * dt;
+          botState.vel.y -= IRON_GRAVITY * dt;
+          botState.vel.x *= Math.pow(IRON_DAMPING_BASE, dt);
+          botState.vel.z *= Math.pow(IRON_DAMPING_BASE, dt);
+          botState.pos.addScaledVector(botState.vel, dt);
+        } else {
+          botState.vel.set(0, 0, 0);
+        }
+
+        const botR = Math.hypot(botState.pos.x, botState.pos.z);
+        const botFloor = getBowlSurfaceHeight(botState.pos.x, botState.pos.z) + BALL_RADIUS;
+        if (botR <= BOWL_RADIUS + 0.45 && botState.pos.y <= botFloor) {
+          botState.pos.y = botFloor;
+          if (botState.vel.y < 0) botState.vel.y = 0;
+        }
+        botBall.group.position.copy(botState.pos);
+
+        if (!isMatchOver && invulnTimer <= 0) {
+          resolveBallToBallCollision(ballPos, ballVel, botState.pos, botState.vel, 1.2);
+        }
+
+        if (Math.hypot(botState.pos.x, botState.pos.z) > BOWL_RADIUS + 1.7 || botState.pos.y < -7.4) {
+          showBanner(TRANSLATIONS[currentLang].knockedOut);
+          botState.pos.set((Math.random() - 0.5) * 6, BALL_RADIUS + 1.0, (Math.random() - 0.5) * 6);
+          botState.vel.set(0, 0, 0);
+          botState.heldPowerup = null;
+        }
       } else {
-        botState.vel.set(0, 0, 0);
-      }
-
-      const botR = Math.hypot(botState.pos.x, botState.pos.z);
-      const botFloor = getBowlSurfaceHeight(botState.pos.x, botState.pos.z) + BALL_RADIUS;
-      if (botR <= BOWL_RADIUS + 0.45 && botState.pos.y <= botFloor) {
-        botState.pos.y = botFloor;
-        if (botState.vel.y < 0) botState.vel.y = 0;
-      }
-      botBall.group.position.copy(botState.pos);
-
-      if (!isMatchOver && invulnTimer <= 0) {
-        resolveBallToBallCollision(ballPos, ballVel, botState.pos, botState.vel, 1.2);
+        botBall.group.visible = false;
       }
 
       for (const [, rb] of remoteBalls) {
@@ -2852,22 +2977,15 @@
         }
       }
 
-      if (Math.hypot(botState.pos.x, botState.pos.z) > BOWL_RADIUS + 1.7 || botState.pos.y < -7.4) {
-        showBanner(TRANSLATIONS[currentLang].knockedOut);
-        botState.pos.set((Math.random() - 0.5) * 6, BALL_RADIUS + 0.6, (Math.random() - 0.5) * 6);
-        botState.vel.set(0, 0, 0);
-        botState.heldPowerup = null;
-      }
-
       updateSparks(dt);
 
       camDesired.set(
         ballPos.x * 0.48,
-        Math.max(17.5, ballPos.y + 17.0),
-        ballPos.z * 0.48 + 26.5
+        Math.max(18.0, ballPos.y + 17.5),
+        ballPos.z * 0.48 + 27.0
       );
       camera.position.lerp(camDesired, Math.min(1, dt * 6.5));
-      camera.lookAt(ballPos.x * 0.35, 1.3, ballPos.z * 0.35);
+      camera.lookAt(ballPos.x * 0.35, 1.5, ballPos.z * 0.35);
 
       if (isSocketConnected && startScreen.classList.contains("hidden")) {
         netAccum += dt;
