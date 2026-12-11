@@ -1,7 +1,6 @@
 {
-  "name": "generals-zh-lobby-server",
+  "name": "generals-zh-server",
   "version": "1.0.0",
-  "description": "Private 1v1 and 2v2 room server for Generals Zero Hour HTML5",
   "main": "server.js",
   "scripts": {
     "start": "node server.js"

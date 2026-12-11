@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Generals Zero Hour - Lobby & Bot Arena</title>
+<title>Generals Zero Hour - Dark Soil & Multiplayer Lobby</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
   html, body { width: 100%; height: 100%; overflow: hidden; background: #2b1d12; font-family: 'Segoe UI', Tahoma, sans-serif; color: #f8fafc; }
@@ -19,25 +19,26 @@
     position: relative;
     background: linear-gradient(165deg, rgba(18, 25, 38, 0.95) 0%, rgba(10, 15, 24, 0.99) 100%);
     border: 1px solid rgba(56, 189, 248, 0.38);
-    box-shadow: inset 0 1px 0 rgba(148, 163, 184, 0.22), 0 10px 28px rgba(0, 0, 0, 0.78);
+    box-shadow:
+      inset 0 1px 0 rgba(148, 163, 184, 0.22),
+      0 8px 24px rgba(0, 0, 0, 0.72);
     backdrop-filter: blur(8px);
   }
 
-  /* قوائم البداية والغرف والنتيجة */
   .screen-overlay {
     position: fixed; inset: 0;
-    background: radial-gradient(circle at center, rgba(35, 22, 12, 0.78) 0%, rgba(9, 13, 22, 0.94) 100%);
+    background: radial-gradient(circle at center, rgba(35, 22, 12, 0.72) 0%, rgba(9, 13, 22, 0.92) 100%);
     display: flex; align-items: center; justify-content: center;
-    padding: 16px; z-index: 90;
+    padding: 16px; z-index: 95;
   }
   .screen-overlay.hidden { display: none; }
 
   .menu-card {
-    width: 100%; max-width: 640px; max-height: 92vh; overflow-y: auto;
+    width: 100%; max-width: 650px; max-height: 92vh; overflow-y: auto;
     border-radius: 16px; padding: 20px;
     display: flex; flex-direction: column; gap: 14px;
   }
-  .menu-title-row {
+  .menu-header {
     display: flex; justify-content: space-between; align-items: center;
     border-bottom: 1px solid rgba(148, 163, 184, 0.2); padding-bottom: 10px;
   }
@@ -54,14 +55,14 @@
 
   .choice-row { display: flex; flex-wrap: wrap; gap: 8px; }
   .choice-btn {
-    flex: 1; min-width: 84px;
+    flex: 1; min-width: 82px;
     background: rgba(30, 41, 59, 0.88); border: 1px solid rgba(148, 163, 184, 0.4);
     border-radius: 9px; padding: 8px 10px; color: #f8fafc; font-size: 12.5px; font-weight: 600;
     cursor: pointer; transition: all 0.14s ease;
   }
   .choice-btn:hover { border-color: #38bdf8; }
   .choice-btn.selected {
-    background: rgba(2, 132, 199, 0.5); border-color: #38bdf8; color: #e0f2fe;
+    background: rgba(2, 132, 199, 0.52); border-color: #38bdf8; color: #e0f2fe;
     box-shadow: 0 0 12px rgba(56, 189, 248, 0.35);
   }
 
@@ -71,32 +72,19 @@
   }
   .color-swatch.selected { transform: scale(1.15); border-color: #ffffff; box-shadow: 0 0 10px currentColor; }
 
-  .room-list { display: flex; flex-direction: column; gap: 8px; max-height: 250px; overflow-y: auto; }
-  .room-item {
-    display: flex; justify-content: space-between; align-items: center; gap: 10px;
-    background: rgba(15, 23, 42, 0.9); border: 1px solid rgba(148, 163, 184, 0.3);
-    border-radius: 10px; padding: 10px 12px;
-  }
-  .room-meta { display: flex; flex-direction: column; gap: 2px; font-size: 12px; }
-  .room-name { font-weight: 700; color: #f8fafc; font-size: 13.5px; }
-
-  .player-slot {
-    display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;
+  .list-box { display: flex; flex-direction: column; gap: 8px; max-height: 240px; overflow-y: auto; }
+  .list-item {
+    display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;
     background: rgba(15, 23, 42, 0.92); border: 1px solid rgba(148, 163, 184, 0.32);
     border-radius: 10px; padding: 9px 12px; font-size: 12.5px;
   }
-  .badge-pill {
+  .pill {
     padding: 2px 8px; border-radius: 99px; font-size: 11px; font-weight: 700;
     background: rgba(56, 189, 248, 0.18); color: #7dd3fc; border: 1px solid rgba(56, 189, 248, 0.35);
   }
-  .badge-ready {
-    background: rgba(34, 197, 94, 0.2); color: #86efac; border-color: rgba(34, 197, 94, 0.45);
-  }
-  .badge-wait {
-    background: rgba(250, 204, 21, 0.16); color: #fde047; border-color: rgba(250, 204, 21, 0.4);
-  }
+  .pill.ok { background: rgba(34, 197, 94, 0.2); color: #86efac; border-color: rgba(34, 197, 94, 0.45); }
+  .pill.warn { background: rgba(250, 204, 21, 0.16); color: #fde047; border-color: rgba(250, 204, 21, 0.4); }
 
-  /* لوحات القيادة داخل اللعبة */
   #top-hud {
     position: fixed; top: 8px; left: 8px; right: 8px;
     display: none; justify-content: space-between; align-items: center; gap: 8px;
@@ -106,39 +94,49 @@
     border-radius: 10px; padding: 6px 12px; font-size: 12px;
     display: flex; align-items: center; gap: 9px; pointer-events: auto;
   }
-  .cash-val { color: #facc15; font-weight: 700; font-size: 13.5px; }
+  .cash-val { color: #facc15; font-weight: 700; font-size: 13.5px; letter-spacing: 0.4px; }
   .cull-val { color: #38bdf8; font-weight: 700; }
   .fps-val { color: #4ade80; font-weight: 700; }
 
   .modern-btn {
-    background: linear-gradient(180deg, rgba(30, 41, 59, 0.92) 0%, rgba(15, 23, 42, 0.98) 100%);
+    background: linear-gradient(180deg, rgba(30, 41, 59, 0.9) 0%, rgba(15, 23, 42, 0.98) 100%);
     border: 1px solid rgba(148, 163, 184, 0.45); border-radius: 8px;
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 2px 6px rgba(0, 0, 0, 0.5);
-    color: #f8fafc; padding: 6px 11px; font-size: 12.5px; font-weight: 600;
+    color: #f8fafc; padding: 5px 10px; font-size: 12px; font-weight: 600;
     cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 5px;
-    transition: all 0.15s ease;
+    transition: all 0.15s cubic-bezier(0.4, 0, 0.2, 1);
   }
   .modern-btn:hover:not(:disabled) {
     border-color: #38bdf8;
     background: linear-gradient(180deg, rgba(14, 116, 144, 0.45) 0%, rgba(15, 23, 42, 0.98) 100%);
+    box-shadow: 0 0 12px rgba(56, 189, 248, 0.35);
+    transform: translateY(-1px);
   }
-  .modern-btn.primary-btn {
-    background: linear-gradient(180deg, rgba(2, 132, 199, 0.85) 0%, rgba(3, 105, 161, 0.98) 100%);
-    border-color: #38bdf8;
-  }
-  .modern-btn.success-btn {
-    background: linear-gradient(180deg, rgba(22, 163, 74, 0.85) 0%, rgba(21, 128, 61, 0.98) 100%);
-    border-color: #4ade80;
-  }
-  .modern-btn.danger-btn {
-    background: linear-gradient(180deg, rgba(220, 38, 38, 0.8) 0%, rgba(153, 27, 27, 0.98) 100%);
-    border-color: #f87171;
-  }
+  .modern-btn.primary { background: linear-gradient(180deg, rgba(2, 132, 199, 0.85) 0%, rgba(3, 105, 161, 0.98) 100%); border-color: #38bdf8; }
+  .modern-btn.success { background: linear-gradient(180deg, rgba(22, 163, 74, 0.85) 0%, rgba(21, 128, 61, 0.98) 100%); border-color: #4ade80; }
+  .modern-btn.danger { background: linear-gradient(180deg, rgba(220, 38, 38, 0.82) 0%, rgba(153, 27, 27, 0.98) 100%); border-color: #f87171; }
   .modern-btn.active {
     background: linear-gradient(180deg, rgba(2, 132, 199, 0.55) 0%, rgba(12, 74, 110, 0.9) 100%);
     border-color: #38bdf8; color: #e0f2fe;
   }
-  .modern-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+  .modern-btn:disabled { opacity: 0.32; cursor: not-allowed; }
+
+  #coalition-menu {
+    position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
+    width: 292px; border-radius: 14px; padding: 12px; display: none;
+    flex-direction: row; justify-content: space-between; gap: 10px; z-index: 40;
+  }
+  .coalition-card {
+    flex: 1; height: 86px; border-radius: 10px;
+    background: linear-gradient(180deg, rgba(30, 41, 59, 0.9) 0%, rgba(15, 23, 42, 0.98) 100%);
+    border: 1px solid rgba(148, 163, 184, 0.45);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.14), 0 4px 12px rgba(0,0,0,0.55);
+    color: #f8fafc; cursor: pointer; display: flex; flex-direction: column;
+    align-items: center; justify-content: space-between; padding: 7px 5px;
+  }
+  .coalition-card:disabled { opacity: 0.32; cursor: not-allowed; }
+  .coalition-card.selected-coalition { border-color: #4ade80; }
+  .coalition-stars-req { font-size: 10.5px; color: #facc15; letter-spacing: 1px; }
 
   #selection-box {
     position: fixed; border: 1.5px solid #38bdf8; background: rgba(56, 189, 248, 0.14);
@@ -146,20 +144,39 @@
   }
 
   #zh-dock {
-    position: fixed; bottom: 0; left: 0; right: 0; height: 146px;
+    position: fixed; bottom: 0; left: 0; right: 0; height: 152px;
     display: none; align-items: stretch; justify-content: space-between;
     padding: 6px 8px; gap: 8px; z-index: 25;
   }
+
   #left-panel {
     position: relative; display: flex; align-items: center; gap: 7px;
     border-radius: 12px; padding: 6px 8px;
   }
+  #radar-beacon-wrap { position: relative; display: flex; flex-direction: column; align-items: center; gap: 3px; }
+  #mini-generals-light {
+    width: 116px; height: 9px; display: flex; align-items: center; justify-content: center;
+    background: rgba(15, 23, 42, 0.85); border: 1px solid rgba(56, 189, 248, 0.35); border-radius: 99px;
+  }
+  .generals-led {
+    width: 18px; height: 4px; border-radius: 99px; background: #38bdf8; box-shadow: 0 0 6px #38bdf8;
+  }
+  #mini-generals-light.alert .generals-led { background: #ef4444; box-shadow: 0 0 9px #ef4444; }
+  #minimap-stars-row {
+    width: 116px; height: 21px; display: flex; align-items: center; justify-content: center; gap: 7px;
+    background: rgba(15, 23, 42, 0.9); border: 1px solid rgba(148, 163, 184, 0.4); border-radius: 7px; cursor: pointer;
+  }
+  .star-btn {
+    width: 18px; height: 18px; border: none; background: transparent; color: #64748b;
+    font-size: 14px; line-height: 1; cursor: pointer;
+  }
+  .star-btn.unlocked { color: #facc15; text-shadow: 0 0 8px rgba(250, 204, 21, 0.9); }
   #minimap {
-    width: 116px; height: 108px; background: #1c140d;
+    width: 116px; height: 94px; background: #1c140d;
     border: 1px solid rgba(56, 189, 248, 0.45); border-radius: 8px; cursor: crosshair;
   }
   #power-bar-wrap {
-    width: 11px; height: 108px; background: #0b1120;
+    width: 11px; height: 128px; background: #0b1120;
     border: 1px solid rgba(148, 163, 184, 0.4); border-radius: 99px;
     display: flex; flex-direction: column; justify-content: flex-end; overflow: hidden; padding: 1px;
   }
@@ -174,55 +191,64 @@
     display: flex; justify-content: space-between; align-items: center;
     border-bottom: 1px solid rgba(148, 163, 184, 0.18); padding-bottom: 4px; gap: 8px;
   }
-  .unit-badge-wrap { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; }
+  .unit-badge-wrap { display: flex; align-items: center; gap: 6px; }
   #unit-hp-bar {
     flex: 1; max-width: 115px; height: 7px; background: #0f172a;
     border: 1px solid rgba(148, 163, 184, 0.4); border-radius: 99px; overflow: hidden;
   }
   #unit-hp-fill { height: 100%; width: 100%; background: linear-gradient(90deg, #22c55e, #4ade80); border-radius: 99px; }
-  #queue-area { display: flex; align-items: center; gap: 5px; min-height: 32px; }
+  #queue-area { display: flex; align-items: center; gap: 5px; min-height: 36px; }
   .queue-slot {
-    padding: 2px 6px; min-width: 48px; height: 30px; background: rgba(15, 23, 42, 0.9);
+    padding: 2px 6px; min-width: 48px; height: 34px; background: rgba(15, 23, 42, 0.9);
     border: 1px solid rgba(56, 189, 248, 0.45); border-radius: 8px;
-    display: flex; align-items: center; justify-content: center; position: relative; overflow: hidden; font-size: 11px;
+    display: flex; align-items: center; justify-content: center; position: relative; overflow: hidden;
   }
   .queue-progress { position: absolute; bottom: 0; left: 0; right: 0; height: 0%; background: rgba(56, 189, 248, 0.28); }
+  #build-status-bar {
+    width: 100%; height: 11px; background: #0f172a; border: 1px solid rgba(56, 189, 248, 0.45);
+    border-radius: 99px; overflow: hidden; position: relative; display: none;
+  }
+  #build-status-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #0284c7, #38bdf8); }
   #quick-actions { display: flex; gap: 6px; flex-wrap: wrap; }
 
   #right-panel {
     position: relative; display: grid;
-    grid-template-columns: repeat(4, 78px); grid-template-rows: repeat(2, 62px);
+    grid-template-columns: repeat(4, 78px); grid-template-rows: repeat(2, 65px);
     gap: 5px; border-radius: 12px; padding: 6px 8px;
   }
   .modern-cmd-card {
     background: linear-gradient(180deg, rgba(30, 41, 59, 0.88) 0%, rgba(11, 17, 30, 0.98) 100%);
-    border: 1px solid rgba(148, 163, 184, 0.36); border-radius: 9px; color: #f8fafc;
-    cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: space-between;
-    padding: 5px; transition: all 0.14s ease; font-size: 11px; font-weight: 700;
+    border: 1px solid rgba(148, 163, 184, 0.36); border-radius: 9px;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 3px 8px rgba(0, 0, 0, 0.45);
+    color: #f8fafc; cursor: pointer; display: flex; flex-direction: column;
+    align-items: center; justify-content: space-between; padding: 4px 5px; position: relative; overflow: hidden;
   }
-  .modern-cmd-card:hover:not(:disabled) { border-color: #38bdf8; }
   .modern-cmd-card:disabled { opacity: 0.3; cursor: not-allowed; }
   .modern-cmd-card.selected-build { border-color: #facc15; }
+  .emblem-svg { width: 38px; height: 27px; display: block; }
+  .mini-svg { width: 22px; height: 16px; display: block; }
   .cmd-meta-row {
     width: 100%; display: flex; justify-content: space-between; align-items: center;
-    font-size: 9.5px; padding-top: 2px; border-top: 1px solid rgba(148, 163, 184, 0.14);
+    font-size: 9px; line-height: 1; padding-top: 2px; border-top: 1px solid rgba(148, 163, 184, 0.14);
   }
-  .cmd-count { color: #38bdf8; }
-  .cmd-cost { color: #facc15; }
+  .cmd-count { color: #38bdf8; font-weight: 700; }
+  .cmd-cost { color: #facc15; font-weight: 700; }
 
   #placement-banner {
     position: fixed; top: 46px; left: 50%; transform: translateX(-50%);
-    border-radius: 99px; padding: 6px 16px; display: none; align-items: center; gap: 10px;
-    z-index: 30; font-size: 12.5px;
+    border-radius: 99px; padding: 5px 15px; display: none; align-items: center; gap: 8px; z-index: 30;
   }
 
   @media (max-width: 768px) {
-    #zh-dock { height: 128px; padding: 4px; gap: 4px; }
-    #minimap { width: 92px; height: 96px; }
-    #power-bar-wrap { width: 9px; height: 96px; }
-    #right-panel {
-      grid-template-columns: repeat(4, 62px); grid-template-rows: repeat(2, 54px); gap: 3.5px;
-    }
+    #zh-dock { height: 132px; padding: 4px; gap: 4px; }
+    #coalition-menu { width: 238px; padding: 8px; gap: 6px; }
+    #minimap { width: 92px; height: 72px; }
+    #minimap-stars-row { width: 92px; height: 18px; }
+    #mini-generals-light { width: 92px; height: 7px; }
+    #power-bar-wrap { width: 9px; height: 102px; }
+    #right-panel { grid-template-columns: repeat(4, 61px); grid-template-rows: repeat(2, 56px); gap: 3.5px; }
+    .emblem-svg { width: 31px; height: 22px; }
+    .cmd-count, .cmd-cost { font-size: 7.5px; }
     #center-panel { min-width: 112px; padding: 5px; }
   }
 </style>
@@ -233,59 +259,59 @@
   <p>تعذر تحميل محرك 3D (Three.js).</p>
 </div>
 
-<!-- 1. القائمة الرئيسية -->
+<!-- القائمة الرئيسية -->
 <div id="screen-main" class="screen-overlay">
   <div class="menu-card tactical-panel">
-    <div class="menu-title-row">
+    <div class="menu-header">
       <div>
-        <div class="menu-title">القيادة العامة - غرفة العمليات</div>
-        <div class="menu-sub">اختر نمط اللعب: أونلاين مع اللاعبين أو معركة ضد البوت</div>
+        <div class="menu-title">القيادة العامة - قائمة البدء</div>
+        <div class="menu-sub">إنشاء سيرفر خاص، الانضمام للاعبين، أو اللعب ضد البوت</div>
       </div>
-      <span class="badge-pill" id="net-status">جاري الاتصال...</span>
+      <span id="conn-badge" class="pill warn">جاري الاتصال...</span>
     </div>
 
     <div class="field-group">
-      <label class="field-label">اسم القائد</label>
-      <input id="inp-player-name" class="text-input" type="text" maxlength="18" value="قائد 1" placeholder="أدخل اسمك">
+      <label class="field-label">اسم اللاعب</label>
+      <input id="inp-player-name" class="text-input" type="text" maxlength="18" value="قائد 1">
     </div>
 
-    <div class="choice-row" style="margin-top: 4px;">
-      <button class="modern-btn primary-btn" style="flex:1; padding:12px;" id="go-create-room">إنشاء سيرفر خاص</button>
-      <button class="modern-btn success-btn" style="flex:1; padding:12px;" id="go-browse-rooms">السيرفرات المتاحة</button>
-      <button class="modern-btn" style="flex:1; padding:12px;" id="go-bot-setup">لعب ضد بوت (أوفلاين)</button>
+    <div class="choice-row">
+      <button class="modern-btn primary" style="flex:1; padding:12px;" id="open-create-server">إنشاء سيرفر</button>
+      <button class="modern-btn success" style="flex:1; padding:12px;" id="open-join-servers">سيرفرات اللاعبين</button>
+      <button class="modern-btn" style="flex:1; padding:12px;" id="open-bot-mode">لعب ضد بوت</button>
     </div>
   </div>
 </div>
 
-<!-- 2. صفحة إنشاء سيرفر أونلاين -->
-<div id="screen-create-room" class="screen-overlay hidden">
+<!-- صفحة إنشاء سيرفر -->
+<div id="screen-create" class="screen-overlay hidden">
   <div class="menu-card tactical-panel">
-    <div class="menu-title-row">
+    <div class="menu-header">
       <div class="menu-title">إنشاء سيرفر جديد</div>
       <button class="modern-btn" data-back="screen-main">رجوع</button>
     </div>
 
     <div class="field-group">
       <label class="field-label">اسم السيرفر</label>
-      <input id="inp-room-name" class="text-input" type="text" maxlength="24" value="معركة النخبة">
+      <input id="inp-server-name" class="text-input" type="text" maxlength="24" value="غرفة العمليات">
     </div>
 
     <div class="field-group">
-      <label class="field-label">عدد اللاعبين والنظام</label>
-      <div class="choice-row" id="create-mode-row">
-        <button class="choice-btn selected" data-mode="1v1">1 ضد 1 (لاعبان)</button>
-        <button class="choice-btn" data-mode="2v2">2 ضد 2 (4 لاعبين)</button>
+      <label class="field-label">عدد اللاعبين</label>
+      <div class="choice-row" id="srv-mode-row">
+        <button class="choice-btn selected" data-mode="1v1">1 ضد 1</button>
+        <button class="choice-btn" data-mode="2v2">2 ضد 2</button>
       </div>
     </div>
 
     <div class="field-group">
       <label class="field-label">اختر لونك</label>
-      <div class="choice-row" id="create-color-row"></div>
+      <div class="choice-row" id="srv-color-row"></div>
     </div>
 
     <div class="field-group">
-      <label class="field-label">رقم الفريق (نفس الرقم = حلفاء، رقم مختلف أو فريد = ضد بعض)</label>
-      <div class="choice-row" id="create-team-row">
+      <label class="field-label">رقم الفريق (نفس الرقم = حلفاء، رقم مختلف = ضد بعض)</label>
+      <div class="choice-row" id="srv-team-row">
         <button class="choice-btn selected" data-team="1">فريق 1</button>
         <button class="choice-btn" data-team="2">فريق 2</button>
         <button class="choice-btn" data-team="3">فريق 3</button>
@@ -294,59 +320,59 @@
     </div>
 
     <div class="field-group">
-      <label class="field-label">نوع الدخول (عام بدون رمز أو رمز من 4 أرقام)</label>
+      <label class="field-label">الدخول إلى السيرفر</label>
       <div class="choice-row">
-        <button class="choice-btn selected" id="mode-public-btn">عام (بدون رمز)</button>
-        <button class="choice-btn" id="mode-pin-btn">برمز 4 أرقام</button>
+        <button class="choice-btn selected" id="btn-access-open">عام (بدون رمز)</button>
+        <button class="choice-btn" id="btn-access-pin">رمز من 4 أرقام</button>
       </div>
-      <input id="inp-create-pin" class="text-input" type="text" inputmode="numeric" maxlength="4" placeholder="أدخل رمزاً من 4 أرقام (مثال: 1234)" style="display:none; margin-top:6px;">
+      <input id="inp-create-pin" class="text-input" type="text" inputmode="numeric" maxlength="4" placeholder="أدخل 4 أرقام (مثال: 2026)" style="display:none; margin-top:6px;">
     </div>
 
-    <div id="create-err" style="color:#f87171; font-size:12.5px;"></div>
-    <button class="modern-btn success-btn" style="padding:11px;" id="btn-do-create-room">إنشاء ودخول غرفة الانتظار</button>
+    <div id="err-create" style="color:#f87171; font-size:12.5px;"></div>
+    <button class="modern-btn success" style="padding:11px;" id="btn-submit-create">إنشاء السيرفر</button>
   </div>
 </div>
 
-<!-- 3. صفحة السيرفرات المتاحة للانضمام -->
-<div id="screen-browse-rooms" class="screen-overlay hidden">
+<!-- صفحة السيرفرات المتاحة للاعبين -->
+<div id="screen-servers" class="screen-overlay hidden">
   <div class="menu-card tactical-panel">
-    <div class="menu-title-row">
-      <div class="menu-title">السيرفرات النشطة للانضمام</div>
+    <div class="menu-header">
+      <div class="menu-title">سيرفرات اللاعبين للانضمام</div>
       <div style="display:flex; gap:6px;">
-        <button class="modern-btn" id="btn-refresh-rooms">تحديث</button>
+        <button class="modern-btn" id="btn-reload-servers">تحديث</button>
         <button class="modern-btn" data-back="screen-main">رجوع</button>
       </div>
     </div>
 
     <div class="field-group">
-      <label class="field-label">رمز الدخول (فقط إذا كان السيرفر مقفلاً بـ 4 أرقام)</label>
+      <label class="field-label">رمز الدخول (إذا كان السيرفر محمياً بـ 4 أرقام)</label>
       <input id="inp-join-pin" class="text-input" type="text" inputmode="numeric" maxlength="4" placeholder="رمز من 4 أرقام">
     </div>
 
-    <div id="browse-err" style="color:#f87171; font-size:12.5px;"></div>
-    <div id="rooms-list-container" class="room-list"></div>
+    <div id="err-servers" style="color:#f87171; font-size:12.5px;"></div>
+    <div id="servers-list" class="list-box"></div>
   </div>
 </div>
 
-<!-- 4. غرفة الانتظار قبل بدء المباراة المشتركة -->
+<!-- غرفة الانتظار والبدء المشترك -->
 <div id="screen-lobby" class="screen-overlay hidden">
   <div class="menu-card tactical-panel">
-    <div class="menu-title-row">
+    <div class="menu-header">
       <div>
-        <div class="menu-title" id="lobby-title">غرفة الانتظار</div>
-        <div class="menu-sub" id="lobby-meta">النمط: 1v1</div>
+        <div class="menu-title" id="lobby-room-title">غرفة الانتظار</div>
+        <div class="menu-sub" id="lobby-room-sub">النظام: 1v1</div>
       </div>
-      <button class="modern-btn danger-btn" id="btn-leave-room">مغادرة السيرفر</button>
+      <button class="modern-btn danger" id="btn-exit-lobby">مغادرة</button>
     </div>
 
     <div class="field-group">
-      <label class="field-label">تغيير لونك</label>
-      <div class="choice-row" id="lobby-color-row"></div>
+      <label class="field-label">اختر لونك</label>
+      <div class="choice-row" id="lobby-colors"></div>
     </div>
 
     <div class="field-group">
-      <label class="field-label">تغيير رقم فريقك (حلفاء عند تطابق الرقم)</label>
-      <div class="choice-row" id="lobby-team-row">
+      <label class="field-label">اختر رقم فريقك (حلفاء عند تشابه الرقم)</label>
+      <div class="choice-row" id="lobby-teams">
         <button class="choice-btn" data-team="1">فريق 1</button>
         <button class="choice-btn" data-team="2">فريق 2</button>
         <button class="choice-btn" data-team="3">فريق 3</button>
@@ -356,28 +382,28 @@
 
     <div class="field-group">
       <label class="field-label">اللاعبون داخل السيرفر</label>
-      <div id="lobby-players-list" class="room-list"></div>
+      <div id="lobby-players" class="list-box"></div>
     </div>
 
-    <div id="lobby-err" style="color:#f87171; font-size:12.5px;"></div>
+    <div id="err-lobby" style="color:#f87171; font-size:12.5px;"></div>
 
     <div class="choice-row">
-      <button class="modern-btn" id="btn-toggle-ready">مستعد</button>
-      <button class="modern-btn success-btn" id="btn-host-start" style="display:none;">بدء المعركة للجميع</button>
+      <button class="modern-btn" id="btn-ready-toggle">مستعد</button>
+      <button class="modern-btn success" id="btn-start-shared" style="display:none;">بدء المعركة للجميع</button>
     </div>
   </div>
 </div>
 
-<!-- 5. صفحة إعداد معركة ضد بوت (أوفلاين) -->
-<div id="screen-bot-setup" class="screen-overlay hidden">
+<!-- صفحة لعب ضد بوت (أوفلاين) -->
+<div id="screen-bot" class="screen-overlay hidden">
   <div class="menu-card tactical-panel">
-    <div class="menu-title-row">
-      <div class="menu-title">معركة ضد البوت (بدون إنترنت)</div>
+    <div class="menu-header">
+      <div class="menu-title">إنشاء معركة ضد بوت (أوفلاين)</div>
       <button class="modern-btn" data-back="screen-main">رجوع</button>
     </div>
 
     <div class="field-group">
-      <label class="field-label">نظام المعركة</label>
+      <label class="field-label">عدد اللاعبين</label>
       <div class="choice-row" id="bot-mode-row">
         <button class="choice-btn selected" data-mode="1v1">1 ضد 1</button>
         <button class="choice-btn" data-mode="2v2">2 ضد 2</button>
@@ -395,42 +421,92 @@
         <button class="choice-btn selected" data-team="1">فريق 1</button>
         <button class="choice-btn" data-team="2">فريق 2</button>
         <button class="choice-btn" data-team="3">فريق 3</button>
+        <button class="choice-btn" data-team="4">فريق 4</button>
       </div>
     </div>
 
-    <button class="modern-btn success-btn" style="padding:11px;" id="btn-start-bot-match">بدء المعركة ضد البوت</button>
+    <button class="modern-btn success" style="padding:11px;" id="btn-launch-bot">بدء المعركة</button>
   </div>
 </div>
 
-<!-- 6. شاشة الفوز أو الخسارة -->
-<div id="screen-endgame" class="screen-overlay hidden">
-  <div class="menu-card tactical-panel" style="max-width:440px; text-align:center;">
-    <div class="menu-title" id="endgame-title" style="font-size:24px;">انتهت المعركة</div>
-    <div class="menu-sub" id="endgame-reason">تم تدمير مقر القيادة</div>
+<!-- قائمة الفوز أو الخسارة -->
+<div id="screen-end" class="screen-overlay hidden">
+  <div class="menu-card tactical-panel" style="max-width:430px; text-align:center;">
+    <div class="menu-title" id="end-heading" style="font-size:24px;">انتهت المعركة</div>
+    <div class="menu-sub" id="end-detail">حالة المعركة</div>
     <div class="choice-row" style="margin-top:8px;">
-      <button class="modern-btn primary-btn" id="btn-spectate-match">مشاهدة المعركة</button>
-      <button class="modern-btn danger-btn" id="btn-exit-to-menu">خروج إلى القائمة</button>
+      <button class="modern-btn primary" id="btn-watch-game">مشاهدة الكيم</button>
+      <button class="modern-btn danger" id="btn-quit-game">خروج</button>
     </div>
   </div>
 </div>
 
-<!-- عناصر واجهة اللعب -->
+<!-- واجهة اللعب الرئيسية -->
 <div id="top-hud">
   <div class="top-box tactical-panel">
-    <span class="cash-val" id="hud-cash">$5000</span>
+    <svg class="mini-svg" viewBox="0 0 24 18" fill="none">
+      <circle cx="12" cy="9" r="7" fill="#facc15" stroke="#fef08a" stroke-width="1.3"/>
+      <path d="M12 5 V13 M9.5 7.5 H14.5" stroke="#0f172a" stroke-width="1.6" stroke-linecap="round"/>
+    </svg>
+    <span class="cash-val" id="hud-cash">5000</span>
+    <svg class="mini-svg" viewBox="0 0 24 18" fill="none">
+      <path d="M13 2 L7 10 H12 L11 16 L17 8 H12 Z" fill="#38bdf8"/>
+    </svg>
     <span id="hud-power">0/0</span>
-    <span id="hud-mode-tag" class="badge-pill">أوفلاين</span>
+    <button class="modern-btn" id="btn-fs" title="ملء الشاشة">
+      <svg class="mini-svg" viewBox="0 0 24 18" fill="none">
+        <path d="M4 7 V3 H9 M15 3 H20 V7 M20 11 V15 H15 M9 15 H4 V11" stroke="#f8fafc" stroke-width="1.8" stroke-linecap="round"/>
+      </svg>
+    </button>
   </div>
   <div class="top-box tactical-panel">
+    <span id="hud-mode-label" class="pill">أوفلاين</span>
+    <svg class="mini-svg" viewBox="0 0 24 18" fill="none">
+      <path d="M2 9 C5 4, 19 4, 22 9 C19 14, 5 14, 2 9 Z" stroke="#38bdf8" stroke-width="1.6"/>
+      <circle cx="12" cy="9" r="3" fill="#38bdf8"/>
+    </svg>
     <span class="cull-val" id="hud-cull">0</span>
     <span class="fps-val" id="hud-fps">60</span>
-    <button class="modern-btn danger-btn" id="btn-hud-exit">خروج</button>
+    <button class="modern-btn danger" id="btn-hud-exit">خروج</button>
   </div>
 </div>
 
+<div id="coalition-menu" class="tactical-panel">
+  <button class="coalition-card" id="act-para">
+    <span class="coalition-stars-req">★</span>
+    <svg class="emblem-svg" viewBox="0 0 48 32" fill="none">
+      <path d="M9 13 C12 4, 36 4, 39 13 Z" fill="#f1f5f9" stroke="#38bdf8" stroke-width="1.5"/>
+      <circle cx="24" cy="25" r="2.6" fill="#4ade80" stroke="#0f172a" stroke-width="1"/>
+    </svg>
+    <span class="cmd-count">×4</span>
+  </button>
+
+  <button class="coalition-card" id="act-armor-drop">
+    <span class="coalition-stars-req">★★</span>
+    <svg class="emblem-svg" viewBox="0 0 48 32" fill="none">
+      <rect x="7" y="19" width="27" height="6.5" rx="2.5" fill="#475569" stroke="#e2e8f0" stroke-width="1.4"/>
+      <rect x="13" y="13" width="14" height="6" rx="2" fill="#e2e8f0" stroke="#38bdf8" stroke-width="1.3"/>
+      <path d="M24 3 V10 M20.5 6.8 L24 10.3 L27.5 6.8" stroke="#4ade80" stroke-width="2" stroke-linecap="round"/>
+    </svg>
+    <span class="cmd-count">×2</span>
+  </button>
+
+  <button class="coalition-card" id="act-barrage">
+    <span class="coalition-stars-req">★★★</span>
+    <svg class="emblem-svg" viewBox="0 0 48 32" fill="none">
+      <path d="M13 4 L17.5 14 M24 3 V14 M35 4 L30.5 14" stroke="#ef4444" stroke-width="2.2" stroke-linecap="round"/>
+      <circle cx="25.5" cy="22" r="5.2" fill="#ef4444"/>
+    </svg>
+    <span class="cmd-count">×6</span>
+  </button>
+</div>
+
 <div id="placement-banner" class="tactical-panel">
-  <span id="placement-text">حدد موقع البناء على الأرض</span>
-  <button class="modern-btn danger-btn" id="btn-cancel-place">إلغاء</button>
+  <svg class="mini-svg" viewBox="0 0 24 18" fill="none">
+    <circle cx="12" cy="9" r="6" stroke="#38bdf8" stroke-width="1.6"/>
+    <circle cx="12" cy="9" r="2" fill="#ef4444"/>
+  </svg>
+  <span id="placement-badge-icon"></span>
 </div>
 
 <div id="selection-box"></div>
@@ -438,21 +514,48 @@
 
 <div id="zh-dock">
   <div id="left-panel" class="tactical-panel">
-    <canvas id="minimap" width="116" height="108"></canvas>
+    <div id="radar-beacon-wrap">
+      <div id="mini-generals-light"><span class="generals-led"></span></div>
+      <div id="minimap-stars-row">
+        <button class="star-btn unlocked" id="star-1">★</button>
+        <button class="star-btn" id="star-2">★</button>
+        <button class="star-btn" id="star-3">★</button>
+      </div>
+      <canvas id="minimap" width="116" height="94"></canvas>
+    </div>
     <div id="power-bar-wrap"><div id="power-fill"></div></div>
   </div>
 
   <div id="center-panel" class="tactical-panel">
     <div id="unit-info-header">
-      <div class="unit-badge-wrap" id="unit-badge-wrap">--</div>
+      <div class="unit-badge-wrap" id="unit-badge-wrap"></div>
       <div id="unit-hp-bar"><div id="unit-hp-fill"></div></div>
     </div>
+    <div id="build-status-bar"><div id="build-status-fill"></div></div>
     <div id="queue-area"></div>
     <div id="quick-actions">
-      <button class="modern-btn" id="btn-sel-army">تحديد الجيش</button>
-      <button class="modern-btn" id="btn-sel-dozer">التركـس</button>
-      <button class="modern-btn" id="btn-stop">إيقاف</button>
-      <button class="modern-btn" id="btn-pan-mode">سحب</button>
+      <button class="modern-btn" id="btn-sel-army" title="تحديد الجيش">
+        <svg class="mini-svg" viewBox="0 0 24 18" fill="none">
+          <rect x="4" y="10" width="14" height="4" rx="1.5" fill="#cbd5e1" stroke="#38bdf8" stroke-width="0.9"/>
+          <rect x="7" y="6" width="8" height="4" rx="1.2" fill="#e2e8f0"/>
+        </svg>
+      </button>
+      <button class="modern-btn" id="btn-sel-dozer" title="تحديد التركس">
+        <svg class="mini-svg" viewBox="0 0 24 18" fill="none">
+          <rect x="4" y="9" width="12" height="5" rx="1.2" fill="#cbd5e1" stroke="#38bdf8" stroke-width="0.9"/>
+          <path d="M18 6 H21 V14 H17" stroke="#facc15" stroke-width="1.8" stroke-linecap="round"/>
+        </svg>
+      </button>
+      <button class="modern-btn" id="btn-stop" title="إيقاف">
+        <svg class="mini-svg" viewBox="0 0 24 18" fill="none">
+          <rect x="7" y="4" width="10" height="10" rx="2" fill="#ef4444"/>
+        </svg>
+      </button>
+      <button class="modern-btn" id="btn-pan-mode" title="سحب الخريطة">
+        <svg class="mini-svg" viewBox="0 0 24 18" fill="none">
+          <path d="M12 2 V16 M2 9 H22" stroke="#38bdf8" stroke-width="1.6" stroke-linecap="round"/>
+        </svg>
+      </button>
     </div>
   </div>
 
@@ -460,6 +563,11 @@
 </div>
 
 <script src="https://unpkg.com/three@0.128.0/build/three.min.js"></script>
+<script>
+  if (typeof THREE === 'undefined') {
+    document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"><\/script>');
+  }
+</script>
 <script src="https://cdn.socket.io/4.8.1/socket.io.min.js"></script>
 
 <script>
@@ -469,327 +577,352 @@ window.addEventListener('DOMContentLoaded', () => {
     return;
   }
 
-  // رابط السيرفر العام مخفي في المتغير الداخلي ولا يظهر في الواجهة
-  const INTERNAL_SERVER_URL = 'https://man-1-1.onrender.com/';
+  // رابط السيرفر العام محفوظ داخلياً ولا يظهر أبداً في واجهة المستخدم
+  const SERVER_ENDPOINT = 'https://man-1-1.onrender.com/';
+
+  // إيقاظ السيرفر وضمان الاتصال الفوري عبر Socket.io
+  fetch(SERVER_ENDPOINT + 'health', { mode: 'cors' }).catch(() => {});
   const socket = typeof io !== 'undefined'
-    ? io(INTERNAL_SERVER_URL, { autoConnect: true, transports: ['websocket', 'polling'] })
+    ? io(SERVER_ENDPOINT, {
+        transports: ['websocket', 'polling'],
+        reconnection: true,
+        reconnectionAttempts: Infinity,
+        reconnectionDelay: 1000,
+        timeout: 15000
+      })
     : null;
 
-  const COLOR_CHOICES = [
-    { hex: '#22c55e', label: 'أخضر' },
-    { hex: '#38bdf8', label: 'أزرق' },
-    { hex: '#facc15', label: 'ذهبي' },
-    { hex: '#a855f7', label: 'بنفسجي' },
-    { hex: '#f97316', label: 'برتقالي' },
-    { hex: '#ec4899', label: 'وردي' }
-  ];
+  const COLOR_OPTIONS = ['#22c55e', '#38bdf8', '#facc15', '#a855f7', '#f97316', '#ec4899'];
 
   const screens = {
     main: document.getElementById('screen-main'),
-    createRoom: document.getElementById('screen-create-room'),
-    browseRooms: document.getElementById('screen-browse-rooms'),
+    create: document.getElementById('screen-create'),
+    servers: document.getElementById('screen-servers'),
     lobby: document.getElementById('screen-lobby'),
-    botSetup: document.getElementById('screen-bot-setup'),
-    endgame: document.getElementById('screen-endgame')
+    bot: document.getElementById('screen-bot'),
+    end: document.getElementById('screen-end')
   };
 
-  function showScreen(key) {
-    Object.values(screens).forEach(s => s.classList.add('hidden'));
-    if (key && screens[key]) screens[key].classList.remove('hidden');
+  function openScreen(name) {
+    Object.values(screens).forEach(el => el.classList.add('hidden'));
+    if (name && screens[name]) screens[name].classList.remove('hidden');
   }
 
-  const netStatusEl = document.getElementById('net-status');
+  const connBadge = document.getElementById('conn-badge');
+  let serversCache = [];
+  let activeLobbyRoom = null;
+  let matchEndedModalShown = false;
+  let isSpectatingAfterEnd = false;
+
   if (socket) {
     socket.on('connect', () => {
-      netStatusEl.textContent = 'متصل بالسيرفر';
-      netStatusEl.className = 'badge-pill badge-ready';
+      connBadge.textContent = 'متصل بالسيرفر';
+      connBadge.className = 'pill ok';
+      socket.emit('rooms:get', list => {
+        if (Array.isArray(list)) {
+          serversCache = list;
+          if (!screens.servers.classList.contains('hidden')) renderServersList(serversCache);
+        }
+      });
     });
     socket.on('disconnect', () => {
-      netStatusEl.textContent = 'غير متصل';
-      netStatusEl.className = 'badge-pill badge-wait';
+      connBadge.textContent = 'إعادة اتصال...';
+      connBadge.className = 'pill warn';
+    });
+    socket.on('connect_error', () => {
+      connBadge.textContent = 'جاري الاتصال...';
+      connBadge.className = 'pill warn';
     });
   } else {
-    netStatusEl.textContent = 'وضع أوفلاين';
+    connBadge.textContent = 'أوفلاين';
   }
 
-  // إعداد أزرار الألوان والفرق والأنماط
-  let createMode = '1v1', createColor = '#22c55e', createTeam = 1, createPinEnabled = false;
+  function goFullscreen() {
+    try {
+      const el = document.documentElement;
+      if (!document.fullscreenElement && !document.webkitFullscreenElement) {
+        if (el.requestFullscreen) el.requestFullscreen().catch(() => {});
+        else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen();
+      }
+      if (screen.orientation && screen.orientation.lock) {
+        screen.orientation.lock('landscape').catch(() => {});
+      }
+    } catch (e) {}
+  }
+  document.getElementById('btn-fs').onclick = goFullscreen;
+
+  // إعدادات القوائم
+  let srvMode = '1v1', srvColor = '#22c55e', srvTeam = 1, srvUsePin = false;
   let botMode = '1v1', botColor = '#22c55e', botTeam = 1;
-  let currentRoom = null;
-  let availableRooms = [];
-  let matchEndedShown = false;
-  let isSpectating = false;
 
-  function renderColorSwatches(containerId, initialHex, onPick) {
-    const wrap = document.getElementById(containerId);
-    wrap.innerHTML = '';
-    COLOR_CHOICES.forEach(c => {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'color-swatch' + (c.hex === initialHex ? ' selected' : '');
-      btn.style.background = c.hex;
-      btn.style.color = c.hex;
-      btn.title = c.label;
-      btn.onclick = () => {
-        wrap.querySelectorAll('.color-swatch').forEach(el => el.classList.remove('selected'));
-        btn.classList.add('selected');
-        onPick(c.hex);
+  function buildSwatches(containerId, selectedHex, onSelect) {
+    const box = document.getElementById(containerId);
+    box.innerHTML = '';
+    COLOR_OPTIONS.forEach(hex => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'color-swatch' + (hex === selectedHex ? ' selected' : '');
+      b.style.background = hex;
+      b.style.color = hex;
+      b.onclick = () => {
+        box.querySelectorAll('.color-swatch').forEach(x => x.classList.remove('selected'));
+        b.classList.add('selected');
+        onSelect(hex);
       };
-      wrap.appendChild(btn);
+      box.appendChild(b);
     });
   }
 
-  renderColorSwatches('create-color-row', createColor, hex => { createColor = hex; });
-  renderColorSwatches('bot-color-row', botColor, hex => { botColor = hex; });
+  buildSwatches('srv-color-row', srvColor, c => { srvColor = c; });
+  buildSwatches('bot-color-row', botColor, c => { botColor = c; });
 
-  function bindChoiceButtons(containerId, attr, setter) {
-    const row = document.getElementById(containerId);
-    row.querySelectorAll('.choice-btn').forEach(btn => {
+  function bindGroup(rowId, key, fn) {
+    document.querySelectorAll(`#${rowId} .choice-btn`).forEach(btn => {
       btn.onclick = () => {
-        row.querySelectorAll('.choice-btn').forEach(b => b.classList.remove('selected'));
+        document.querySelectorAll(`#${rowId} .choice-btn`).forEach(x => x.classList.remove('selected'));
         btn.classList.add('selected');
-        setter(btn.dataset[attr]);
+        fn(btn.dataset[key]);
       };
     });
   }
+  bindGroup('srv-mode-row', 'mode', v => { srvMode = v; });
+  bindGroup('srv-team-row', 'team', v => { srvTeam = Number(v); });
+  bindGroup('bot-mode-row', 'mode', v => { botMode = v; });
+  bindGroup('bot-team-row', 'team', v => { botTeam = Number(v); });
 
-  bindChoiceButtons('create-mode-row', 'mode', val => { createMode = val; });
-  bindChoiceButtons('create-team-row', 'team', val => { createTeam = Number(val); });
-  bindChoiceButtons('bot-mode-row', 'mode', val => { botMode = val; });
-  bindChoiceButtons('bot-team-row', 'team', val => { botTeam = Number(val); });
-
-  const modePublicBtn = document.getElementById('mode-public-btn');
-  const modePinBtn = document.getElementById('mode-pin-btn');
+  const btnAccessOpen = document.getElementById('btn-access-open');
+  const btnAccessPin = document.getElementById('btn-access-pin');
   const inpCreatePin = document.getElementById('inp-create-pin');
-  modePublicBtn.onclick = () => {
-    createPinEnabled = false;
-    modePublicBtn.classList.add('selected');
-    modePinBtn.classList.remove('selected');
+  btnAccessOpen.onclick = () => {
+    srvUsePin = false;
+    btnAccessOpen.classList.add('selected');
+    btnAccessPin.classList.remove('selected');
     inpCreatePin.style.display = 'none';
   };
-  modePinBtn.onclick = () => {
-    createPinEnabled = true;
-    modePinBtn.classList.add('selected');
-    modePublicBtn.classList.remove('selected');
+  btnAccessPin.onclick = () => {
+    srvUsePin = true;
+    btnAccessPin.classList.add('selected');
+    btnAccessOpen.classList.remove('selected');
     inpCreatePin.style.display = 'block';
   };
 
-  document.querySelectorAll('[data-back]').forEach(btn => {
-    btn.onclick = () => showScreen(btn.dataset.back);
+  document.querySelectorAll('[data-back]').forEach(b => {
+    b.onclick = () => openScreen(b.dataset.back);
   });
 
-  document.getElementById('go-create-room').onclick = () => {
-    document.getElementById('create-err').textContent = '';
-    showScreen('createRoom');
+  document.getElementById('open-create-server').onclick = () => {
+    document.getElementById('err-create').textContent = '';
+    openScreen('create');
   };
-  document.getElementById('go-browse-rooms').onclick = () => {
-    document.getElementById('browse-err').textContent = '';
-    renderRoomsList(availableRooms);
-    showScreen('browseRooms');
+  document.getElementById('open-join-servers').onclick = () => {
+    document.getElementById('err-servers').textContent = '';
+    renderServersList(serversCache);
+    openScreen('servers');
+    if (socket && socket.connected) {
+      socket.emit('rooms:get', list => {
+        if (Array.isArray(list)) { serversCache = list; renderServersList(serversCache); }
+      });
+    }
   };
-  document.getElementById('go-bot-setup').onclick = () => showScreen('botSetup');
+  document.getElementById('open-bot-mode').onclick = () => openScreen('bot');
 
-  document.getElementById('btn-refresh-rooms').onclick = () => renderRoomsList(availableRooms);
+  document.getElementById('btn-reload-servers').onclick = () => {
+    if (socket && socket.connected) {
+      socket.emit('rooms:get', list => {
+        if (Array.isArray(list)) { serversCache = list; renderServersList(serversCache); }
+      });
+    } else {
+      renderServersList(serversCache);
+    }
+  };
 
-  function renderRoomsList(list) {
-    const container = document.getElementById('rooms-list-container');
-    container.innerHTML = '';
+  function renderServersList(list) {
+    const el = document.getElementById('servers-list');
+    el.innerHTML = '';
     if (!list || list.length === 0) {
-      container.innerHTML = '<div style="text-align:center; color:#94a3b8; padding:18px;">لا توجد سيرفرات مفتوحة حالياً</div>';
+      el.innerHTML = '<div style="text-align:center; color:#94a3b8; padding:18px;">لا توجد سيرفرات نشطة حالياً</div>';
       return;
     }
     list.forEach(rm => {
       const row = document.createElement('div');
-      row.className = 'room-item';
+      row.className = 'list-item';
       row.innerHTML = `
-        <div class="room-meta">
-          <div class="room-name">${rm.name} ${rm.hasPin ? '🔒 رمز 4 أرقام' : '🌐 عام'}</div>
-          <div>النظام: ${rm.mode} | اللاعبون: ${rm.players.length}/${rm.maxPlayers}</div>
+        <div>
+          <div style="font-weight:700;">${rm.name} ${rm.hasPin ? '🔒 رمز 4 أرقام' : '🌐 عام'}</div>
+          <div style="font-size:11.5px; color:#cbd5e1;">العدد: ${rm.mode} | اللاعبون: ${rm.players.length}/${rm.maxPlayers}</div>
         </div>
-        <button class="modern-btn primary-btn">انضمام</button>
+        <button class="modern-btn primary">دخول</button>
       `;
       row.querySelector('button').onclick = () => {
         if (!socket || !socket.connected) {
-          document.getElementById('browse-err').textContent = 'غير متصل بالسيرفر حالياً';
+          document.getElementById('err-servers').textContent = 'غير متصل بالسيرفر حالياً';
           return;
         }
-        const pinVal = document.getElementById('inp-join-pin').value.trim();
-        if (rm.hasPin && pinVal.length !== 4) {
-          document.getElementById('browse-err').textContent = 'أدخل رمزاً مكوناً من 4 أرقام للانضمام إلى هذا السيرفر';
+        const pinCode = document.getElementById('inp-join-pin').value.trim();
+        if (rm.hasPin && !/^\d{4}$/.test(pinCode)) {
+          document.getElementById('err-servers').textContent = 'أدخل رمز الدخول المكون من 4 أرقام';
           return;
         }
-        const playerName = document.getElementById('inp-player-name').value.trim() || 'لاعب';
+        const pName = document.getElementById('inp-player-name').value.trim() || 'لاعب';
         socket.emit('rooms:join', {
           roomId: rm.id,
-          pin: pinVal,
-          playerName,
-          color: createColor
+          pin: pinCode,
+          playerName: pName,
+          color: srvColor
         }, res => {
           if (!res || !res.ok) {
-            document.getElementById('browse-err').textContent = (res && res.error) || 'تعذر الانضمام';
+            document.getElementById('err-servers').textContent = (res && res.error) || 'تعذر الدخول';
             return;
           }
-          currentRoom = res.room;
-          renderLobby(currentRoom);
-          showScreen('lobby');
+          activeLobbyRoom = res.room;
+          renderLobbyRoom(activeLobbyRoom);
+          openScreen('lobby');
         });
       };
-      container.appendChild(row);
+      el.appendChild(row);
     });
   }
 
-  document.getElementById('btn-do-create-room').onclick = () => {
-    const errEl = document.getElementById('create-err');
-    errEl.textContent = '';
+  document.getElementById('btn-submit-create').onclick = () => {
+    const err = document.getElementById('err-create');
+    err.textContent = '';
     if (!socket || !socket.connected) {
-      errEl.textContent = 'السيرفر غير متصل الآن، حاول مجدداً';
+      err.textContent = 'السيرفر غير متصل الآن، حاول مرة أخرى بعد ثوانٍ';
       return;
     }
-    const pinVal = inpCreatePin.value.trim();
-    if (createPinEnabled && !/^\d{4}$/.test(pinVal)) {
-      errEl.textContent = 'يجب إدخال رمز مكون من 4 أرقام بالضبط';
+    const pinCode = inpCreatePin.value.trim();
+    if (srvUsePin && !/^\d{4}$/.test(pinCode)) {
+      err.textContent = 'يجب إدخال رمز من 4 أرقام بالضبط';
       return;
     }
-    const playerName = document.getElementById('inp-player-name').value.trim() || 'قائد';
-    const roomName = document.getElementById('inp-room-name').value.trim() || 'سيرفر خاص';
+    const pName = document.getElementById('inp-player-name').value.trim() || 'قائد 1';
+    const sName = document.getElementById('inp-server-name').value.trim() || 'سيرفر خاص';
 
     socket.emit('rooms:create', {
-      roomName,
-      playerName,
-      mode: createMode,
-      color: createColor,
-      team: createTeam,
-      pin: createPinEnabled ? pinVal : ''
+      roomName: sName,
+      playerName: pName,
+      mode: srvMode,
+      color: srvColor,
+      team: srvTeam,
+      pin: srvUsePin ? pinCode : ''
     }, res => {
       if (!res || !res.ok) {
-        errEl.textContent = (res && res.error) || 'فشل إنشاء السيرفر';
+        err.textContent = (res && res.error) || 'تعذر إنشاء السيرفر';
         return;
       }
-      currentRoom = res.room;
-      renderLobby(currentRoom);
-      showScreen('lobby');
+      activeLobbyRoom = res.room;
+      renderLobbyRoom(activeLobbyRoom);
+      openScreen('lobby');
     });
   };
 
-  function renderLobby(room) {
+  function renderLobbyRoom(room) {
     if (!room) return;
-    currentRoom = room;
-    document.getElementById('lobby-title').textContent = `${room.name} (${room.id})`;
-    document.getElementById('lobby-meta').textContent =
+    activeLobbyRoom = room;
+    document.getElementById('lobby-room-title').textContent = `${room.name} (${room.id})`;
+    document.getElementById('lobby-room-sub').textContent =
       `النظام: ${room.mode} | اللاعبون: ${room.players.length}/${room.maxPlayers} | ${room.hasPin ? 'محمي برمز' : 'عام'}`;
 
     const me = room.players.find(p => socket && p.id === socket.id);
-    const isHost = Boolean(me && room.hostId === socket.id);
+    const amHost = Boolean(me && room.hostId === socket.id);
 
-    renderColorSwatches('lobby-color-row', me ? me.color : createColor, hex => {
+    buildSwatches('lobby-colors', me ? me.color : srvColor, hex => {
       if (!socket || !room) return;
       socket.emit('room:updatePlayer', { roomId: room.id, color: hex }, res => {
-        if (res && !res.ok) document.getElementById('lobby-err').textContent = res.error;
-        else document.getElementById('lobby-err').textContent = '';
+        if (res && !res.ok) document.getElementById('err-lobby').textContent = res.error;
+        else document.getElementById('err-lobby').textContent = '';
       });
     });
 
-    document.querySelectorAll('#lobby-team-row .choice-btn').forEach(btn => {
+    document.querySelectorAll('#lobby-teams .choice-btn').forEach(btn => {
       const tNum = Number(btn.dataset.team);
-      btn.classList.toggle('selected', Boolean(me && me.team === tNum));
+      btn.classList.toggle('selected', Boolean(me && Number(me.team) === tNum));
       btn.onclick = () => {
         if (!socket || !room) return;
         socket.emit('room:updatePlayer', { roomId: room.id, team: tNum });
       };
     });
 
-    const listEl = document.getElementById('lobby-players-list');
+    const listEl = document.getElementById('lobby-players');
     listEl.innerHTML = '';
     room.players.forEach(p => {
       const item = document.createElement('div');
-      item.className = 'player-slot';
-      const canKick = isHost && p.id !== socket.id;
+      item.className = 'list-item';
+      const canKick = amHost && p.id !== socket.id;
       item.innerHTML = `
         <div style="display:flex; align-items:center; gap:8px;">
-          <span style="width:14px; height:14px; border-radius:50%; background:${p.color}; display:inline-block; border:1px solid #fff;"></span>
+          <span style="width:14px; height:14px; border-radius:50%; background:${p.color}; border:1px solid #fff; display:inline-block;"></span>
           <strong>${p.name}</strong>
-          <span class="badge-pill">فريق ${p.team}</span>
-          <span class="badge-pill ${p.ready ? 'badge-ready' : 'badge-wait'}">${p.ready ? 'مستعد' : 'غير مستعد'}</span>
+          <span class="pill">فريق ${p.team}</span>
+          <span class="pill ${p.ready ? 'ok' : 'warn'}">${p.ready ? 'مستعد' : 'انتظار'}</span>
         </div>
         <div>
-          ${canKick ? `<button class="modern-btn danger-btn kick-btn" data-kid="${p.id}">طرد</button>` : ''}
+          ${canKick ? `<button class="modern-btn danger kick-btn">طرد</button>` : ''}
         </div>
       `;
       const kBtn = item.querySelector('.kick-btn');
       if (kBtn) {
-        kBtn.onclick = () => {
-          socket.emit('room:kick', { roomId: room.id, targetId: p.id });
-        };
+        kBtn.onclick = () => socket.emit('room:kick', { roomId: room.id, targetId: p.id });
       }
       listEl.appendChild(item);
     });
 
-    const readyBtn = document.getElementById('btn-toggle-ready');
-    const startBtn = document.getElementById('btn-host-start');
-    if (isHost) {
+    const readyBtn = document.getElementById('btn-ready-toggle');
+    const startBtn = document.getElementById('btn-start-shared');
+    if (amHost) {
       readyBtn.style.display = 'none';
       startBtn.style.display = 'inline-flex';
     } else {
       readyBtn.style.display = 'inline-flex';
       startBtn.style.display = 'none';
       readyBtn.textContent = me && me.ready ? 'إلغاء الاستعداد' : 'مستعد';
-      readyBtn.classList.toggle('success-btn', Boolean(me && me.ready));
+      readyBtn.classList.toggle('success', Boolean(me && me.ready));
     }
   }
 
-  document.getElementById('btn-toggle-ready').onclick = () => {
-    if (!socket || !currentRoom) return;
-    const me = currentRoom.players.find(p => p.id === socket.id);
+  document.getElementById('btn-ready-toggle').onclick = () => {
+    if (!socket || !activeLobbyRoom) return;
+    const me = activeLobbyRoom.players.find(p => p.id === socket.id);
     if (!me) return;
-    socket.emit('room:updatePlayer', { roomId: currentRoom.id, ready: !me.ready });
+    socket.emit('room:updatePlayer', { roomId: activeLobbyRoom.id, ready: !me.ready });
   };
 
-  document.getElementById('btn-host-start').onclick = () => {
-    if (!socket || !currentRoom) return;
-    socket.emit('room:start', { roomId: currentRoom.id }, res => {
-      if (res && !res.ok) document.getElementById('lobby-err').textContent = res.error;
+  document.getElementById('btn-start-shared').onclick = () => {
+    if (!socket || !activeLobbyRoom) return;
+    socket.emit('room:start', { roomId: activeLobbyRoom.id }, res => {
+      if (res && !res.ok) document.getElementById('err-lobby').textContent = res.error;
     });
   };
 
-  document.getElementById('btn-leave-room').onclick = () => {
-    if (socket && currentRoom) {
-      socket.emit('room:leave', { roomId: currentRoom.id });
-    }
-    currentRoom = null;
-    showScreen('main');
+  document.getElementById('btn-exit-lobby').onclick = () => {
+    if (socket && activeLobbyRoom) socket.emit('room:leave', { roomId: activeLobbyRoom.id });
+    activeLobbyRoom = null;
+    openScreen('main');
   };
 
   if (socket) {
     socket.on('rooms:list', list => {
-      availableRooms = list || [];
-      if (!screens.browseRooms.classList.contains('hidden')) {
-        renderRoomsList(availableRooms);
-      }
+      serversCache = list || [];
+      if (!screens.servers.classList.contains('hidden')) renderServersList(serversCache);
     });
-
     socket.on('room:updated', room => {
-      if (currentRoom && room.id === currentRoom.id) {
-        renderLobby(room);
-      }
+      if (activeLobbyRoom && room.id === activeLobbyRoom.id) renderLobbyRoom(room);
     });
-
     socket.on('room:kicked', () => {
-      currentRoom = null;
-      showScreen('main');
+      activeLobbyRoom = null;
+      openScreen('main');
       alert('تم طردك من السيرفر بواسطة صاحب السيرفر');
     });
-
     socket.on('match:start', data => {
-      currentRoom = data.room;
-      startMultiplayerMatch(data.room);
+      activeLobbyRoom = data.room;
+      beginSharedOnlineMatch(data.room);
     });
-
     socket.on('match:action', data => {
-      applyRemoteAction(data);
+      receiveSharedAction(data);
     });
   }
 
-  // ==================== محرك 3D والأرضية الترابية الغامقة ====================
+  // ==================== محرك اللعبة والأرضية الترابية البنية الداكنة ====================
   const MAP_SIZE = 500;
   const HALF_MAP = MAP_SIZE / 2;
 
@@ -798,7 +931,7 @@ window.addEventListener('DOMContentLoaded', () => {
 
   const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 1, 850);
   const camTarget = new THREE.Vector3(-120, 0, 120);
-  const camOffset = new THREE.Vector3(0, 56, 48);
+  const camOffset = new THREE.Vector3(0, 54, 48);
   camera.position.copy(camTarget).add(camOffset);
   camera.lookAt(camTarget);
 
@@ -807,9 +940,12 @@ window.addEventListener('DOMContentLoaded', () => {
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
 
   scene.add(new THREE.AmbientLight(0xffffff, 0.96));
-  const dirLight = new THREE.DirectionalLight(0xfff1dc, 1.15);
+  const dirLight = new THREE.DirectionalLight(0xfff1dc, 1.18);
   dirLight.position.set(110, 180, 90);
   scene.add(dirLight);
+  const backLight = new THREE.DirectionalLight(0xe0f2fe, 0.55);
+  backLight.position.set(-100, 90, -90);
+  scene.add(backLight);
 
   function makeDarkBrownSoilTexture() {
     const c = document.createElement('canvas');
@@ -822,11 +958,26 @@ window.addEventListener('DOMContentLoaded', () => {
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, 512, 512);
 
-    for (let i = 0; i < 14000; i++) {
-      const r = Math.random();
-      ctx.fillStyle = r < 0.42 ? 'rgba(38, 22, 10, 0.36)' : 'rgba(134, 96, 61, 0.26)';
-      ctx.fillRect(Math.random() * 512, Math.random() * 512, 1.8, 1.8);
+    for (let y = 8; y < 512; y += 26) {
+      ctx.beginPath();
+      for (let x = 0; x <= 512; x += 20) {
+        const wy = y + Math.sin((x / 512) * Math.PI * 4 + y * 0.03) * 6;
+        if (x === 0) ctx.moveTo(x, wy);
+        else ctx.lineTo(x, wy);
+      }
+      ctx.strokeStyle = 'rgba(42, 24, 11, 0.34)';
+      ctx.lineWidth = 2.8;
+      ctx.stroke();
     }
+
+    for (let i = 0; i < 16000; i++) {
+      const r = Math.random();
+      ctx.fillStyle = r < 0.4
+        ? 'rgba(38, 22, 10, 0.38)'
+        : (r < 0.78 ? 'rgba(138, 98, 63, 0.28)' : 'rgba(62, 39, 20, 0.34)');
+      ctx.fillRect(Math.random() * 512, Math.random() * 512, 1.5 + Math.random() * 2.2, 1.5 + Math.random() * 1.5);
+    }
+
     const tex = new THREE.CanvasTexture(c);
     tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
     tex.repeat.set(52, 52);
@@ -840,59 +991,145 @@ window.addEventListener('DOMContentLoaded', () => {
   ground.rotation.x = -Math.PI / 2;
   scene.add(ground);
 
-  const silverMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.72, roughness: 0.24 });
-  const darkMetalMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.75, roughness: 0.28 });
-  const glassMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, metalness: 0.65, roughness: 0.14 });
-  const goldMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.5, roughness: 0.3 });
+  function makePlateTexture(baseHex, lineHex, rivetHex, ventCount = 3) {
+    const c = document.createElement('canvas');
+    c.width = 256; c.height = 256;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = baseHex;
+    ctx.fillRect(0, 0, 256, 256);
+    ctx.strokeStyle = lineHex;
+    ctx.lineWidth = 3;
+    ctx.strokeRect(10, 10, 236, 236);
+    ctx.fillStyle = lineHex;
+    for (let v = 0; v < ventCount; v++) {
+      ctx.fillRect(36 + v * 22, 34, 12, 44);
+      ctx.fillRect(148 + v * 22, 162, 12, 48);
+    }
+    ctx.fillStyle = rivetHex;
+    for (let p = 20; p <= 236; p += 27) {
+      [[p, 18], [p, 238], [18, p], [238, p]].forEach(([rx, ry]) => {
+        ctx.beginPath(); ctx.arc(rx, ry, 3.2, 0, Math.PI * 2); ctx.fill();
+      });
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    return tex;
+  }
 
-  const teamMaterialsCache = new Map();
-  function getTeamMaterial(hex) {
+  const silverPlateTex = makePlateTexture('#e2e8f0', 'rgba(51,65,85,0.65)', '#475569', 3);
+  const darkSilverPlateTex = makePlateTexture('#cbd5e1', 'rgba(30,41,59,0.72)', '#334155', 2);
+  const glossMat = (color, metalness = 0.72, roughness = 0.2, map = null) =>
+    new THREE.MeshStandardMaterial({ color, metalness, roughness, map });
+
+  const mat = {
+    concrete: glossMat(0xe2e8f0, 0.28, 0.42, silverPlateTex),
+    concreteDark: glossMat(0xcbd5e1, 0.35, 0.38, darkSilverPlateTex),
+    supplyNode: glossMat(0x64748b, 0.55, 0.32, silverPlateTex),
+    crateBrown: glossMat(0x7c4a27, 0.35, 0.38, darkSilverPlateTex),
+    crateDarkGreen: glossMat(0x1f4d3b, 0.45, 0.32, darkSilverPlateTex),
+    crateDarkSilver: glossMat(0x94a3b8, 0.75, 0.22, silverPlateTex),
+    skin: glossMat(0xdca87e, 0.15, 0.55),
+    steel: glossMat(0xf1f5f9, 0.85, 0.16),
+    silver: glossMat(0xe2e8f0, 0.74, 0.2, silverPlateTex),
+    brightSilver: glossMat(0xf1f5f9, 0.88, 0.14, silverPlateTex),
+    darkMetal: glossMat(0x334155, 0.74, 0.24, darkSilverPlateTex),
+    glass: glossMat(0x38bdf8, 0.68, 0.12),
+    yellow: glossMat(0xfacc15, 0.55, 0.25),
+    glowRed: new THREE.MeshBasicMaterial({ color: 0xef4444 }),
+    migBody: glossMat(0xe2e8f0, 0.82, 0.18, silverPlateTex),
+    migWing: glossMat(0xcbd5e1, 0.8, 0.2, silverPlateTex),
+    heliMat: glossMat(0xe2e8f0, 0.82, 0.18, silverPlateTex),
+    ring: new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide, depthWrite: false }),
+    proj: new THREE.MeshBasicMaterial({ color: 0xfef08a }),
+    bulletProj: new THREE.MeshBasicMaterial({ color: 0xffb300 }),
+    rocketProj: new THREE.MeshBasicMaterial({ color: 0xff5252 }),
+    aaProj: new THREE.MeshBasicMaterial({ color: 0x00e5ff })
+  };
+
+  const colorMatCache = new Map();
+  function getColorTrimMat(hex) {
     const key = (hex || '#22c55e').toLowerCase();
-    if (!teamMaterialsCache.has(key)) {
-      teamMaterialsCache.set(key, new THREE.MeshStandardMaterial({
+    if (!colorMatCache.has(key)) {
+      colorMatCache.set(key, new THREE.MeshStandardMaterial({
         color: new THREE.Color(key),
         emissive: new THREE.Color(key),
-        emissiveIntensity: 0.22,
+        emissiveIntensity: 0.2,
         metalness: 0.55,
-        roughness: 0.28
+        roughness: 0.25
       }));
     }
-    return teamMaterialsCache.get(key);
+    return colorMatCache.get(key);
+  }
+
+  const geo = {
+    ring: new THREE.RingGeometry(2.4, 2.9, 28),
+    proj: new THREE.SphereGeometry(0.32, 10, 10),
+    bulletTracer: new THREE.CylinderGeometry(0.06, 0.06, 1.35, 8),
+    rocketMesh: new THREE.ConeGeometry(0.2, 1.35, 10),
+    longAAMissile: new THREE.CylinderGeometry(0.11, 0.13, 2.35, 10),
+    boom: new THREE.SphereGeometry(1, 14, 14)
+  };
+  geo.ring.rotateX(-Math.PI / 2);
+  geo.bulletTracer.rotateX(Math.PI / 2);
+  geo.rocketMesh.rotateX(Math.PI / 2);
+  geo.longAAMissile.rotateX(Math.PI / 2);
+
+  function getEmblemSVG(key) {
+    const stroke = '#f8fafc', accent = '#38bdf8', gold = '#facc15';
+    switch (key) {
+      case 'dozer':
+        return `<svg class="emblem-svg" viewBox="0 0 48 32" fill="none"><rect x="6" y="16" width="22" height="8.5" rx="2" fill="#94a3b8" stroke="${stroke}" stroke-width="1.4"/><rect x="12" y="9.5" width="11" height="6.5" rx="1.5" fill="${accent}" stroke="${stroke}" stroke-width="1.2"/><path d="M32 10 L38 10 L38 25.5 L30 25.5" stroke="${gold}" stroke-width="2.5" stroke-linecap="round"/></svg>`;
+      case 'soldier':
+        return `<svg class="emblem-svg" viewBox="0 0 48 32" fill="none"><circle cx="20" cy="7.5" r="3.6" fill="#e2e8f0" stroke="${stroke}" stroke-width="1.3"/><rect x="16" y="11.5" width="8" height="10.5" rx="1.5" fill="#94a3b8" stroke="${stroke}" stroke-width="1.3"/><path d="M22 15.5 L39 13.5" stroke="${accent}" stroke-width="2.3" stroke-linecap="round"/></svg>`;
+      case 'technical':
+        return `<svg class="emblem-svg" viewBox="0 0 48 32" fill="none"><path d="M7 21 L11 13.5 L24 13.5 L27 18 L40 18 L40 23 L7 23 Z" fill="#94a3b8" stroke="${stroke}" stroke-width="1.4"/><path d="M15 13.5 L17.5 8 L31 6.5" stroke="${accent}" stroke-width="2.2" stroke-linecap="round"/></svg>`;
+      case 'tank':
+        return `<svg class="emblem-svg" viewBox="0 0 48 32" fill="none"><rect x="7" y="18.5" width="27" height="6.5" rx="2.5" fill="#475569" stroke="${stroke}" stroke-width="1.4"/><rect x="13" y="12.5" width="14" height="6" rx="2" fill="#e2e8f0" stroke="${stroke}" stroke-width="1.3"/><rect x="27" y="14.2" width="15" height="2.7" fill="${accent}"/></svg>`;
+      case 'rocket':
+        return `<svg class="emblem-svg" viewBox="0 0 48 32" fill="none"><rect x="7" y="19.5" width="27" height="6" rx="2" fill="#475569" stroke="${stroke}" stroke-width="1.4"/><path d="M13 19.5 L28 8.5 L34 14 L19 20.5 Z" fill="#e2e8f0" stroke="${stroke}" stroke-width="1.3"/><path d="M29 9.5 L40 5" stroke="#ef4444" stroke-width="2.1" stroke-linecap="round"/></svg>`;
+      case 'heli':
+        return `<svg class="emblem-svg" viewBox="0 0 48 32" fill="none"><path d="M9 5.5 H39 M24 5.5 V11.5" stroke="${accent}" stroke-width="1.8" stroke-linecap="round"/><ellipse cx="25" cy="16" rx="6.5" ry="5.2" fill="#e2e8f0" stroke="${stroke}" stroke-width="1.3"/><path d="M18.5 16 H8" stroke="${stroke}" stroke-width="2.2" stroke-linecap="round"/></svg>`;
+      case 'mig':
+        return `<svg class="emblem-svg" viewBox="0 0 48 32" fill="none"><path d="M7 16 L39 14.5 L44 16 L39 17.5 L7 16 Z" fill="#f1f5f9" stroke="${stroke}" stroke-width="1.3"/><path d="M25 15 L10 5.5 L15 15 Z" fill="#94a3b8" stroke="${stroke}" stroke-width="1.2"/><path d="M25 17 L10 26.5 L15 17 Z" fill="#94a3b8" stroke="${stroke}" stroke-width="1.2"/></svg>`;
+      default:
+        return `<svg class="emblem-svg" viewBox="0 0 48 32" fill="none"><rect x="8" y="12" width="32" height="15" rx="2" fill="#94a3b8" stroke="${stroke}" stroke-width="1.4"/><rect x="19" y="18" width="10" height="9" fill="#0f172a" stroke="${accent}" stroke-width="1.2"/></svg>`;
+    }
   }
 
   const BUILDING_SPECS = {
-    command:  { name: 'القيادة', cost: 2000, power: 0, hp: 1400, radius: 7.0, buildTime: 4.5 },
-    power:    { name: 'مولد طاقة', cost: 600, power: 25, hp: 500, radius: 4.6, buildTime: 3.0 },
-    supply:   { name: 'مصنع مال', cost: 1200, power: -6, hp: 750, radius: 5.5, buildTime: 4.0 },
-    barracks: { name: 'ثكنة', cost: 700, power: -4, hp: 650, radius: 5.0, buildTime: 3.0 },
-    factory:  { name: 'مصنع دبابات', cost: 1500, power: -3, hp: 950, radius: 6.2, buildTime: 4.5 },
-    airfield: { name: 'مطار حربي', cost: 1800, power: -10, hp: 950, radius: 10.5, buildTime: 5.0 },
-    cannon:   { name: 'مدفع دفاع', cost: 650, power: -3, hp: 460, radius: 3.0, buildTime: 2.8 },
-    aa:       { name: 'مضاد جوي', cost: 850, power: -4, hp: 480, radius: 3.0, buildTime: 3.0 }
+    command:  { name: 'القيادة الرئيسية', cost: 2000, power: 0, hp: 1400, radius: 7.2, buildTime: 5.0 },
+    power:    { name: 'مولد الطاقة', cost: 600, power: 25, hp: 500, radius: 4.8, buildTime: 3.5 },
+    supply:   { name: 'مصنع المال', cost: 1200, power: -6, hp: 750, radius: 5.8, buildTime: 4.5 },
+    barracks: { name: 'ثكنة الجنود', cost: 700, power: -4, hp: 650, radius: 5.2, buildTime: 3.5 },
+    factory:  { name: 'مصنع الدبابات', cost: 1500, power: -3, hp: 950, radius: 6.5, buildTime: 5.0 },
+    airfield: { name: 'المطار الحربي', cost: 1800, power: -10, hp: 950, radius: 11.5, buildTime: 5.5 },
+    cannon:   { name: 'راجمة دفاع أرضي', cost: 650, power: -3, hp: 460, radius: 3.0, buildTime: 3.0 },
+    aa:       { name: 'مضاد طائرات صاروخي', cost: 850, power: -4, hp: 480, radius: 3.0, buildTime: 3.2 }
   };
 
   const UNIT_SPECS = {
-    soldier:   { name: 'جندي', cost: 150, hp: 105, speed: 4.6, range: 23, dmg: 16, rate: 0.65, radius: 1.1, time: 1.8 },
-    dozer:     { name: 'تركس', cost: 800, hp: 380, speed: 6.8, range: 0, dmg: 0, rate: 0, radius: 2.0, time: 2.6 },
-    technical: { name: 'عربة', cost: 450, hp: 230, speed: 13.0, range: 32, dmg: 12, rate: 0.24, radius: 1.9, time: 2.2 },
-    tank:      { name: 'دبابة', cost: 750, hp: 390, speed: 8.5, range: 35, dmg: 46, rate: 1.35, radius: 2.1, time: 3.0 },
-    rocket:    { name: 'صواريخ', cost: 950, hp: 310, speed: 7.8, range: 44, dmg: 60, rate: 2.0, radius: 2.1, time: 3.5 },
-    harvester: { name: 'ناقل مال', cost: 600, hp: 340, speed: 6.0, range: 0, dmg: 0, rate: 0, radius: 2.2, time: 2.5 },
-    heli:      { name: 'هليكوبتر', cost: 1100, hp: 280, speed: 19.0, range: 37, dmg: 32, rate: 0.8, radius: 2.0, time: 3.5 },
-    mig:       { name: 'ميغ', cost: 1400, hp: 320, speed: 42.0, range: 50, dmg: 80, rate: 0.35, radius: 2.2, time: 4.0 }
+    soldier:   { name: 'جندي مشاة', cost: 150, hp: 105, speed: 4.5, range: 23, dmg: 15, rate: 0.65, radius: 1.1, time: 2.0 },
+    dozer:     { name: 'تركس البناء', cost: 800, hp: 380, speed: 6.5, range: 0, dmg: 0, rate: 0, radius: 2.1, time: 3.0 },
+    technical: { name: 'عربة دوشكا', cost: 450, hp: 230, speed: 12.8, range: 32, dmg: 11, rate: 0.22, radius: 1.9, time: 2.5 },
+    rocket:    { name: 'دبابة صواريخ', cost: 950, hp: 300, speed: 7.5, range: 43, dmg: 58, rate: 2.1, radius: 2.1, time: 4.0 },
+    tank:      { name: 'دبابة قتال', cost: 750, hp: 380, speed: 8.2, range: 34, dmg: 45, rate: 1.4, radius: 2.1, time: 3.5 },
+    harvester: { name: 'شاحنة نقل المال', cost: 600, hp: 340, speed: 5.5, range: 0, dmg: 0, rate: 0, radius: 2.3, time: 3.0 },
+    heli:      { name: 'هليكوبتر قتالية', cost: 1100, hp: 270, speed: 18.5, range: 36, dmg: 32, rate: 0.8, radius: 2.0, time: 4.0 },
+    mig:       { name: 'طائرة ميغ', cost: 1400, hp: 310, speed: 42.0, range: 50, dmg: 78, rate: 0.35, radius: 2.2, time: 4.5 }
   };
 
-  let matchMode = 'bot'; // 'bot' or 'online'
-  let localCommanderId = 'local-1';
-  let localTeam = 1;
-  let commanders = []; // { id, name, team, color, isBot, spawnX, spawnZ, cash, alive }
+  let gameStyle = 'bot'; // 'bot' or 'online'
+  let localPlayerId = 'p-local';
+  let commanders = [];
   let buildings = [], units = [], supplyNodes = [], projectiles = [], explosions = [];
   let selected = [];
   let placementType = null;
   let panMode = false;
-  let nextEntitySeq = 1;
+  let coalitionStars = 1;
+  let coalitionTarget = null;
+  let seqCounter = 1;
 
-  function areAllies(idA, idB) {
+  function areTeammates(idA, idB) {
     if (idA === idB) return true;
     const a = commanders.find(c => c.id === idA);
     const b = commanders.find(c => c.id === idB);
@@ -900,11 +1137,15 @@ window.addEventListener('DOMContentLoaded', () => {
     return Number(a.team) === Number(b.team);
   }
 
-  function isLocalControlled(ownerId) {
-    return ownerId === localCommanderId;
+  function ownsEntity(ownerId) {
+    return ownerId === localPlayerId;
   }
 
-  function clearWorld() {
+  function getLocalCommander() {
+    return commanders.find(c => c.id === localPlayerId);
+  }
+
+  function clearGameObjects() {
     for (const b of buildings) scene.remove(b.root);
     for (const u of units) scene.remove(u.root);
     for (const s of supplyNodes) scene.remove(s.mesh);
@@ -913,115 +1154,110 @@ window.addEventListener('DOMContentLoaded', () => {
     supplyNodes = [];
     selected = [];
     placementType = null;
-    matchEndedShown = false;
-    isSpectating = false;
+    coalitionTarget = null;
+    matchEndedModalShown = false;
+    isSpectatingAfterEnd = false;
     document.getElementById('placement-banner').style.display = 'none';
   }
 
-  // عقد الإمداد
-  [[-95, 115], [95, -115], [0, 0], [-115, -95], [115, 95]].forEach(([x, z]) => {
-    const g = new THREE.Group();
-    g.position.set(x, 0, z);
-    const pad = new THREE.Mesh(new THREE.BoxGeometry(9, 0.4, 9), darkMetalMat);
-    pad.position.y = 0.2;
-    const crate = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.6, 2.6), goldMat);
-    crate.position.set(0, 1.2, 0);
-    g.add(pad, crate);
-    scene.add(g);
-    supplyNodes.push({ x, z, radius: 5.0, mesh: g });
-  });
+  function createSupplyNodes() {
+    [[-95, 115], [-145, 75], [95, -115], [145, -75], [0, 0]].forEach(([x, z]) => {
+      const g = new THREE.Group();
+      g.position.set(x, 0, z);
+      const base = new THREE.Mesh(new THREE.BoxGeometry(9.6, 0.5, 9.6), mat.concreteDark); base.position.y = 0.25;
+      const border = new THREE.Mesh(new THREE.BoxGeometry(10.2, 0.3, 10.2), mat.supplyNode); border.position.y = 0.15;
+      g.add(base, border);
+      [[-2.2, 1.1, -2.0], [2.2, 1.1, -1.6], [1.6, 1.1, 1.6]].forEach(([cx, cy, cz], idx) => {
+        const c = new THREE.Mesh(new THREE.BoxGeometry(1.65, 1.3, 1.65), idx % 2 === 0 ? mat.crateBrown : mat.crateDarkGreen);
+        c.position.set(cx, cy, cz);
+        g.add(c);
+      });
+      scene.add(g);
+      supplyNodes.push({ x, z, radius: 5.4, mesh: g });
+    });
+  }
 
-  // برك المقذوفات والانفجارات (دون أي مربعات شفافة حول الوحدات)
-  const projPool = [];
-  for (let i = 0; i < 120; i++) {
-    const m = new THREE.Mesh(new THREE.SphereGeometry(0.32, 8, 8), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
-    m.visible = false;
-    scene.add(m);
-    projPool.push({ mesh: m, active: false, x: 0, y: 2, z: 0, vx: 0, vy: 0, vz: 0, life: 0, ownerId: '', dmg: 20, targetEntity: null, isAA: false });
+  for (let i = 0; i < 110; i++) {
+    const m = new THREE.Mesh(geo.proj, mat.proj); m.visible = false; scene.add(m);
+    projectiles.push({ mesh: m, active: false, x: 0, y: 2, z: 0, vx: 0, vy: 0, vz: 0, life: 0, ownerId: '', dmg: 20, targetEntity: null, isAA: false });
   }
 
   function fireProj(x, y, z, tx, ty, tz, ownerId, dmg, targetEntity = null, isAA = false) {
-    const p = projPool.find(item => !item.active);
+    const p = projectiles.find(item => !item.active);
     if (!p) return;
     p.active = true; p.ownerId = ownerId; p.dmg = dmg; p.targetEntity = targetEntity; p.isAA = isAA;
     p.x = x; p.y = y; p.z = z;
     const dx = tx - x, dy = ty - y, dz = tz - z;
     const dist = Math.max(0.1, Math.hypot(dx, dy, dz));
-    const spd = isAA ? 75 : 64;
+    const spd = isAA ? 76 : 66;
     p.vx = (dx / dist) * spd; p.vy = (dy / dist) * spd; p.vz = (dz / dist) * spd;
     p.life = dist / spd + 0.35;
+    p.mesh.material = isAA ? mat.aaProj : mat.proj;
     p.mesh.position.set(x, y, z);
     p.mesh.visible = true;
   }
 
-  const boomPool = [];
   for (let i = 0; i < 36; i++) {
-    const m = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 12), new THREE.MeshBasicMaterial({ color: 0xff6d00, transparent: true, opacity: 0.9 }));
-    m.visible = false;
-    scene.add(m);
-    boomPool.push({ mesh: m, active: false, t: 0, dur: 0.35, scale: 1 });
+    const m = new THREE.Mesh(geo.boom, new THREE.MeshBasicMaterial({ color: 0xff7043, transparent: true, opacity: 0.9 }));
+    m.visible = false; scene.add(m);
+    explosions.push({ mesh: m, active: false, t: 0, dur: 0.38, scale: 1 });
   }
-
   function boom(x, y, z, scale = 1) {
-    const e = boomPool.find(item => !item.active);
+    const e = explosions.find(item => !item.active);
     if (!e) return;
     e.active = true; e.t = 0; e.scale = scale;
-    e.mesh.position.set(x, y, z); e.mesh.scale.setScalar(0.4);
-    e.mesh.material.opacity = 0.95; e.mesh.visible = true;
+    e.mesh.position.set(x, y, z); e.mesh.scale.setScalar(0.4); e.mesh.material.opacity = 0.95; e.mesh.visible = true;
   }
 
   function createBuilding(type, ownerId, x, z, isConstructing = false, customId = null) {
     const spec = BUILDING_SPECS[type];
     const cmd = commanders.find(c => c.id === ownerId);
-    const tMat = getTeamMaterial(cmd ? cmd.color : '#22c55e');
+    const tTrim = getColorTrimMat(cmd ? cmd.color : '#22c55e');
 
     const root = new THREE.Group();
     root.position.set(x, 0, z);
 
-    const ring = new THREE.Mesh(new THREE.RingGeometry(spec.radius * 0.85, spec.radius, 28), new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide }));
-    ring.rotation.x = -Math.PI / 2;
+    const ring = new THREE.Mesh(geo.ring, mat.ring);
+    ring.scale.setScalar(spec.radius / 2.4);
     ring.position.y = 0.08;
     ring.visible = false;
     root.add(ring);
 
-    const pad = new THREE.Mesh(new THREE.BoxGeometry(spec.radius * 1.5, 0.5, spec.radius * 1.5), darkMetalMat);
-    pad.position.y = 0.25;
-    const body = new THREE.Mesh(new THREE.BoxGeometry(spec.radius * 1.15, 3.6, spec.radius * 1.15), silverMat);
-    body.position.y = 2.1;
-    const trimBar = new THREE.Mesh(new THREE.BoxGeometry(spec.radius * 1.2, 0.5, spec.radius * 1.2), tMat);
-    trimBar.position.y = 3.8;
-    root.add(pad, body, trimBar);
+    const baseTier1 = new THREE.Mesh(new THREE.BoxGeometry(spec.radius * 2.1, 0.55, spec.radius * 2.0), mat.concreteDark);
+    baseTier1.position.y = 0.28;
+    const hull = new THREE.Mesh(new THREE.BoxGeometry(spec.radius * 1.35, 4.2, spec.radius * 1.25), mat.brightSilver);
+    hull.position.y = 2.5;
+    const trim = new THREE.Mesh(new THREE.BoxGeometry(spec.radius * 1.4, 0.45, spec.radius * 1.3), tTrim);
+    trim.position.y = 4.65;
+    root.add(baseTier1, hull, trim);
 
     let gunHead = null;
     if (type === 'cannon' || type === 'aa') {
       gunHead = new THREE.Group();
-      gunHead.position.y = 4.1;
-      const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.22, 3.2, 10), tMat);
-      barrel.rotation.x = Math.PI / 2;
-      barrel.position.set(0, 0.2, 1.4);
+      gunHead.position.y = 5.0;
+      const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 3.2, 10), tTrim);
+      barrel.rotation.x = Math.PI / 2; barrel.position.set(0, 0.2, 1.4);
       gunHead.add(barrel);
       root.add(gunHead);
     }
 
-    if (isConstructing) root.scale.y = 0.2;
+    if (isConstructing) root.scale.y = 0.15;
     scene.add(root);
 
     const bObj = {
-      id: customId || ('B-' + (nextEntitySeq++)),
+      id: customId || ('B-' + (seqCounter++)),
       kind: 'building', type, name: spec.name, ownerId, x, z,
       hp: isConstructing ? spec.hp * 0.25 : spec.hp, maxHp: spec.hp, radius: spec.radius,
-      range: type === 'cannon' ? 42 : (type === 'aa' ? 66 : 0),
-      dmg: type === 'cannon' ? 46 : (type === 'aa' ? 42 : 0),
+      range: type === 'cannon' ? 42 : (type === 'aa' ? 68 : 0),
+      dmg: type === 'cannon' ? 48 : (type === 'aa' ? 44 : 0),
       cooldown: 0.4, queue: [],
-      rallyX: x, rallyZ: z + spec.radius + 6,
+      rallyX: x, rallyZ: z + spec.radius + 7,
       root, ring, gunHead,
       constructing: !!isConstructing, buildProgress: 0, buildDuration: spec.buildTime,
       alive: true
     };
     buildings.push(bObj);
-    if (!isConstructing && type === 'supply') {
-      spawnUnit('harvester', ownerId, x, z + spec.radius + 4, bObj);
-    }
+    if (!isConstructing && type === 'supply') spawnUnit('harvester', ownerId, x, z + spec.radius + 5, bObj);
     recalcPower();
     return bObj;
   }
@@ -1029,16 +1265,16 @@ window.addEventListener('DOMContentLoaded', () => {
   function createUnit(type, ownerId, x, z, homeBuilding = null, customId = null) {
     const spec = UNIT_SPECS[type];
     const cmd = commanders.find(c => c.id === ownerId);
-    const tMat = getTeamMaterial(cmd ? cmd.color : '#22c55e');
+    const tTrim = getColorTrimMat(cmd ? cmd.color : '#22c55e');
     const isAir = (type === 'heli' || type === 'mig');
-    const baseY = type === 'heli' ? 9.0 : (type === 'mig' ? 14.0 : 0);
+    const baseHeight = type === 'heli' ? 9.5 : (type === 'mig' ? 14.5 : 0);
 
     const root = new THREE.Group();
-    root.position.set(x, baseY, z);
+    root.position.set(x, baseHeight, z);
 
-    const ring = new THREE.Mesh(new THREE.RingGeometry(spec.radius * 0.9, spec.radius * 1.15, 24), new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide }));
-    ring.rotation.x = -Math.PI / 2;
-    ring.position.y = -baseY + 0.08;
+    const ring = new THREE.Mesh(geo.ring, mat.ring);
+    ring.scale.setScalar(spec.radius / 2.2);
+    ring.position.y = -baseHeight + 0.08;
     ring.visible = false;
     root.add(ring);
 
@@ -1046,38 +1282,40 @@ window.addEventListener('DOMContentLoaded', () => {
     let turret = null;
 
     if (type === 'mig') {
-      const nose = new THREE.Mesh(new THREE.ConeGeometry(0.36, 2.5, 14), silverMat);
-      nose.rotation.x = Math.PI / 2; nose.position.set(0, 0, 3.2);
-      const fuse = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.44, 4.5, 14), silverMat);
-      fuse.rotation.x = Math.PI / 2;
-      const wing = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.08, 1.1), tMat);
-      wing.position.set(0, 0, -0.8);
-      bodyGroup.add(nose, fuse, wing);
+      const noseCone = new THREE.Mesh(new THREE.ConeGeometry(0.36, 2.6, 16), mat.migBody);
+      noseCone.rotation.x = Math.PI / 2; noseCone.position.set(0, 0, 3.55);
+      const midFuselage = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.44, 4.8, 16), mat.migBody);
+      midFuselage.rotation.x = Math.PI / 2;
+      const canopy = new THREE.Mesh(new THREE.SphereGeometry(0.29, 16, 14), mat.glass);
+      canopy.scale.set(0.72, 0.52, 2.3); canopy.position.set(0, 0.28, 1.35);
+      const wing = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.08, 1.15), tTrim);
+      wing.position.set(0, 0, -1.0);
+      bodyGroup.add(noseCone, midFuselage, canopy, wing);
     } else if (type === 'heli') {
-      const cabin = new THREE.Mesh(new THREE.SphereGeometry(0.85, 16, 14), silverMat);
-      cabin.scale.set(0.9, 0.9, 1.2); cabin.position.set(0, 0, 1.0);
-      const glass = new THREE.Mesh(new THREE.SphereGeometry(0.75, 14, 12), glassMat);
-      glass.position.set(0, 0.15, 1.2);
-      const tail = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.3, 2.8, 10), tMat);
-      tail.rotation.x = Math.PI / 2; tail.position.set(0, 0.15, -1.8);
-      const rotor = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.05, 0.18), darkMetalMat);
-      rotor.position.set(0, 0.75, 0.4);
-      bodyGroup.add(cabin, glass, tail, rotor);
+      const sphericalCockpit = new THREE.Mesh(new THREE.SphereGeometry(0.86, 20, 18), mat.heliMat);
+      sphericalCockpit.scale.set(0.92, 0.9, 1.15); sphericalCockpit.position.set(0, 0.08, 1.18);
+      const glassBubble = new THREE.Mesh(new THREE.SphereGeometry(0.76, 18, 16), mat.glass);
+      glassBubble.scale.set(0.86, 0.78, 1.08); glassBubble.position.set(0, 0.22, 1.32);
+      const tailBoom = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.32, 2.9, 14), tTrim);
+      tailBoom.rotation.x = Math.PI / 2; tailBoom.position.set(0, 0.16, -2.0);
+      const rotorHub = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.05, 0.18), mat.darkMetal);
+      rotorHub.position.set(0, 0.72, 0.45);
+      bodyGroup.add(sphericalCockpit, glassBubble, tailBoom, rotorHub);
     } else if (type === 'soldier') {
-      const body = new THREE.Mesh(new THREE.BoxGeometry(0.6, 1.4, 0.4), silverMat);
-      body.position.y = 0.9;
-      const cap = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.3, 0.45), tMat);
-      cap.position.y = 1.7;
-      bodyGroup.add(body, cap);
+      const torso = new THREE.Mesh(new THREE.BoxGeometry(0.66, 1.25, 0.42), mat.brightSilver);
+      torso.position.y = 0.95;
+      const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.28, 14, 12), tTrim);
+      helmet.position.y = 1.75;
+      bodyGroup.add(torso, helmet);
     } else {
-      const hull = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.9, 3.4), silverMat);
+      const hull = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.85, 3.6), mat.brightSilver);
       hull.position.y = 0.75;
       turret = new THREE.Group();
-      turret.position.set(0, 1.35, 0);
-      const tBox = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.65, 1.9), tMat);
-      const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 2.6, 10), darkMetalMat);
-      barrel.rotation.x = Math.PI / 2; barrel.position.set(0, 0.05, 1.9);
-      turret.add(tBox, barrel);
+      turret.position.set(0, 1.35, -0.1);
+      const tBody = new THREE.Mesh(new THREE.BoxGeometry(1.65, 0.72, 2.1), tTrim);
+      const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.19, 2.9, 12), mat.steel);
+      barrel.rotation.x = Math.PI / 2; barrel.position.set(0, 0.05, 2.2);
+      turret.add(tBody, barrel);
       bodyGroup.add(hull, turret);
     }
 
@@ -1085,12 +1323,12 @@ window.addEventListener('DOMContentLoaded', () => {
     scene.add(root);
 
     const uObj = {
-      id: customId || ('U-' + (nextEntitySeq++)),
+      id: customId || ('U-' + (seqCounter++)),
       kind: 'unit', type, name: spec.name, ownerId, x, z,
       destX: x, destZ: z, hasMove: false, target: null,
       hp: spec.hp, maxHp: spec.hp, speed: spec.speed,
       range: spec.range, dmg: spec.dmg, rate: spec.rate, cooldown: 0.4, radius: spec.radius,
-      isAir, baseY, curY: baseY,
+      isAir, baseHeight, curHeight: baseHeight,
       buildTask: null, homeSupply: homeBuilding,
       harvestState: type === 'harvester' ? 'to_node' : null,
       targetNode: null, cashLoad: 0,
@@ -1107,24 +1345,14 @@ window.addEventListener('DOMContentLoaded', () => {
       u.destZ = homeBuilding.rallyZ + (Math.random() - 0.5) * 6;
       u.hasMove = true;
     }
-    if (isLocalControlled(ownerId)) refreshHUD();
+    if (ownsEntity(ownerId)) refreshHUD();
     return u;
-  }
-
-  function getLocalCash() {
-    const me = commanders.find(c => c.id === localCommanderId);
-    return me ? me.cash : 5000;
-  }
-
-  function addLocalCash(delta) {
-    const me = commanders.find(c => c.id === localCommanderId);
-    if (me) me.cash += delta;
   }
 
   function recalcPower() {
     let gen = 0, use = 0;
     for (const b of buildings) {
-      if (!b.alive || b.constructing || !isLocalControlled(b.ownerId)) continue;
+      if (!b.alive || b.constructing || !ownsEntity(b.ownerId)) continue;
       const p = BUILDING_SPECS[b.type].power;
       if (p > 0) gen += p; else use += Math.abs(p);
     }
@@ -1132,47 +1360,58 @@ window.addEventListener('DOMContentLoaded', () => {
     const fill = document.getElementById('power-fill');
     fill.style.height = (ratio * 100) + '%';
     fill.classList.toggle('low-power', use > gen);
-    document.getElementById('hud-power').textContent = `⚡ ${use}/${gen}`;
+    document.getElementById('hud-power').textContent = `${use}/${gen}`;
   }
 
-  // تهيئة مباراة ضد البوت (1v1 أو 2v2 مع اختيار اللون ورقم الفريق)
-  function startBotMatch() {
-    clearWorld();
-    matchMode = 'bot';
-    localCommanderId = 'player-1';
-    localTeam = botTeam;
+  function populateBases() {
+    commanders.forEach(c => {
+      createBuilding('command', c.id, c.spawnX, c.spawnZ, false);
+      createBuilding('power', c.id, c.spawnX + (c.spawnX < 0 ? 15 : -15), c.spawnZ, false);
+      createBuilding('supply', c.id, c.spawnX, c.spawnZ + (c.spawnZ > 0 ? -15 : 15), false);
+      createBuilding('factory', c.id, c.spawnX + (c.spawnX < 0 ? 17 : -17), c.spawnZ + (c.spawnZ > 0 ? -12 : 12), false);
+      const dz = createUnit('dozer', c.id, c.spawnX + 7, c.spawnZ + 7);
+      createUnit('tank', c.id, c.spawnX + 10, c.spawnZ + 3);
+      if (c.id === localPlayerId) {
+        selected = [dz];
+        dz.ring.visible = true;
+      }
+    });
+  }
 
+  function startBotGame() {
+    clearGameObjects();
+    createSupplyNodes();
+    gameStyle = 'bot';
+    localPlayerId = 'local-player';
     const enemyTeam = botTeam === 1 ? 2 : 1;
-    const is2v2 = botMode === '2v2';
 
     commanders = [
-      { id: 'player-1', name: 'أنت', team: botTeam, color: botColor, isBot: false, spawnX: -125, spawnZ: 125, cash: 5000, alive: true },
-      { id: 'bot-enemy-1', name: 'بوت العدو 1', team: enemyTeam, color: '#ef4444', isBot: true, spawnX: 125, spawnZ: -125, cash: 5000, alive: true }
+      { id: 'local-player', name: 'أنت', team: botTeam, color: botColor, isBot: false, spawnX: -125, spawnZ: 125, cash: 5000, alive: true },
+      { id: 'bot-1', name: 'بوت 1', team: enemyTeam, color: '#ef4444', isBot: true, spawnX: 125, spawnZ: -125, cash: 5000, alive: true }
     ];
-
-    if (is2v2) {
+    if (botMode === '2v2') {
       commanders.push(
-        { id: 'bot-ally-2', name: 'حليف البوت', team: botTeam, color: '#38bdf8', isBot: true, spawnX: -125, spawnZ: 30, cash: 5000, alive: true },
-        { id: 'bot-enemy-2', name: 'بوت العدو 2', team: enemyTeam, color: '#f97316', isBot: true, spawnX: 125, spawnZ: -30, cash: 5000, alive: true }
+        { id: 'bot-ally', name: 'حليف البوت', team: botTeam, color: '#38bdf8', isBot: true, spawnX: -125, spawnZ: 30, cash: 5000, alive: true },
+        { id: 'bot-2', name: 'بوت 2', team: enemyTeam, color: '#f97316', isBot: true, spawnX: 125, spawnZ: -30, cash: 5000, alive: true }
       );
     }
 
-    initCommandersBases();
-    document.getElementById('hud-mode-tag').textContent = `ضد بوت (${botMode})`;
+    populateBases();
+    camTarget.set(-125, 0, 125);
+    document.getElementById('hud-mode-label').textContent = `بوت (${botMode})`;
     document.getElementById('top-hud').style.display = 'flex';
     document.getElementById('zh-dock').style.display = 'flex';
-    camTarget.set(-125, 0, 125);
-    showScreen(null);
+    openScreen(null);
     refreshHUD();
   }
 
-  // تهيئة مباراة أونلاين مشتركة لجميع اللاعبين في الغرفة
-  function startMultiplayerMatch(room) {
-    clearWorld();
-    matchMode = 'online';
-    localCommanderId = socket ? socket.id : 'local-player';
+  function beginSharedOnlineMatch(room) {
+    clearGameObjects();
+    createSupplyNodes();
+    gameStyle = 'online';
+    localPlayerId = socket ? socket.id : 'p-local';
 
-    const spawnSpots = [
+    const spawns = [
       { x: -125, z: 125 },
       { x: 125, z: -125 },
       { x: -125, z: 30 },
@@ -1180,8 +1419,7 @@ window.addEventListener('DOMContentLoaded', () => {
     ];
 
     commanders = room.players.map((p, idx) => {
-      const sp = spawnSpots[idx % spawnSpots.length];
-      if (p.id === localCommanderId) localTeam = Number(p.team);
+      const sp = spawns[idx % spawns.length];
       return {
         id: p.id,
         name: p.name,
@@ -1195,52 +1433,35 @@ window.addEventListener('DOMContentLoaded', () => {
       };
     });
 
-    initCommandersBases();
-    const myCmd = commanders.find(c => c.id === localCommanderId);
-    if (myCmd) camTarget.set(myCmd.spawnX, 0, myCmd.spawnZ);
-
-    document.getElementById('hud-mode-tag').textContent = `أونلاين (${room.mode})`;
+    populateBases();
+    const me = getLocalCommander();
+    if (me) camTarget.set(me.spawnX, 0, me.spawnZ);
+    document.getElementById('hud-mode-label').textContent = `أونلاين (${room.mode})`;
     document.getElementById('top-hud').style.display = 'flex';
     document.getElementById('zh-dock').style.display = 'flex';
-    showScreen(null);
+    openScreen(null);
     refreshHUD();
   }
 
-  function initCommandersBases() {
-    commanders.forEach(c => {
-      createBuilding('command', c.id, c.spawnX, c.spawnZ, false);
-      createBuilding('power', c.id, c.spawnX + (c.spawnX < 0 ? 14 : -14), c.spawnZ, false);
-      createBuilding('supply', c.id, c.spawnX, c.spawnZ + (c.spawnZ > 0 ? -15 : 15), false);
-      createBuilding('factory', c.id, c.spawnX + (c.spawnX < 0 ? 16 : -16), c.spawnZ + (c.spawnZ > 0 ? -12 : 12), false);
-      const dz = createUnit('dozer', c.id, c.spawnX + 7, c.spawnZ + 7);
-      createUnit('tank', c.id, c.spawnX + 10, c.spawnZ + 3);
-      if (c.id === localCommanderId) {
-        selected = [dz];
-        dz.ring.visible = true;
-      }
-    });
-  }
+  document.getElementById('btn-launch-bot').onclick = startBotGame;
 
-  document.getElementById('btn-start-bot-match').onclick = startBotMatch;
-
-  // إرسال واستقبال أوامر الحركة والهجوم والبناء في الأونلاين
-  function sendRemoteAction(actionObj) {
-    if (matchMode === 'online' && socket && currentRoom) {
-      socket.emit('match:action', { roomId: currentRoom.id, ...actionObj });
+  function emitGameAction(payload) {
+    if (gameStyle === 'online' && socket && activeLobbyRoom) {
+      socket.emit('match:action', { roomId: activeLobbyRoom.id, ...payload });
     }
   }
 
-  function applyRemoteAction(data) {
+  function receiveSharedAction(data) {
     if (!data || !data.fromId) return;
     if (data.type === 'move') {
-      data.moves.forEach(m => {
+      (data.moves || []).forEach(m => {
         const u = units.find(item => item.alive && item.id === m.unitId);
         if (u) { u.destX = m.x; u.destZ = m.z; u.hasMove = true; u.target = null; }
       });
     } else if (data.type === 'attack') {
       const target = units.find(item => item.alive && item.id === data.targetId)
         || buildings.find(item => item.alive && item.id === data.targetId);
-      data.unitIds.forEach(uid => {
+      (data.unitIds || []).forEach(uid => {
         const u = units.find(item => item.alive && item.id === uid);
         if (u && target) { u.target = target; u.destX = target.x; u.destZ = target.z; u.hasMove = true; }
       });
@@ -1265,98 +1486,129 @@ window.addEventListener('DOMContentLoaded', () => {
     return false;
   }
 
-  function enqueueLocalUnit(uType) {
-    const sp = UNIT_SPECS[uType];
-    if (getLocalCash() < sp.cost) return;
-    const b = selected.find(s => s.kind === 'building' && isLocalControlled(s.ownerId) && !s.constructing && canBuildingMake(s.type, uType))
-      || buildings.find(item => item.alive && !item.constructing && isLocalControlled(item.ownerId) && canBuildingMake(item.type, uType));
+  function enqueueUnit(unitType) {
+    const me = getLocalCommander();
+    const spec = UNIT_SPECS[unitType];
+    if (!me || me.cash < spec.cost) return;
+    const b = selected.find(s => s.kind === 'building' && ownsEntity(s.ownerId) && !s.constructing && canBuildingMake(s.type, unitType))
+      || buildings.find(item => item.alive && !item.constructing && ownsEntity(item.ownerId) && canBuildingMake(item.type, unitType));
     if (!b) return;
-    addLocalCash(-sp.cost);
-    b.queue.push({ unitType: uType, progress: 0, totalTime: sp.time });
-    sendRemoteAction({ type: 'produce', buildingId: b.id, unitType: uType });
+    me.cash -= spec.cost;
+    b.queue.push({ unitType, progress: 0, totalTime: spec.time });
+    emitGameAction({ type: 'produce', buildingId: b.id, unitType });
     refreshHUD();
   }
 
   function startBuildPlacement(bType) {
-    const sp = BUILDING_SPECS[bType];
-    if (getLocalCash() < sp.cost) return;
-    const dz = selected.find(s => s.kind === 'unit' && s.type === 'dozer' && isLocalControlled(s.ownerId))
-      || units.find(u => u.alive && u.type === 'dozer' && isLocalControlled(u.ownerId));
-    if (!dz) return;
-    selected = [dz];
-    units.forEach(u => u.ring.visible = (u === dz));
+    const me = getLocalCommander();
+    const spec = BUILDING_SPECS[bType];
+    if (!me || me.cash < spec.cost) return;
+    const dozer = selected.find(s => s.kind === 'unit' && s.type === 'dozer' && ownsEntity(s.ownerId))
+      || units.find(u => u.alive && u.type === 'dozer' && ownsEntity(u.ownerId));
+    if (!dozer) return;
+    selected = [dozer];
+    units.forEach(u => u.ring.visible = (u === dozer));
     placementType = bType;
-    document.getElementById('placement-text').textContent = `اختر مكان بناء: ${sp.name} ($${sp.cost})`;
+    document.getElementById('placement-badge-icon').innerHTML = getEmblemSVG(bType);
     document.getElementById('placement-banner').style.display = 'flex';
     refreshHUD();
   }
 
-  function cancelPlacement() {
-    placementType = null;
-    document.getElementById('placement-banner').style.display = 'none';
-    refreshHUD();
-  }
-  document.getElementById('btn-cancel-place').onclick = cancelPlacement;
-
   function refreshRightPanel() {
     rightPanel.innerHTML = '';
-    const hasDozer = selected.some(s => s.kind === 'unit' && s.type === 'dozer' && isLocalControlled(s.ownerId));
-    const cash = getLocalCash();
+    const me = getLocalCommander();
+    const cash = me ? me.cash : 0;
+    const hasDozer = selected.some(s => s.kind === 'unit' && s.type === 'dozer' && ownsEntity(s.ownerId));
 
-    const items = hasDozer || placementType
+    const list = hasDozer || placementType
       ? ['power', 'supply', 'barracks', 'factory', 'airfield', 'cannon', 'aa'].map(t => ({
-          label: BUILDING_SPECS[t].name,
-          cost: BUILDING_SPECS[t].cost,
-          active: placementType === t,
-          onClick: () => startBuildPlacement(t)
+          key: t, cost: BUILDING_SPECS[t].cost, active: placementType === t, onClick: () => startBuildPlacement(t)
         }))
       : ['dozer', 'soldier', 'technical', 'tank', 'rocket', 'heli', 'mig'].map(t => ({
-          label: UNIT_SPECS[t].name,
-          cost: UNIT_SPECS[t].cost,
-          active: false,
-          onClick: () => enqueueLocalUnit(t)
+          key: t, cost: UNIT_SPECS[t].cost, active: false, onClick: () => enqueueUnit(t)
         }));
 
-    items.forEach(it => {
+    list.forEach(item => {
       const btn = document.createElement('button');
-      btn.className = 'modern-cmd-card' + (it.active ? ' selected-build' : '');
-      btn.disabled = cash < it.cost;
-      btn.innerHTML = `<span>${it.label}</span><div class="cmd-meta-row"><span class="cmd-cost">$${it.cost}</span></div>`;
-      btn.onclick = it.onClick;
+      btn.className = 'modern-cmd-card' + (item.active ? ' selected-build' : '');
+      btn.disabled = cash < item.cost;
+      btn.innerHTML = `${getEmblemSVG(item.key)}<div class="cmd-meta-row"><span class="cmd-count"></span><span class="cmd-cost">$${item.cost}</span></div>`;
+      btn.onclick = item.onClick;
       rightPanel.appendChild(btn);
     });
   }
 
   function refreshHUD() {
-    document.getElementById('hud-cash').textContent = '$' + Math.floor(getLocalCash());
+    const me = getLocalCommander();
+    document.getElementById('hud-cash').textContent = Math.floor(me ? me.cash : 0);
     const badge = document.getElementById('unit-badge-wrap');
     const hpFill = document.getElementById('unit-hp-fill');
     queueArea.innerHTML = '';
+    badge.innerHTML = '';
 
     if (selected.length === 0) {
-      badge.textContent = 'لا يوجد تحديد';
       hpFill.style.width = '0%';
     } else if (selected.length === 1) {
       const s = selected[0];
-      badge.textContent = s.name;
+      badge.innerHTML = `${getEmblemSVG(s.type)}`;
       hpFill.style.width = Math.max(0, (s.hp / s.maxHp) * 100) + '%';
       if (s.kind === 'building' && s.queue.length > 0) {
         s.queue.forEach(q => {
           const slot = document.createElement('div');
           slot.className = 'queue-slot';
-          slot.innerHTML = `<div class="queue-progress" style="height:${Math.min(100, (q.progress / q.totalTime) * 100)}%"></div><span>${UNIT_SPECS[q.unitType].name}</span>`;
+          slot.innerHTML = `<div class="queue-progress" style="height:${Math.min(100, (q.progress / q.totalTime) * 100)}%"></div>${getEmblemSVG(q.unitType)}`;
           queueArea.appendChild(slot);
         });
       }
     } else {
-      badge.textContent = `محدد: ${selected.length}`;
+      badge.innerHTML = `${getEmblemSVG('tank')}<span class="cmd-count">×${selected.length}</span>`;
       const avg = selected.reduce((a, b) => a + b.hp / b.maxHp, 0) / selected.length;
       hpFill.style.width = Math.max(0, avg * 100) + '%';
     }
     refreshRightPanel();
   }
 
-  // التفاعل بالماوس واللمس
+  // قوى التحالف
+  const coalitionMenu = document.getElementById('coalition-menu');
+  function syncStars() {
+    [1, 2, 3].forEach(n => {
+      document.getElementById('star-' + n).classList.toggle('unlocked', coalitionStars >= n);
+    });
+    document.getElementById('act-para').disabled = coalitionStars < 1;
+    document.getElementById('act-armor-drop').disabled = coalitionStars < 2;
+    document.getElementById('act-barrage').disabled = coalitionStars < 3;
+  }
+  document.getElementById('minimap-stars-row').onclick = e => {
+    e.stopPropagation();
+    coalitionMenu.style.display = coalitionMenu.style.display === 'flex' ? 'none' : 'flex';
+    syncStars();
+  };
+  function triggerCoalition(type, reqStars, x, z) {
+    if (coalitionStars < reqStars) return;
+    coalitionStars -= reqStars;
+    if (type === 'para') {
+      for (let i = 0; i < 4; i++) createUnit('soldier', localPlayerId, x + (i - 1.5) * 2.5, z);
+    } else if (type === 'armor') {
+      createUnit('tank', localPlayerId, x - 3, z);
+      createUnit('tank', localPlayerId, x + 3, z);
+    } else if (type === 'barrage') {
+      for (let k = 0; k < 5; k++) {
+        const bx = x + (Math.random() - 0.5) * 18;
+        const bz = z + (Math.random() - 0.5) * 18;
+        boom(bx, 1, bz, 2.2);
+        units.forEach(u => { if (u.alive && !areTeammates(localPlayerId, u.ownerId) && Math.hypot(u.x - bx, u.z - bz) < 10) u.hp -= 120; });
+        buildings.forEach(b => { if (b.alive && !areTeammates(localPlayerId, b.ownerId) && Math.hypot(b.x - bx, b.z - bz) < 12) b.hp -= 170; });
+      }
+    }
+    coalitionTarget = null;
+    document.getElementById('placement-banner').style.display = 'none';
+    syncStars();
+  }
+  document.getElementById('act-para').onclick = () => { coalitionTarget = { type: 'para', req: 1 }; coalitionMenu.style.display = 'none'; document.getElementById('placement-banner').style.display = 'flex'; };
+  document.getElementById('act-armor-drop').onclick = () => { coalitionTarget = { type: 'armor', req: 2 }; coalitionMenu.style.display = 'none'; document.getElementById('placement-banner').style.display = 'flex'; };
+  document.getElementById('act-barrage').onclick = () => { coalitionTarget = { type: 'barrage', req: 3 }; coalitionMenu.style.display = 'none'; document.getElementById('placement-banner').style.display = 'flex'; };
+
+  // التفاعل باللمس والماوس
   const raycaster = new THREE.Raycaster();
   const ptr = new THREE.Vector2();
   const selBox = document.getElementById('selection-box');
@@ -1370,11 +1622,11 @@ window.addEventListener('DOMContentLoaded', () => {
     return hit.length ? hit[0].point : null;
   }
 
-  function pickAt(cx, cy) {
+  function pickEntity(cx, cy) {
     const v = new THREE.Vector3();
     let best = null, bestD = 50;
     for (const item of [...units.filter(u => u.alive), ...buildings.filter(b => b.alive)]) {
-      v.set(item.x, item.isAir ? item.curY : 1.5, item.z).project(camera);
+      v.set(item.x, item.isAir ? item.curHeight : 1.5, item.z).project(camera);
       if (v.z > 1) continue;
       const sx = (v.x * 0.5 + 0.5) * window.innerWidth;
       const sy = (-v.y * 0.5 + 0.5) * window.innerHeight;
@@ -1400,7 +1652,7 @@ window.addEventListener('DOMContentLoaded', () => {
       dragStart = { x: e.clientX, y: e.clientY };
       return;
     }
-    if (!placementType && Math.hypot(dx, dy) > 10) {
+    if (!placementType && !coalitionTarget && Math.hypot(dx, dy) > 10) {
       selBox.style.display = 'block';
       selBox.style.left = Math.min(dragStart.x, e.clientX) + 'px';
       selBox.style.top = Math.min(dragStart.y, e.clientY) + 'px';
@@ -1416,18 +1668,26 @@ window.addEventListener('DOMContentLoaded', () => {
     if (panMode) return;
 
     const dx = e.clientX - dragStart.x, dy = e.clientY - dragStart.y;
+    const pt = screenToGround(e.clientX, e.clientY);
 
-    if (placementType) {
-      const pt = screenToGround(e.clientX, e.clientY);
+    if (coalitionTarget && pt) {
+      triggerCoalition(coalitionTarget.type, coalitionTarget.req, pt.x, pt.z);
+      return;
+    }
+
+    if (placementType && pt) {
+      const me = getLocalCommander();
       const bType = placementType;
       const sp = BUILDING_SPECS[bType];
-      if (pt && getLocalCash() >= sp.cost) {
-        const dz = selected.find(s => s.kind === 'unit' && s.type === 'dozer' && isLocalControlled(s.ownerId));
-        if (dz) {
-          addLocalCash(-sp.cost);
-          dz.buildTask = { bType, x: pt.x, z: pt.z, building: null };
-          dz.destX = pt.x; dz.destZ = pt.z + sp.radius + 2.5; dz.hasMove = true;
-          cancelPlacement();
+      if (me && me.cash >= sp.cost) {
+        const dozer = selected.find(s => s.kind === 'unit' && s.type === 'dozer' && ownsEntity(s.ownerId))
+          || units.find(u => u.alive && u.type === 'dozer' && ownsEntity(u.ownerId));
+        if (dozer) {
+          me.cash -= sp.cost;
+          dozer.buildTask = { bType, x: pt.x, z: pt.z, building: null };
+          dozer.destX = pt.x; dozer.destZ = pt.z + sp.radius + 2.5; dozer.hasMove = true;
+          placementType = null;
+          document.getElementById('placement-banner').style.display = 'none';
           refreshHUD();
         }
       }
@@ -1440,8 +1700,8 @@ window.addEventListener('DOMContentLoaded', () => {
       const v = new THREE.Vector3();
       const picked = [];
       for (const u of units) {
-        if (!u.alive || !isLocalControlled(u.ownerId)) continue;
-        v.set(u.x, u.isAir ? u.curY : 1, u.z).project(camera);
+        if (!u.alive || !ownsEntity(u.ownerId)) continue;
+        v.set(u.x, u.isAir ? u.curHeight : 1, u.z).project(camera);
         const sx = (v.x * 0.5 + 0.5) * window.innerWidth;
         const sy = (-v.y * 0.5 + 0.5) * window.innerHeight;
         if (sx >= minX && sx <= maxX && sy >= minY && sy <= maxY) picked.push(u);
@@ -1455,51 +1715,44 @@ window.addEventListener('DOMContentLoaded', () => {
       return;
     }
 
-    const clicked = pickAt(e.clientX, e.clientY);
-    const myUnits = selected.filter(s => s.kind === 'unit' && isLocalControlled(s.ownerId));
+    const clicked = pickEntity(e.clientX, e.clientY);
+    const myUnits = selected.filter(s => s.kind === 'unit' && ownsEntity(s.ownerId));
 
-    if (clicked && isLocalControlled(clicked.ownerId)) {
+    if (clicked && ownsEntity(clicked.ownerId)) {
       buildings.forEach(b => b.ring.visible = (b === clicked));
       units.forEach(u => u.ring.visible = (u === clicked));
       selected = [clicked];
       refreshHUD();
-    } else if (clicked && !areAllies(localCommanderId, clicked.ownerId) && myUnits.length > 0) {
+    } else if (clicked && !areTeammates(localPlayerId, clicked.ownerId) && myUnits.length > 0) {
       myUnits.forEach(u => {
         if (u.range > 0) { u.target = clicked; u.destX = clicked.x; u.destZ = clicked.z; u.hasMove = true; }
       });
-      sendRemoteAction({
-        type: 'attack',
-        unitIds: myUnits.map(u => u.id),
-        targetId: clicked.id
+      emitGameAction({ type: 'attack', unitIds: myUnits.map(u => u.id), targetId: clicked.id });
+    } else if (myUnits.length > 0 && pt) {
+      const cols = Math.ceil(Math.sqrt(myUnits.length));
+      const moves = [];
+      myUnits.forEach((u, idx) => {
+        if (u.type === 'harvester') return;
+        if (u.type === 'dozer') u.buildTask = null;
+        const r = Math.floor(idx / cols) - 1;
+        const c = (idx % cols) - (cols - 1) / 2;
+        u.destX = THREE.MathUtils.clamp(pt.x + c * 4.8, -HALF_MAP + 6, HALF_MAP - 6);
+        u.destZ = THREE.MathUtils.clamp(pt.z + r * 4.8, -HALF_MAP + 6, HALF_MAP - 6);
+        u.hasMove = true; u.target = null;
+        moves.push({ unitId: u.id, x: u.destX, z: u.destZ });
       });
-    } else if (myUnits.length > 0) {
-      const pt = screenToGround(e.clientX, e.clientY);
-      if (pt) {
-        const cols = Math.ceil(Math.sqrt(myUnits.length));
-        const moves = [];
-        myUnits.forEach((u, idx) => {
-          if (u.type === 'harvester') return;
-          if (u.type === 'dozer') u.buildTask = null;
-          const r = Math.floor(idx / cols) - 1;
-          const c = (idx % cols) - (cols - 1) / 2;
-          u.destX = THREE.MathUtils.clamp(pt.x + c * 4.5, -HALF_MAP + 6, HALF_MAP - 6);
-          u.destZ = THREE.MathUtils.clamp(pt.z + r * 4.5, -HALF_MAP + 6, HALF_MAP - 6);
-          u.hasMove = true; u.target = null;
-          moves.push({ unitId: u.id, x: u.destX, z: u.destZ });
-        });
-        sendRemoteAction({ type: 'move', moves });
-      }
+      emitGameAction({ type: 'move', moves });
     }
   });
 
   document.getElementById('btn-sel-army').onclick = () => {
-    const army = units.filter(u => u.alive && isLocalControlled(u.ownerId) && u.type !== 'dozer' && u.type !== 'harvester');
+    const army = units.filter(u => u.alive && ownsEntity(u.ownerId) && u.type !== 'dozer' && u.type !== 'harvester');
     units.forEach(u => u.ring.visible = army.includes(u));
     selected = army;
     refreshHUD();
   };
   document.getElementById('btn-sel-dozer').onclick = () => {
-    const dz = units.find(u => u.alive && isLocalControlled(u.ownerId) && u.type === 'dozer');
+    const dz = units.find(u => u.alive && ownsEntity(u.ownerId) && u.type === 'dozer');
     if (dz) { selected = [dz]; units.forEach(u => u.ring.visible = (u === dz)); camTarget.set(dz.x, 0, dz.z); refreshHUD(); }
   };
   document.getElementById('btn-stop').onclick = () => {
@@ -1508,95 +1761,100 @@ window.addEventListener('DOMContentLoaded', () => {
   const btnPan = document.getElementById('btn-pan-mode');
   btnPan.onclick = () => { panMode = !panMode; btnPan.classList.toggle('active', panMode); };
 
-  function exitMatchToMenu() {
-    clearWorld();
+  function exitToMainMenu() {
+    clearGameObjects();
     document.getElementById('top-hud').style.display = 'none';
     document.getElementById('zh-dock').style.display = 'none';
-    if (socket && currentRoom) socket.emit('room:leave', { roomId: currentRoom.id });
-    currentRoom = null;
-    showScreen('main');
+    if (socket && activeLobbyRoom) socket.emit('room:leave', { roomId: activeLobbyRoom.id });
+    activeLobbyRoom = null;
+    openScreen('main');
   }
-  document.getElementById('btn-hud-exit').onclick = exitMatchToMenu;
-  document.getElementById('btn-exit-to-menu').onclick = exitMatchToMenu;
-  document.getElementById('btn-spectate-match').onclick = () => {
-    isSpectating = true;
+
+  document.getElementById('btn-hud-exit').onclick = exitToMainMenu;
+  document.getElementById('btn-quit-game').onclick = exitToMainMenu;
+  document.getElementById('btn-watch-game').onclick = () => {
+    isSpectatingAfterEnd = true;
     panMode = true;
     btnPan.classList.add('active');
-    showScreen(null);
+    openScreen(null);
   };
 
-  // منطق البوت في الوضع الأوفلاين
-  let botTimer = 4;
-  function updateBots(dt) {
-    if (matchMode !== 'bot') return;
-    botTimer -= dt;
-    if (botTimer > 0) return;
-    botTimer = 6.5;
+  // ذكاء البوت في وضع اللعب ضد بوت
+  let botCycle = 5;
+  function stepBots(dt) {
+    if (gameStyle !== 'bot') return;
+    botCycle -= dt;
+    if (botCycle > 0) return;
+    botCycle = 7;
 
-    for (const cmd of commanders) {
-      if (!cmd.isBot || !cmd.alive) continue;
+    commanders.forEach(cmd => {
+      if (!cmd.isBot || !cmd.alive) return;
       const fac = buildings.find(b => b.alive && !b.constructing && b.ownerId === cmd.id && b.type === 'factory');
       if (fac && fac.queue.length < 2) {
-        fac.queue.push({ unitType: Math.random() > 0.45 ? 'tank' : 'rocket', progress: 0, totalTime: 3.5 });
+        fac.queue.push({ unitType: Math.random() > 0.4 ? 'tank' : 'rocket', progress: 0, totalTime: 4.0 });
       }
-      const myAttackers = units.filter(u => u.alive && u.ownerId === cmd.id && u.range > 0);
-      if (myAttackers.length >= 2) {
-        const hostileCC = buildings.find(b => b.alive && b.type === 'command' && !areAllies(cmd.id, b.ownerId));
+      const attackers = units.filter(u => u.alive && u.ownerId === cmd.id && u.range > 0);
+      if (attackers.length >= 2) {
+        const hostileCC = buildings.find(b => b.alive && b.type === 'command' && !areTeammates(cmd.id, b.ownerId));
         if (hostileCC) {
-          myAttackers.forEach(u => {
+          attackers.forEach(u => {
             if (!u.hasMove && !u.target) {
-              u.destX = hostileCC.x + (Math.random() - 0.5) * 20;
-              u.destZ = hostileCC.z + (Math.random() - 0.5) * 20;
+              u.destX = hostileCC.x + (Math.random() - 0.5) * 24;
+              u.destZ = hostileCC.z + (Math.random() - 0.5) * 24;
               u.hasMove = true;
             }
           });
         }
       }
+    });
+  }
+
+  function checkMatchOutcome() {
+    if (matchEndedModalShown || isSpectatingAfterEnd || commanders.length === 0) return;
+    const anyHostileCC = buildings.some(b => b.alive && b.type === 'command' && !areTeammates(localPlayerId, b.ownerId));
+    const anyTeamCC = buildings.some(b => b.alive && b.type === 'command' && areTeammates(localPlayerId, b.ownerId));
+
+    if (!anyHostileCC) {
+      matchEndedModalShown = true;
+      document.getElementById('end-heading').textContent = 'فوز الفريق!';
+      document.getElementById('end-heading').style.color = '#4ade80';
+      document.getElementById('end-detail').textContent = 'تم تدمير مقر قيادة الخصم';
+      openScreen('end');
+    } else if (!anyTeamCC) {
+      matchEndedModalShown = true;
+      document.getElementById('end-heading').textContent = 'خسارة';
+      document.getElementById('end-heading').style.color = '#f87171';
+      document.getElementById('end-detail').textContent = 'تم تدمير مقر القيادة';
+      openScreen('end');
     }
   }
 
-  function checkEndCondition() {
-    if (matchEndedShown || isSpectating || commanders.length === 0) return;
-    const aliveEnemyCC = buildings.some(b => b.alive && b.type === 'command' && !areAllies(localCommanderId, b.ownerId));
-    const aliveMyCC = buildings.some(b => b.alive && b.type === 'command' && areAllies(localCommanderId, b.ownerId));
-
-    if (!aliveEnemyCC) {
-      matchEndedShown = true;
-      document.getElementById('endgame-title').textContent = '🎉 انتصار الفريق!';
-      document.getElementById('endgame-title').style.color = '#4ade80';
-      document.getElementById('endgame-reason').textContent = 'تم تدمير مقر قيادة الخصم بنجاح';
-      showScreen('endgame');
-    } else if (!aliveMyCC) {
-      matchEndedShown = true;
-      document.getElementById('endgame-title').textContent = '💀 هزيمة';
-      document.getElementById('endgame-title').style.color = '#f87171';
-      document.getElementById('endgame-reason').textContent = 'تم تدمير مقر قيادتك';
-      showScreen('endgame');
-    }
-  }
-
+  let starTimer = 0;
   function updateSimulation(dt) {
     if (commanders.length === 0) return;
 
+    starTimer += dt;
+    if (starTimer >= 16 && coalitionStars < 3) { starTimer = 0; coalitionStars++; syncStars(); }
+
     const desiredPos = camTarget.clone().add(camOffset);
-    camera.position.lerp(desiredPos, Math.min(1, 9 * dt));
+    camera.position.lerp(desiredPos, Math.min(1, 9.5 * dt));
     camera.lookAt(camTarget);
 
-    updateBots(dt);
+    stepBots(dt);
 
     for (const b of buildings) {
       if (!b.alive) continue;
       if (b.constructing) {
         b.buildProgress += dt;
         const pct = Math.min(1, b.buildProgress / b.buildDuration);
-        b.root.scale.y = 0.2 + pct * 0.8;
+        b.root.scale.y = 0.15 + pct * 0.85;
         if (b.buildProgress >= b.buildDuration) {
           b.constructing = false;
           b.root.scale.y = 1;
           b.hp = b.maxHp;
-          if (b.type === 'supply') spawnUnit('harvester', b.ownerId, b.x, b.z + b.radius + 4, b);
+          if (b.type === 'supply') spawnUnit('harvester', b.ownerId, b.x, b.z + b.radius + 5, b);
           recalcPower();
-          if (isLocalControlled(b.ownerId)) refreshHUD();
+          if (ownsEntity(b.ownerId)) refreshHUD();
         }
         continue;
       }
@@ -1606,17 +1864,20 @@ window.addEventListener('DOMContentLoaded', () => {
         cur.progress += dt;
         if (cur.progress >= cur.totalTime) {
           b.queue.shift();
-          spawnUnit(cur.unitType, b.ownerId, b.x, b.z + b.radius + 3, b);
+          const created = spawnUnit(cur.unitType, b.ownerId, b.x, b.z + b.radius + 3, b);
+          if (ownsEntity(b.ownerId)) {
+            emitGameAction({ type: 'spawned', unitId: created.id, unitType: cur.unitType, x: created.x, z: created.z });
+          }
         }
       }
 
       if (b.range > 0) {
         b.cooldown = Math.max(0, b.cooldown - dt);
-        const enemy = units.find(u => u.alive && !areAllies(b.ownerId, u.ownerId) && Math.hypot(u.x - b.x, u.z - b.z) <= b.range);
+        const enemy = units.find(u => u.alive && !areTeammates(b.ownerId, u.ownerId) && Math.hypot(u.x - b.x, u.z - b.z) <= b.range);
         if (enemy && b.cooldown <= 0) {
-          b.cooldown = 1.1;
+          b.cooldown = 1.15;
           if (b.gunHead) b.gunHead.rotation.y = Math.atan2(enemy.x - b.x, enemy.z - b.z);
-          fireProj(b.x, 4.2, b.z, enemy.x, enemy.isAir ? enemy.curY : 1.2, enemy.z, b.ownerId, b.dmg, enemy, b.type === 'aa');
+          fireProj(b.x, 4.5, b.z, enemy.x, enemy.isAir ? enemy.curHeight : 1.2, enemy.z, b.ownerId, b.dmg, enemy, b.type === 'aa');
         }
       }
     }
@@ -1627,10 +1888,10 @@ window.addEventListener('DOMContentLoaded', () => {
 
       if (u.type === 'dozer' && u.buildTask) {
         const t = u.buildTask;
-        if (!t.building && Math.hypot(t.x - u.x, t.z - u.z) <= BUILDING_SPECS[t.bType].radius + 5) {
+        if (!t.building && Math.hypot(t.x - u.x, t.z - u.z) <= BUILDING_SPECS[t.bType].radius + 5.5) {
           u.hasMove = false;
           t.building = createBuilding(t.bType, u.ownerId, t.x, t.z, true);
-          sendRemoteAction({ type: 'build', bType: t.bType, x: t.x, z: t.z });
+          emitGameAction({ type: 'build', bType: t.bType, x: t.x, z: t.z });
         }
         if (t.building && !t.building.constructing) u.buildTask = null;
       }
@@ -1638,28 +1899,28 @@ window.addEventListener('DOMContentLoaded', () => {
       if (u.type === 'harvester') {
         if (u.harvestState === 'to_node') {
           if (!u.targetNode) u.targetNode = supplyNodes[0];
-          if (Math.hypot(u.targetNode.x - u.x, u.targetNode.z - u.z) > 4.5) {
+          if (Math.hypot(u.targetNode.x - u.x, u.targetNode.z - u.z) > 4.8) {
             u.destX = u.targetNode.x; u.destZ = u.targetNode.z; u.hasMove = true;
           } else { u.hasMove = false; u.cashLoad = 250; u.harvestState = 'to_depot'; }
         } else {
           const depot = buildings.find(b => b.alive && !b.constructing && b.ownerId === u.ownerId && b.type === 'supply');
           if (depot) {
-            if (Math.hypot(depot.x - u.x, depot.z - u.z) > depot.radius + 3.5) {
+            if (Math.hypot(depot.x - u.x, depot.z - u.z) > depot.radius + 3.8) {
               u.destX = depot.x; u.destZ = depot.z; u.hasMove = true;
             } else {
               u.hasMove = false;
               const cmd = commanders.find(c => c.id === u.ownerId);
               if (cmd) cmd.cash += u.cashLoad;
               u.cashLoad = 0; u.harvestState = 'to_node';
-              if (isLocalControlled(u.ownerId)) refreshHUD();
+              if (ownsEntity(u.ownerId)) refreshHUD();
             }
           }
         }
       }
 
       if (u.range > 0 && (!u.target || !u.target.alive)) {
-        u.target = units.find(eu => eu.alive && !areAllies(u.ownerId, eu.ownerId) && Math.hypot(eu.x - u.x, eu.z - u.z) <= u.range * 1.1)
-          || buildings.find(eb => eb.alive && !areAllies(u.ownerId, eb.ownerId) && Math.hypot(eb.x - u.x, eb.z - u.z) <= u.range * 1.1)
+        u.target = units.find(eu => eu.alive && !areTeammates(u.ownerId, eu.ownerId) && Math.hypot(eu.x - u.x, eu.z - u.z) <= u.range * 1.15)
+          || buildings.find(eb => eb.alive && !areTeammates(u.ownerId, eb.ownerId) && Math.hypot(eb.x - u.x, eb.z - u.z) <= u.range * 1.15)
           || null;
       }
 
@@ -1671,7 +1932,7 @@ window.addEventListener('DOMContentLoaded', () => {
 
       if (move) {
         const dx = mx - u.x, dz = mz - u.z, dist = Math.hypot(dx, dz);
-        if (dist > 0.8) {
+        if (dist > 0.9) {
           u.bodyGroup.rotation.y = Math.atan2(dx, dz);
           u.x += (dx / dist) * u.speed * dt;
           u.z += (dz / dist) * u.speed * dt;
@@ -1682,39 +1943,39 @@ window.addEventListener('DOMContentLoaded', () => {
 
       u.x = THREE.MathUtils.clamp(u.x, -HALF_MAP + 5, HALF_MAP - 5);
       u.z = THREE.MathUtils.clamp(u.z, -HALF_MAP + 5, HALF_MAP - 5);
-      u.root.position.set(u.x, u.isAir ? u.curY : 0, u.z);
+      u.root.position.set(u.x, u.isAir ? u.curHeight : 0, u.z);
 
       if (u.range > 0 && u.target && u.target.alive) {
         const d = Math.hypot(u.target.x - u.x, u.target.z - u.z);
         if (d <= u.range && u.cooldown <= 0) {
           u.cooldown = u.rate;
-          fireProj(u.x, u.isAir ? u.curY - 0.4 : 1.5, u.z, u.target.x, u.target.isAir ? u.target.curY : 1.2, u.target.z, u.ownerId, u.dmg, u.target, false);
+          fireProj(u.x, u.isAir ? u.curHeight - 0.4 : 1.5, u.z, u.target.x, u.target.isAir ? u.target.curHeight : 1.2, u.target.z, u.ownerId, u.dmg, u.target, false);
         }
       }
     }
 
-    for (const p of projPool) {
+    for (const p of projectiles) {
       if (!p.active) continue;
       p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.life -= dt;
       p.mesh.position.set(p.x, p.y, p.z);
       let hit = false;
 
       for (const u of units) {
-        if (!u.alive || areAllies(p.ownerId, u.ownerId)) continue;
+        if (!u.alive || areTeammates(p.ownerId, u.ownerId)) continue;
         if (Math.hypot(u.x - p.x, u.z - p.z) < u.radius + 1.1) {
           u.hp -= p.dmg;
-          boom(p.x, p.y, p.z, 0.9);
-          if (u.hp <= 0) { u.alive = false; u.root.visible = false; boom(u.x, 1.2, u.z, 2.2); }
+          boom(p.x, p.y, p.z, 0.95);
+          if (u.hp <= 0) { u.alive = false; u.root.visible = false; boom(u.x, 1.2, u.z, 2.5); }
           hit = true; break;
         }
       }
       if (!hit) {
         for (const b of buildings) {
-          if (!b.alive || areAllies(p.ownerId, b.ownerId)) continue;
+          if (!b.alive || areTeammates(p.ownerId, b.ownerId)) continue;
           if (Math.hypot(b.x - p.x, b.z - p.z) < b.radius + 0.8) {
             b.hp -= p.dmg;
             boom(p.x, p.y, p.z, 1.1);
-            if (b.hp <= 0) { b.alive = false; b.root.visible = false; boom(b.x, 2.5, b.z, 3.8); recalcPower(); }
+            if (b.hp <= 0) { b.alive = false; b.root.visible = false; boom(b.x, 3.0, b.z, 4.0); recalcPower(); }
             hit = true; break;
           }
         }
@@ -1722,34 +1983,35 @@ window.addEventListener('DOMContentLoaded', () => {
       if (hit || p.life <= 0) { p.active = false; p.mesh.visible = false; }
     }
 
-    for (const e of boomPool) {
+    for (const e of explosions) {
       if (!e.active) continue;
       e.t += dt;
       const pr = e.t / e.dur;
       if (pr >= 1) { e.active = false; e.mesh.visible = false; }
-      else { e.mesh.scale.setScalar((0.5 + pr * 2.2) * e.scale); e.mesh.material.opacity = 1 - pr; }
+      else { e.mesh.scale.setScalar((0.5 + pr * 2.4) * e.scale); e.mesh.material.opacity = 1 - pr; }
     }
 
     selected = selected.filter(s => s.alive);
-    checkEndCondition();
+    document.getElementById('hud-cull').textContent = buildings.filter(b => b.alive).length + units.filter(u => u.alive).length;
+    checkMatchOutcome();
   }
 
   const mini = document.getElementById('minimap');
   const mctx = mini.getContext('2d');
   function drawMinimap() {
     mctx.fillStyle = '#1c140d';
-    mctx.fillRect(0, 0, 116, 108);
+    mctx.fillRect(0, 0, 116, 94);
     for (const b of buildings) {
       if (!b.alive) continue;
       const cmd = commanders.find(c => c.id === b.ownerId);
       mctx.fillStyle = cmd ? cmd.color : '#4ade80';
-      mctx.fillRect(((b.x + HALF_MAP) / MAP_SIZE) * 116 - 3, ((b.z + HALF_MAP) / MAP_SIZE) * 108 - 3, 6, 6);
+      mctx.fillRect(((b.x + HALF_MAP) / MAP_SIZE) * 116 - 3, ((b.z + HALF_MAP) / MAP_SIZE) * 94 - 3, 6, 6);
     }
     for (const u of units) {
       if (!u.alive) continue;
       const cmd = commanders.find(c => c.id === u.ownerId);
       mctx.fillStyle = cmd ? cmd.color : '#4ade80';
-      mctx.fillRect(((u.x + HALF_MAP) / MAP_SIZE) * 116 - 1.5, ((u.z + HALF_MAP) / MAP_SIZE) * 108 - 1.5, 3, 3);
+      mctx.fillRect(((u.x + HALF_MAP) / MAP_SIZE) * 116 - 1.5, ((u.z + HALF_MAP) / MAP_SIZE) * 94 - 1.5, 3, 3);
     }
   }
 
@@ -1780,6 +2042,7 @@ window.addEventListener('DOMContentLoaded', () => {
     renderer.setSize(window.innerWidth, window.innerHeight);
   });
 
+  syncStars();
   loop(performance.now());
 });
 </script>
