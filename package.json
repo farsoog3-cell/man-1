@@ -1,12 +1,14 @@
 {
-  "name": "iron-bowl-server",
-  "version": "1.1.0",
-  "description": "WebSocket relay server for Iron Bowl Arena",
+  "name": "generals-zh-lobby-server",
+  "version": "1.0.0",
+  "description": "Private 1v1 and 2v2 room server for Generals Zero Hour HTML5",
   "main": "server.js",
   "scripts": {
     "start": "node server.js"
   },
   "dependencies": {
-    "ws": "^8.18.0"
+    "cors": "^2.8.5",
+    "express": "^4.21.2",
+    "socket.io": "^4.8.1"
   }
 }
