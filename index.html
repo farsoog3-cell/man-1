@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ar" dir="rtl">
+<html lang="en" dir="ltr">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
@@ -35,7 +35,7 @@
       0 8px 24px rgba(0, 0, 0, 0.78);
   }
 
-  /* شاشة البدء: مشهد حرب 3D نظيف بدون أي لوحة قيادة، فقط زر البدء في اليمين بالعرض */
+  /* Landscape RTS start menu: emblem stacked above the start button on the right. */
   #start-screen {
     position: fixed;
     inset: 0;
@@ -43,8 +43,27 @@
     display: flex;
     align-items: center;
     justify-content: flex-end;
-    padding: 18px 22px;
+    padding: 18px 26px;
     overflow: hidden;
+    pointer-events: none;
+    direction: ltr;
+  }
+
+  #start-menu-stack {
+    width: min(470px, 38vw);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    pointer-events: none;
+  }
+  #start-game-logo {
+    display: block;
+    width: min(420px, 35vw);
+    max-height: 52vh;
+    object-fit: contain;
+    filter: drop-shadow(0 8px 12px rgba(0,0,0,.72));
     pointer-events: none;
   }
 
@@ -74,14 +93,16 @@
     position: relative;
     z-index: 2;
     pointer-events: auto;
-    min-width: 196px;
-    height: 60px;
-    padding: 0 26px;
+    width: 100%;
+    min-width: 300px;
+    height: 88px;
+    padding: 0 32px;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     gap: 8px;
-    font-size: 18px;
+    font-size: 28px;
+    letter-spacing: 1.5px;
     font-weight: 900;
     border-radius: 10px;
     border: 2px solid #fbbf24;
@@ -535,8 +556,10 @@
   }
 
   @media (max-width: 768px) {
-    #start-screen { padding: 14px 12px; align-items: center; justify-content: flex-end; }
-    #btn-start-game { min-width: 140px; height: 48px; padding: 0 16px; font-size: 15px; border-radius: 9px; }
+    #start-screen { padding: 14px 3vw; align-items: center; justify-content: flex-end; }
+    #start-menu-stack { width: min(390px, 34vw); }
+    #start-game-logo { width: min(340px, 30vw); max-height: 48vh; }
+    #btn-start-game { min-width: 250px; height: 76px; padding: 0 24px; font-size: 24px; border-radius: 11px; }
     #btn-lang-switch { top: 8px; left: 8px; padding: 4px 8px; font-size: 10px; }
     #zh-dock { height: 136px; padding: 4px; gap: 4px; }
     #coalition-menu { width: 250px; padding: 8px; gap: 6px; }
@@ -554,6 +577,18 @@
     #center-panel { min-width: 122px; padding: 5px; }
     #endgame-title { font-size: 42px; letter-spacing: 5px; }
   }
+  @media (max-width: 768px) and (orientation: landscape) {
+    #start-screen { justify-content: flex-end; align-items: center; padding: 8px 3vw; }
+    #start-menu-stack { width: min(390px, 34vw); gap: 8px; }
+    #start-game-logo { width: min(340px, 30vw); max-height: 46vh; }
+    #btn-start-game { width: 100%; min-width: 250px; height: 76px; font-size: 24px; }
+  }
+  @media (orientation: portrait) {
+    #start-screen { justify-content: center; align-items: flex-end; padding: 18px 16px 7vh; }
+    #start-menu-stack { width: min(260px, 72vw); }
+    #start-game-logo { width: min(205px, 54vw); max-height: 25vh; }
+    #btn-start-game { height: 54px; }
+  }
 </style>
 </head>
 <body>
@@ -564,8 +599,11 @@
 
 <!-- شاشة البدء: مشهد حرب 3D نظيف بدون لوحة قيادة، فقط زر البدء في اليمين بالعرض -->
 <div id="start-screen">
-  <button id="btn-lang-switch" title="Language / اللغة / Dil">🌐 AR | EN | TR</button>
-  <button id="btn-start-game">بدء اللعبة</button>
+  <button id="btn-lang-switch" title="Change language">🌐 EN | AR | TR</button>
+  <div id="start-menu-stack">
+    <img id="start-game-logo" src="assets/alshaheen-logo.png" alt="Al-Shaheen game emblem">
+    <button id="btn-start-game">START GAME</button>
+  </div>
 </div>
 
 <div id="top-hud">
@@ -805,7 +843,7 @@ window.addEventListener('DOMContentLoaded', () => {
     }
   };
 
-  const LANG_ORDER = ['ar', 'en', 'tr'];
+  const LANG_ORDER = ['en', 'ar', 'tr'];
   let langIdx = 0;
   function getLangPack() { return I18N[LANG_ORDER[langIdx]]; }
 
@@ -2107,6 +2145,24 @@ window.addEventListener('DOMContentLoaded', () => {
       const nozzle = trackMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.36, 0.65, 14), mat.migDark));
       nozzle.rotation.x = Math.PI / 2; nozzle.position.set(0, 0, -2.55);
 
+      // Three visible landing wheels with simple low-cost struts.
+      const landingWheels = [];
+      const addLandingWheel = (wx, wy, wz, radius, width) => {
+        const strut = trackMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.07, Math.max(0.22, Math.abs(wy) - 0.05), 8), mat.steel));
+        strut.position.set(wx, wy * 0.48, wz);
+        const wheel = trackMesh(new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, width, 12), mat.darkMetal));
+        wheel.rotation.z = Math.PI / 2;
+        wheel.position.set(wx, wy, wz);
+        const hub = trackMesh(new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.38, radius * 0.38, width + 0.025, 10), mat.brightSilver));
+        hub.rotation.z = Math.PI / 2;
+        hub.position.set(wx, wy, wz);
+        bodyGroup.add(strut, wheel, hub);
+        landingWheels.push({ wheel, hub });
+      };
+      addLandingWheel(-0.82, -0.48, -0.82, 0.27, 0.17);
+      addLandingWheel(0.82, -0.48, -0.82, 0.27, 0.17);
+      addLandingWheel(0, -0.40, 2.75, 0.19, 0.14);
+
       afterburnerFlame = new THREE.Mesh(new THREE.ConeGeometry(0.28, 1.85, 14), new THREE.MeshBasicMaterial({ color: 0xff6d00 }));
       afterburnerFlame.rotation.x = -Math.PI / 2; afterburnerFlame.position.set(0, 0, -3.7);
 
@@ -2123,7 +2179,7 @@ window.addEventListener('DOMContentLoaded', () => {
       bodyGroup.scale.setScalar(0.86);
     }
 
-    return { bodyGroup, turret, barrelGroup, missileMeshes, afterburnerFlame, hullMeshes, leftLeg, rightLeg };
+    return { bodyGroup, turret, barrelGroup, missileMeshes, afterburnerFlame, landingWheels, hullMeshes, leftLeg, rightLeg };
   }
 
   const thumbCache = {};
@@ -2204,8 +2260,8 @@ window.addEventListener('DOMContentLoaded', () => {
 
     let assignedBay = null;
     if (type === 'mig' && homeBuilding && homeBuilding.bays && homeBuilding.bays.length > 0) {
-      assignedBay = homeBuilding.bays.find(by => !by.occupiedBy) || homeBuilding.bays[units.length % homeBuilding.bays.length];
-      if (assignedBay) assignedBay.occupiedBy = null;
+      assignedBay = homeBuilding.bays.find(by => !by.occupiedBy) || null;
+      // The bay is reserved after the unit object is created.
     }
 
     const uObj = {
@@ -2221,9 +2277,11 @@ window.addEventListener('DOMContentLoaded', () => {
       ammo: type === 'mig' ? 3 : 999, maxAmmo: type === 'mig' ? 3 : 999,
       airState: type === 'mig' ? 'taxi_takeoff' : null,
       takeoffPhase: 0, diveTimer: 0, refuelTimer: 0, recoilTimer: 0,
+      airAnimTime: Math.random() * Math.PI * 2, airBank: 0, airPitch: 0, airFlightSpeed: spec.speed,
       walkCycle: 0, trackTimer: 0, exhaustTimer: 0, wireDamageTimer: 0,
       leftLeg: built.leftLeg, rightLeg: built.rightLeg,
       missileMeshes: built.missileMeshes, afterburnerFlame: built.afterburnerFlame,
+      landingWheels: built.landingWheels || [],
       hullMeshes: built.hullMeshes, charred: false,
       buildTask: null, homeSupply: homeBuilding,
       harvestState: type === 'harvester' ? 'to_node' : null,
@@ -2233,6 +2291,7 @@ window.addEventListener('DOMContentLoaded', () => {
       leanSeedZ: (Math.random() - 0.5) * 0.12
     };
     units.push(uObj);
+    if (type === 'mig' && assignedBay) assignedBay.occupiedBy = uObj;
     return uObj;
   }
 
@@ -2248,6 +2307,7 @@ window.addEventListener('DOMContentLoaded', () => {
       u.airState = 'taxi_takeoff';
       u.takeoffPhase = 0;
       if (homeBuilding && homeBuilding.runwayPath) {
+        // Taxi from the assigned hangar bay to the runway threshold.
         u.destX = homeBuilding.runwayPath.rightTop.x;
         u.destZ = homeBuilding.runwayPath.rightTop.z;
       } else {
@@ -3878,80 +3938,230 @@ window.addEventListener('DOMContentLoaded', () => {
         }
 
         if (u.type === 'mig') {
-          if (u.afterburnerFlame) u.afterburnerFlame.visible = (u.airState !== 'refuel');
           const base = (u.homeAirfield && u.homeAirfield.alive && !u.homeAirfield.constructing)
             ? u.homeAirfield
             : buildings.find(b => b.alive && !b.constructing && b.team === u.team && b.type === 'airfield');
+          const rp = base && base.runwayPath;
+          const bay = u.assignedBay || (base && base.bays && base.bays.find(by => by.occupiedBy === u));
+          const taxiSpeed = 9.5;
+          // Single-runway traffic control: aircraft wait their turn instead of
+          // entering the same runway together during landing or takeoff.
+          const runwayBusy = !!(base && units.some(other => other !== u && other.alive && other.type === 'mig' &&
+            (other.homeAirfield === base || (other.assignedBay && base.bays && base.bays.includes(other.assignedBay))) &&
+            (other.airState === 'landing_roll' || (other.airState === 'taxi_takeoff' && other.takeoffPhase === 1))));
+          u.airAnimTime += dt;
 
+          if (u.afterburnerFlame) {
+            const engineOn = u.airState === 'takeoff_roll' || u.airState === 'climbout' || u.airState === 'patrol' || u.airState === 'landing_approach' || u.airState === 'landing_final';
+            u.afterburnerFlame.visible = engineOn;
+            if (engineOn) {
+              const pulse = 0.88 + Math.sin(u.airAnimTime * 22) * 0.12;
+              u.afterburnerFlame.scale.set(pulse, pulse, 0.82 + pulse * 0.22);
+            }
+          }
+
+          // Deploy wheels on runway operations and spin them while rolling.
+          const wheelsDown = ['taxi_takeoff','takeoff_roll','landing_approach','landing_final','landing_roll','landing_taxi','refuel'].includes(u.airState);
+          if (u.landingWheels) {
+            u.landingWheels.forEach(({ wheel, hub }) => {
+              wheel.visible = wheelsDown;
+              hub.visible = wheelsDown;
+              if (u.airState === 'landing_roll' || u.airState === 'taxi_takeoff' || u.airState === 'landing_taxi') {
+                wheel.rotation.x += dt * 13;
+                hub.rotation.x = wheel.rotation.x;
+              }
+            });
+          }
+
+          // A MiG only selects an automatic target while airborne and carrying missiles.
+          if (u.airState === 'patrol' && u.target && !u.target.alive) { u.target = null; u.hasMove = false; }
           if (u.airState === 'patrol' && u.ammo > 0 && !u.hasMove && !u.target) {
             const nearEnemy = units.find(eu => eu.alive && eu.airState !== 'crashing' && eu.team !== u.team && Math.hypot(eu.x - u.x, eu.z - u.z) < 62);
             if (nearEnemy) {
               u.target = nearEnemy;
-              u.destX = nearEnemy.x;
-              u.destZ = nearEnemy.z;
+              u.destX = nearEnemy.x; u.destZ = nearEnemy.z; u.hasMove = true;
+            }
+          }
+
+          if (u.airState === 'patrol' && u.target && u.target.alive && u.ammo > 0) {
+            const targetDistance = Math.hypot(u.target.x - u.x, u.target.z - u.z);
+            if (targetDistance > u.range * 0.72) {
+              // Keep closing on a moving target instead of stopping at an old position.
+              u.destX = u.target.x; u.destZ = u.target.z; u.hasMove = true;
+              u.attackOrbitAngle = null;
+            } else {
+              // Stay in motion while engaging: make a wide, smooth orbit around the target.
+              // This prevents the aircraft from hanging motionless in the sky while firing.
+              if (!Number.isFinite(u.attackOrbitAngle)) {
+                u.attackOrbitAngle = Math.atan2(u.z - u.target.z, u.x - u.target.x);
+              }
+              u.attackOrbitAngle += dt * 0.34;
+              const orbitRadius = Math.max(18, Math.min(34, u.range * 0.62));
+              u.destX = THREE.MathUtils.clamp(u.target.x + Math.cos(u.attackOrbitAngle) * orbitRadius, -HALF_MAP + 8, HALF_MAP - 8);
+              u.destZ = THREE.MathUtils.clamp(u.target.z + Math.sin(u.attackOrbitAngle) * orbitRadius, -HALF_MAP + 8, HALF_MAP - 8);
               u.hasMove = true;
             }
+          } else if (u.airState === 'patrol' && !u.target && u.ammo > 0) {
+            // Continuous patrol route: choose the next waypoint only when the previous one is reached.
+            const waypointDistance = u.patrolWaypoint ? Math.hypot(u.patrolWaypoint.x - u.x, u.patrolWaypoint.z - u.z) : 0;
+            if (!u.patrolWaypoint || waypointDistance < 7 || !u.hasMove) {
+              u.patrolAngle = Number.isFinite(u.patrolAngle) ? u.patrolAngle + 1.35 : (u.bodyGroup.rotation.y + 0.9);
+              const patrolRadius = 38 + (Math.abs(Math.floor(u.x + u.z)) % 3) * 5;
+              u.patrolWaypoint = {
+                x: THREE.MathUtils.clamp(u.x + Math.sin(u.patrolAngle) * patrolRadius, -HALF_MAP + 12, HALF_MAP - 12),
+                z: THREE.MathUtils.clamp(u.z + Math.cos(u.patrolAngle) * patrolRadius, -HALF_MAP + 12, HALF_MAP - 12)
+              };
+            }
+            u.destX = u.patrolWaypoint.x; u.destZ = u.patrolWaypoint.z; u.hasMove = true;
+          } else if (u.airState !== 'patrol') {
+            u.patrolWaypoint = null;
+            u.attackOrbitAngle = null;
           }
 
           if (u.airState === 'taxi_takeoff') {
-            const rp = base && base.runwayPath;
+            u.curHeight = 0.65;
+            // Keep this aircraft's parking bay reserved during flight.
+            // This prevents another MiG from taking its slot and causing a landing traffic jam.
             if (u.takeoffPhase === 0) {
-              u.curHeight = 0.65;
-              const g1 = rp ? rp.rightTop : { x: u.x + 12, z: u.z };
-              u.destX = g1.x; u.destZ = g1.z; u.hasMove = true;
-              if (Math.hypot(g1.x - u.x, g1.z - u.z) < 2.6) u.takeoffPhase = 1;
+              const gate = rp ? rp.rightTop : { x: u.x + 12, z: u.z };
+              u.destX = gate.x; u.destZ = gate.z; u.hasMove = true;
+              if (Math.hypot(gate.x - u.x, gate.z - u.z) < 2.0) u.takeoffPhase = 1;
             } else if (u.takeoffPhase === 1) {
-              u.curHeight = 0.65;
-              const g2 = rp ? rp.rightBottom : { x: u.x, z: u.z + 16 };
-              u.destX = g2.x; u.destZ = g2.z; u.hasMove = true;
-              if (Math.hypot(g2.x - u.x, g2.z - u.z) < 2.6) { u.takeoffPhase = 2; u.hasMove = false; }
-            } else {
-              u.hasMove = false;
-              u.curHeight = Math.min(u.baseHeight, u.curHeight + 9.5 * dt);
-              u.x += Math.sin(u.bodyGroup.rotation.y) * (u.speed * 0.65) * dt;
-              u.z += Math.cos(u.bodyGroup.rotation.y) * (u.speed * 0.65) * dt;
-              u.bodyGroup.rotation.x = THREE.MathUtils.lerp(u.bodyGroup.rotation.x, 0.22, 6 * dt);
-              if (u.curHeight >= u.baseHeight - 0.15) {
-                u.curHeight = u.baseHeight; u.airState = 'patrol'; u.bodyGroup.rotation.x = 0;
-                const threat = units.find(eu => eu.alive && eu.airState !== 'crashing' && eu.team !== u.team && Math.hypot(eu.x - u.x, eu.z - u.z) < 85);
-                if (threat) {
-                  u.target = threat;
-                  u.destX = threat.x;
-                  u.destZ = threat.z;
-                  u.hasMove = true;
-                }
+              const rollEnd = rp ? rp.rightBottom : { x: u.x, z: u.z + 18 };
+              u.destX = rollEnd.x; u.destZ = rollEnd.z; u.hasMove = !runwayBusy;
+              if (!runwayBusy && Math.hypot(rollEnd.x - u.x, rollEnd.z - u.z) < 2.2) {
+                u.x = rollEnd.x; u.z = rollEnd.z;
+                u.takeoffPhase = 2; u.airState = 'climbout';
+                u.destX = rollEnd.x; u.destZ = rollEnd.z + 30; u.hasMove = true;
               }
             }
+          } else if (u.airState === 'climbout') {
+            const climbEnd = rp ? { x: rp.rightBottom.x, z: THREE.MathUtils.clamp(rp.rightBottom.z + 65, -HALF_MAP + 10, HALF_MAP - 10) } : { x: u.x, z: THREE.MathUtils.clamp(u.z + 65, -HALF_MAP + 10, HALF_MAP - 10) };
+            u.destX = climbEnd.x; u.destZ = climbEnd.z; u.hasMove = true;
+            const climbLength = Math.max(1, Math.hypot(climbEnd.x - (rp ? rp.rightBottom.x : u.x), climbEnd.z - (rp ? rp.rightBottom.z : u.z)));
+            const progress = THREE.MathUtils.clamp(1 - Math.hypot(climbEnd.x - u.x, climbEnd.z - u.z) / climbLength, 0, 1);
+            u.curHeight = THREE.MathUtils.lerp(0.65, u.baseHeight, progress);
+            if (Math.hypot(climbEnd.x - u.x, climbEnd.z - u.z) < 2.0) {
+              u.x = climbEnd.x; u.z = climbEnd.z; u.curHeight = u.baseHeight;
+              u.airState = 'patrol'; u.hasMove = false; u.takeoffPhase = 0;
+              u.target = null;
+            }
           } else if (u.airState === 'patrol' && u.ammo <= 0 && base) {
-            u.airState = 'landing'; u.target = null;
-            const parkSpot = u.assignedBay || { x: base.x, z: base.z - 1.2 };
-            u.destX = parkSpot.x; u.destZ = parkSpot.z; u.hasMove = true;
-          } else if (u.airState === 'landing') {
-            if (!base) {
-              u.airState = 'patrol'; u.ammo = 3; u.missileMeshes.forEach(m => m.visible = true);
+            // Return route: long, level approach; final descent; runway roll; taxi to the assigned bay.
+            u.airState = 'landing_approach'; u.target = null; u.hasMove = true;
+            const threshold = rp ? rp.leftBottom : { x: base.x - 15.2, z: base.z + 8.2 };
+            u.landingApproach = { x: threshold.x, z: THREE.MathUtils.clamp(threshold.z + 100, -HALF_MAP + 10, HALF_MAP - 10) };
+            u.landingDescentLength = Math.max(1, Math.hypot(u.landingApproach.x - threshold.x, u.landingApproach.z - threshold.z));
+            u.landingThreshold = threshold;
+            u.landingRunout = rp ? rp.leftTop : { x: threshold.x, z: threshold.z - 16.4 };
+            u.destX = u.landingApproach.x; u.destZ = u.landingApproach.z;
+          } else if (u.airState === 'landing_approach') {
+            if (!base) { u.airState = 'patrol'; u.hasMove = false; }
+            else {
+              const ap = u.landingApproach || { x: base.x - 15.2, z: base.z + 36.2 };
+              u.destX = ap.x; u.destZ = ap.z; u.hasMove = true;
+              u.curHeight = THREE.MathUtils.lerp(u.curHeight, u.baseHeight, 2.0 * dt);
+              if (Math.hypot(ap.x - u.x, ap.z - u.z) < 3.0 && !runwayBusy) {
+                u.airState = 'landing_final';
+                const th = u.landingThreshold;
+                u.destX = th.x; u.destZ = th.z;
+              }
+            }
+          } else if (u.airState === 'landing_final') {
+            if (!base) { u.airState = 'patrol'; u.hasMove = false; }
+            else {
+              const th = u.landingThreshold || { x: base.x - 15.2, z: base.z + 8.2 };
+              if (runwayBusy) {
+                const hold = u.landingApproach || { x: th.x, z: th.z + 100 };
+                u.destX = hold.x; u.destZ = hold.z; u.hasMove = Math.hypot(hold.x - u.x, hold.z - u.z) > 2.5;
+                u.curHeight = THREE.MathUtils.lerp(u.curHeight, u.baseHeight, 2.0 * dt);
+              } else {
+              u.destX = th.x; u.destZ = th.z; u.hasMove = true;
+              const dFinal = Math.hypot(th.x - u.x, th.z - u.z);
+              const descent = THREE.MathUtils.clamp(1 - dFinal / (u.landingDescentLength || 100), 0, 1);
+              u.curHeight = THREE.MathUtils.lerp(u.baseHeight, 0.85, descent);
+              if (dFinal < 2.2) {
+                u.x = th.x; u.z = th.z; u.curHeight = 0.65;
+                u.airState = 'landing_roll';
+                const end = u.landingRunout || { x: th.x, z: th.z - 16.4 };
+                u.destX = end.x; u.destZ = end.z;
+              }
+              }
+            }
+          } else if (u.airState === 'landing_roll') {
+            u.curHeight = 0.65;
+            const end = u.landingRunout || { x: u.x, z: u.z - 16.4 };
+            u.destX = end.x; u.destZ = end.z; u.hasMove = true;
+            if (Math.hypot(end.x - u.x, end.z - u.z) < 2.0) {
+              u.x = end.x; u.z = end.z;
+              u.airState = 'landing_taxi';
+              const mid = rp ? rp.leftMid : { x: base.x - 15.2, z: base.z };
+              u.taxiMid = mid;
+              u.destX = mid.x; u.destZ = mid.z;
+            }
+          } else if (u.airState === 'landing_taxi') {
+            u.curHeight = 0.65;
+            // A MiG keeps its own slot reserved from production until destruction.
+            // If it must use a replacement airfield, transfer the reservation safely.
+            let parkingBay = u.assignedBay;
+            const belongsToBase = parkingBay && base.bays && base.bays.includes(parkingBay);
+            if (!belongsToBase || (parkingBay.occupiedBy && parkingBay.occupiedBy !== u)) {
+              const replacementBay = base.bays && base.bays.find(by => !by.occupiedBy);
+              if (replacementBay) {
+                if (u.assignedBay && u.assignedBay.occupiedBy === u) u.assignedBay.occupiedBy = null;
+                parkingBay = replacementBay;
+                u.assignedBay = replacementBay;
+                replacementBay.occupiedBy = u;
+              } else {
+                parkingBay = null;
+              }
+            }
+            const mid = u.taxiMid || (rp ? rp.leftMid : { x: base.x - 15.2, z: base.z });
+            // Never taxi into another aircraft's occupied bay. Wait at the runway
+            // queue point and retry on the next update instead of overlapping/stalling.
+            if (!parkingBay) {
+              u.destX = mid.x; u.destZ = mid.z; u.hasMove = Math.hypot(mid.x - u.x, mid.z - u.z) > 1.0;
             } else {
-              const parkSpot = u.assignedBay || { x: base.x, z: base.z - 1.2 };
-              u.destX = parkSpot.x; u.destZ = parkSpot.z; u.hasMove = true;
-              const dTouch = Math.hypot(parkSpot.x - u.x, parkSpot.z - u.z);
-              if (dTouch < 55) u.curHeight = Math.max(0.65, u.curHeight - 8.5 * dt);
-              if (dTouch < 3.6 && u.curHeight <= 1.35) {
-                u.x = parkSpot.x; u.z = parkSpot.z; u.curHeight = 0.65;
-                u.bodyGroup.rotation.x = 0; u.bodyGroup.rotation.z = 0; u.bodyGroup.rotation.y = 0;
-                u.airState = 'refuel'; u.refuelTimer = 2.5; u.hasMove = false;
+              const dm = Math.hypot(mid.x - u.x, mid.z - u.z);
+              if (dm > 2.2) {
+                u.taxiParkingPhase = 0;
+                u.destX = mid.x; u.destZ = mid.z;
+              } else {
+                u.taxiParkingPhase = 1;
+                u.destX = parkingBay.x; u.destZ = parkingBay.z;
+              }
+              u.hasMove = true;
+              if (Math.hypot(parkingBay.x - u.x, parkingBay.z - u.z) < 1.7) {
+                u.x = parkingBay.x; u.z = parkingBay.z; u.curHeight = 0.65;
+                u.bodyGroup.rotation.x = 0; u.bodyGroup.rotation.z = 0;
+                u.airState = 'refuel'; u.refuelTimer = 4.0; u.hasMove = false;
+                parkingBay.occupiedBy = u;
               }
             }
           } else if (u.airState === 'refuel') {
-            u.bodyGroup.rotation.x = 0; u.bodyGroup.rotation.z = 0; u.bodyGroup.rotation.y = 0;
+            u.curHeight = 0.65; u.hasMove = false;
+            u.bodyGroup.rotation.x = THREE.MathUtils.lerp(u.bodyGroup.rotation.x, 0, 5 * dt);
+            u.bodyGroup.rotation.z = THREE.MathUtils.lerp(u.bodyGroup.rotation.z, 0, 5 * dt);
             u.refuelTimer -= dt;
             if (u.refuelTimer <= 0) {
-              u.hp = u.maxHp; u.ammo = 3; u.missileMeshes.forEach(m => m.visible = true);
+              u.hp = u.maxHp; u.ammo = u.maxAmmo;
+              if (u.missileMeshes) u.missileMeshes.forEach(m => m.visible = true);
               u.airState = 'taxi_takeoff'; u.takeoffPhase = 0;
+              const gate = rp ? rp.rightTop : { x: u.x + 26, z: u.z };
+              u.destX = gate.x; u.destZ = gate.z; u.hasMove = true;
               if (u.team === 'player' && state.selected.includes(u)) refreshHUD();
             }
           }
+
+          // Light-weight flight animation: bank into turns, pitch during climb/descent,
+          // and subtle engine vibration. No extra lights, shadows, or heavy physics.
+          const desiredPitch = u.airState === 'climbout' ? -0.22 :
+            (u.airState === 'landing_final' ? 0.10 : (u.airState === 'patrol' && u.target && Math.hypot(u.target.x-u.x,u.target.z-u.z) < 32 ? 0.24 : 0));
+          u.airPitch = THREE.MathUtils.lerp(u.airPitch || 0, desiredPitch, Math.min(1, 3.8 * dt));
+          u.bodyGroup.rotation.x = THREE.MathUtils.lerp(u.bodyGroup.rotation.x, u.airPitch, Math.min(1, 4.5 * dt));
         }
 
-        const canAttack = u.range > 0 && !(u.type === 'mig' && u.airState !== 'patrol');
+        const canAttack = u.range > 0 && !(u.type === 'mig' && (u.airState !== 'patrol' || u.ammo <= 0));
         if (canAttack && (!u.target || !u.target.alive)) {
           u.target = null;
           const scanOriginX = u.guardX !== null ? u.guardX : u.x;
@@ -3985,21 +4195,35 @@ window.addEventListener('DOMContentLoaded', () => {
           const dx = mx - u.x, dz = mz - u.z, dist = Math.hypot(dx, dz);
           if (dist > 0.9) {
             const ang = Math.atan2(dx, dz);
-            const turnRate = u.type === 'mig' ? 8.8 : 7.0;
-            u.bodyGroup.rotation.y = lerpAngle(u.bodyGroup.rotation.y, ang, turnRate * dt);
+            const turnRate = u.type === 'mig' ? (u.airState === 'taxi_takeoff' || u.airState === 'landing_roll' || u.airState === 'landing_taxi' || u.airState === 'refuel' ? 3.2 : 2.5) : 7.0;
+            u.bodyGroup.rotation.y = lerpAngle(u.bodyGroup.rotation.y, ang, Math.min(1, turnRate * dt));
             if (u.type === 'mig' && u.airState === 'patrol') {
               const angDiff = Math.atan2(Math.sin(ang - u.bodyGroup.rotation.y), Math.cos(ang - u.bodyGroup.rotation.y));
-              u.bodyGroup.rotation.z = THREE.MathUtils.lerp(u.bodyGroup.rotation.z, -angDiff * 0.65, 7 * dt);
+              u.airBank = -angDiff * 0.65;
+              u.bodyGroup.rotation.z = THREE.MathUtils.lerp(u.bodyGroup.rotation.z, u.airBank, Math.min(1, 7 * dt));
+            } else if (u.type === 'mig') {
+              u.airBank = 0;
+              u.bodyGroup.rotation.z = THREE.MathUtils.lerp(u.bodyGroup.rotation.z, 0, Math.min(1, 5 * dt));
             }
-            u.x += (dx / dist) * u.speed * dt;
-            u.z += (dz / dist) * u.speed * dt;
+            let moveSpeed = u.speed;
+            if (u.type === 'mig') {
+              if (u.airState === 'taxi_takeoff') moveSpeed = u.takeoffPhase === 0 ? 8.5 : 27;
+              else if (u.airState === 'climbout') moveSpeed = 30;
+              else if (u.airState === 'patrol') moveSpeed = 24;
+              else if (u.airState === 'landing_approach') moveSpeed = 22;
+              else if (u.airState === 'landing_final') moveSpeed = Math.max(8, Math.min(26, (u.landingDescentLength || 100) * 0.26));
+              else if (u.airState === 'landing_roll') moveSpeed = 12;
+              else if (u.airState === 'landing_taxi' || u.airState === 'refuel') moveSpeed = 8.5;
+            }
+            u.x += (dx / dist) * moveSpeed * dt;
+            u.z += (dz / dist) * moveSpeed * dt;
 
             u.exhaustTimer += dt;
             const backX = u.x - Math.sin(u.bodyGroup.rotation.y) * 1.8;
             const backZ = u.z - Math.cos(u.bodyGroup.rotation.y) * 1.8;
             const curY = u.isAir ? u.curHeight : 0;
             if (u.type === 'mig' && u.airState !== 'refuel') {
-              if (u.exhaustTimer >= 0.035) {
+              if (u.exhaustTimer >= 0.09) {
                 u.exhaustTimer = 0;
                 spawnTrail(backX, curY, backZ, 'smoke', -Math.sin(u.bodyGroup.rotation.y) * 4.5, 0.8, -Math.cos(u.bodyGroup.rotation.y) * 4.5, 1.15);
               }
@@ -4019,11 +4243,11 @@ window.addEventListener('DOMContentLoaded', () => {
             }
           } else {
             if (!(u.type === 'mig' && u.airState === 'taxi_takeoff')) u.hasMove = false;
-            if (u.type === 'mig') u.bodyGroup.rotation.z = THREE.MathUtils.lerp(u.bodyGroup.rotation.z, 0, 6 * dt);
+            if (u.type === 'mig') { u.airBank = 0; u.bodyGroup.rotation.z = THREE.MathUtils.lerp(u.bodyGroup.rotation.z, 0, Math.min(1, 6 * dt)); }
             if (u.type === 'soldier' && u.leftLeg && u.rightLeg) { u.leftLeg.rotation.x = 0; u.rightLeg.rotation.x = 0; }
           }
         } else {
-          if (u.type === 'mig') u.bodyGroup.rotation.z = THREE.MathUtils.lerp(u.bodyGroup.rotation.z, 0, 6 * dt);
+          if (u.type === 'mig') { u.airBank = 0; u.bodyGroup.rotation.z = THREE.MathUtils.lerp(u.bodyGroup.rotation.z, 0, Math.min(1, 6 * dt)); }
           if (u.type === 'soldier' && u.leftLeg && u.rightLeg) { u.leftLeg.rotation.x = 0; u.rightLeg.rotation.x = 0; }
         }
 
@@ -4046,8 +4270,8 @@ window.addEventListener('DOMContentLoaded', () => {
         const uDmgRatio = Math.max(0, 1 - (u.hp / u.maxHp));
         if (u.bodyGroup && uDmgRatio > 0.1) {
           const uWear = Math.min(1, uDmgRatio * 1.4);
-          u.bodyGroup.rotation.x = (u.type === 'mig' ? u.bodyGroup.rotation.x : 0) + u.leanSeedX * uWear * 1.8;
-          u.bodyGroup.rotation.z = (u.type === 'mig' ? u.bodyGroup.rotation.z : 0) + u.leanSeedZ * uWear * 1.8;
+          u.bodyGroup.rotation.x = (u.type === 'mig' ? (u.airPitch || 0) : 0) + u.leanSeedX * uWear * 1.8;
+          u.bodyGroup.rotation.z = (u.type === 'mig' ? (u.airBank || 0) : 0) + u.leanSeedZ * uWear * 1.8;
         }
 
         if (u.barrelGroup) {
@@ -4065,7 +4289,7 @@ window.addEventListener('DOMContentLoaded', () => {
           if (u.turret) u.turret.rotation.y = aimAng - u.bodyGroup.rotation.y;
           if (u.type === 'mig' && u.airState === 'patrol' && d < 32) {
             u.bodyGroup.rotation.y = lerpAngle(u.bodyGroup.rotation.y, aimAng, 8.5 * dt);
-            u.bodyGroup.rotation.x = THREE.MathUtils.lerp(u.bodyGroup.rotation.x, -0.32, 7 * dt);
+            u.bodyGroup.rotation.x = THREE.MathUtils.lerp(u.bodyGroup.rotation.x, 0.16, 5 * dt);
           }
 
           if (d <= u.range && u.cooldown <= 0) {
