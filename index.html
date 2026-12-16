@@ -584,6 +584,39 @@
     #start-menu-stack { width: min(180px, 48vw); transform: translateY(-4vh); }
     #start-game-logo { width: min(135px, 38vw); max-height: 20vh; }
   }
+
+  /* Multiplayer command interface */
+  #btn-multiplayer { position:relative; z-index:2; pointer-events:auto; width:100%; min-width:0; height:42px; padding:0 10px; border:1.5px solid #a8c5a0; border-radius:9px; color:#eff8e9; font-weight:900; font-size:12px; letter-spacing:.6px; background:linear-gradient(180deg,rgba(64,91,62,.98),rgba(27,48,34,.98)); box-shadow:inset 0 1px rgba(255,255,255,.18),0 5px 14px #000b; cursor:pointer; }
+  #btn-multiplayer:active,#btn-multiplayer:hover { filter:brightness(1.2); transform:translateX(-2px); }
+  #mp-overlay { position:fixed; inset:0; z-index:120; display:none; align-items:center; justify-content:center; padding:14px; background:radial-gradient(ellipse at 50% 15%,rgba(65,83,57,.38),transparent 55%),rgba(3,7,6,.88); backdrop-filter:blur(5px); direction:ltr; }
+  #mp-panel { width:min(760px,96vw); max-height:92dvh; overflow:auto; color:#e7eadf; border:1px solid #83906c; border-radius:13px; background:linear-gradient(145deg,#263329,#121b18 55%,#202820); box-shadow:0 18px 60px #000e,inset 0 1px #ffffff20; padding:14px; }
+  #mp-panel * { box-sizing:border-box; }
+  .mp-head {display:flex;align-items:center;justify-content:space-between;gap:10px;padding-bottom:12px;border-bottom:1px solid #81906b55;margin-bottom:12px}
+  .mp-kicker {font-size:9px;letter-spacing:2px;color:#b3c18e;font-weight:900}
+  .mp-title {font-size:clamp(17px,3vw,24px);font-weight:1000;letter-spacing:1px;color:#f1e8c9;text-shadow:0 2px 8px #000}
+  .mp-close,.mp-secondary,.mp-primary {border-radius:7px;padding:9px 12px;font-weight:900;cursor:pointer;color:#f2f0df}
+  .mp-close,.mp-secondary {border:1px solid #87917b;background:linear-gradient(#39443a,#202920)}
+  .mp-primary {border:1px solid #d3b76e;background:linear-gradient(#927a3f,#594722);box-shadow:inset 0 1px #fff3}
+  .mp-tabs {display:flex;gap:7px;margin-bottom:12px}
+  .mp-tabs button {flex:1;min-height:39px;border:1px solid #66735f;border-radius:7px;background:#1b261f;color:#c8d0bd;font-weight:900}
+  .mp-tabs button.active {background:linear-gradient(#65764f,#35452f);border-color:#c2c58c;color:#fff6d9}
+  .mp-grid {display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .mp-field {display:flex;flex-direction:column;gap:5px;font-size:11px;color:#c4cdb8;font-weight:800}
+  .mp-field input,.mp-field select {width:100%;height:40px;padding:0 10px;border:1px solid #65735e;border-radius:6px;background:#0d1713;color:#f5f1dc;outline:none}
+  .mp-actions {display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+  .mp-actions button {flex:1;min-width:120px;min-height:40px}
+  #mp-room-list {display:flex;flex-direction:column;gap:8px;max-height:42dvh;overflow:auto}
+  .mp-room {display:grid;grid-template-columns:1fr auto;align-items:center;gap:10px;padding:11px;border:1px solid #58694f;border-radius:8px;background:linear-gradient(100deg,#2c3a2e,#18221d)}
+  .mp-room-name {font-weight:950;color:#f3e8c7;font-size:14px}.mp-room-meta {font-size:10px;color:#b9c6ae;margin-top:4px}
+  .mp-status {font-size:9px;letter-spacing:1px;color:#d4bd77;font-weight:900}
+  #mp-players {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:10px 0}
+  .mp-player {padding:11px;border:1px solid #65755d;border-radius:8px;background:#17231b;min-height:65px}
+  .mp-player strong {display:block;color:#f3e8c7;font-size:13px}.mp-player small {color:#b6c5ad;font-size:10px}
+  #mp-message {min-height:18px;margin-top:9px;color:#e6cb83;font-size:11px;font-weight:800}
+  .mp-section-label {font-size:10px;letter-spacing:1.4px;color:#aeba98;font-weight:900;margin:10px 0 7px}
+  @media(max-width:600px){#start-menu-stack{width:min(180px,31vw)}#btn-start-game,#btn-multiplayer{height:36px;font-size:10px}#mp-panel{padding:10px;max-height:94dvh}.mp-grid{grid-template-columns:1fr 1fr}.mp-room{grid-template-columns:1fr auto}}
+  @media(orientation:portrait){#mp-overlay{padding:6px}#mp-panel{max-height:96dvh}}
+
 </style>
 </head>
 <body>
@@ -598,7 +631,36 @@
   <div id="start-menu-stack">
     <img id="start-game-logo" src="assets/alshaheen-logo.png" alt="Al-Shaheen">
     <button id="btn-start-game">START GAME</button>
+    <button id="btn-multiplayer">⚔ MULTIPLAYER COMMAND</button>
   </div>
+</div>
+
+
+<div id="mp-overlay" aria-hidden="true">
+ <section id="mp-panel">
+  <header class="mp-head"><div><div class="mp-kicker">AL-SHAHEEN // NETWORK OPERATIONS</div><div class="mp-title">MULTIPLAYER COMMAND</div></div><button class="mp-close" id="mp-close">✕</button></header>
+  <div class="mp-tabs"><button id="mp-tab-create" class="active">CREATE ROOM</button><button id="mp-tab-list">SERVER BROWSER</button></div>
+  <div id="mp-create-view">
+   <div class="mp-grid">
+    <label class="mp-field">ROOM DESIGNATION<input id="mp-room-name" maxlength="24" value="New Battle Room" /></label>
+    <label class="mp-field">COMMANDER NAME<input id="mp-player-name" maxlength="18" value="Commander" /></label>
+    <label class="mp-field">PLAYER CAPACITY<select id="mp-capacity"><option value="2">2 PLAYERS</option><option value="3">3 PLAYERS</option><option value="4">4 PLAYERS</option><option value="6">6 PLAYERS</option><option value="8">8 PLAYERS</option></select></label>
+    <label class="mp-field">ACCESS<select id="mp-access"><option value="public">PUBLIC // LISTED</option><option value="private">PRIVATE // CODE</option></select></label>
+   </div>
+   <div class="mp-actions"><button class="mp-primary" id="mp-create">＋ DEPLOY ROOM</button></div>
+  </div>
+  <div id="mp-list-view" style="display:none">
+   <div class="mp-actions" style="margin:0 0 10px"><button class="mp-secondary" id="mp-refresh">↻ REFRESH SERVER LIST</button></div>
+   <div id="mp-room-list"><div class="mp-room"><div><div class="mp-room-name">SCANNING NETWORK…</div><div class="mp-room-meta">Waiting for public room directory</div></div></div></div>
+  </div>
+  <div id="mp-wait-view" style="display:none">
+   <div class="mp-section-label">DEPLOYED BATTLE // PLAYER ROSTER</div>
+   <div class="mp-room"><div><div class="mp-room-name" id="mp-wait-room-name">ROOM</div><div class="mp-room-meta" id="mp-wait-room-meta">0 / 2 OPERATORS</div></div><span class="mp-status" id="mp-wait-status">ASSEMBLING</span></div>
+   <div id="mp-players"></div>
+   <div class="mp-actions"><button class="mp-secondary" id="mp-ready">✓ MARK READY</button><button class="mp-primary" id="mp-start" style="display:none">▶ START OPERATION</button><button class="mp-secondary" id="mp-leave">LEAVE ROOM</button></div>
+  </div>
+  <div id="mp-message">CONNECTING TO PUBLIC COMMAND SERVER…</div>
+ </section>
 </div>
 
 <div id="top-hud">
@@ -735,6 +797,7 @@
   }
 </script>
 
+<script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
 <script>
 window.addEventListener('DOMContentLoaded', () => {
   // Audio slots: replace the WAV files in assets/audio with your own sounds.
@@ -2684,6 +2747,83 @@ window.addEventListener('DOMContentLoaded', () => {
     window.location.reload();
   };
 
+
+  // Public multiplayer lobby. The game world starts only after the host launches the room.
+  const MP_SERVER_URL = 'https://man-1-2.onrender.com';
+  let mpSocket = null, mpRoom = null, mpIsHost = false, mpIsReady = false;
+  const mpLocalTeam = () => (mpRoom && !mpIsHost ? 'enemy' : 'player');
+  const mp = id => document.getElementById(id);
+  function mpMessage(t){ mp('mp-message').textContent=t; }
+  function mpShow(view){ ['mp-create-view','mp-list-view','mp-wait-view'].forEach(id=>mp(id).style.display=id===view?'block':'none'); }
+  function mpOpen(){ mp('mp-overlay').style.display='flex'; mp('mp-overlay').setAttribute('aria-hidden','false'); mpConnect(); mpShow('mp-create-view'); mpMessage('CONNECTING TO PUBLIC COMMAND SERVER…'); }
+  function mpClose(){ if(mpRoom){ mpMessage('Leave the room before closing this panel.'); return; } mp('mp-overlay').style.display='none'; mp('mp-overlay').setAttribute('aria-hidden','true'); }
+  function mpConnect(){
+    if(typeof io==='undefined'){mpMessage('NETWORK LIBRARY FAILED TO LOAD. CHECK INTERNET CONNECTION.');return;}
+    if(mpSocket?.connected){mpRefresh();return;}
+    if(mpSocket) mpSocket.disconnect();
+    mpSocket=io(MP_SERVER_URL,{transports:['websocket','polling'],reconnection:true,timeout:12000});
+    mpSocket.on('connect',()=>{mpMessage('SECURE LINK ESTABLISHED // '+mpSocket.id.slice(0,8));mpRefresh();});
+    mpSocket.on('connect_error',e=>mpMessage('SERVER LINK FAILED: '+(e.message||'connection error')));
+    mpSocket.on('disconnect',()=>mpMessage('SERVER LINK LOST // RECONNECTING…'));
+    mpSocket.on('room:list',rooms=>mpRenderRooms(rooms));
+    mpSocket.on('room:update',room=>{if(mpRoom&&room.id===mpRoom.id){mpRoom=room;mpRenderWait();}});
+    mpSocket.on('room:started',data=>{if(mpRoom&&data.roomId===mpRoom.id){mpMessage('OPERATION STARTED // ENTERING BATTLEFIELD');mpLaunchMatch();}});
+    mpSocket.on('game:state',packet=>{if(mpRoom&&!mpIsHost&&packet?.roomId===mpRoom.id){mpApplySnapshot(packet.state);mpLastAppliedAt=performance.now();}});
+    mpSocket.on('game:command',packet=>{if(!mpRoom||!mpIsHost||packet?.roomId!==mpRoom.id)return;const c=packet.command||{};if(c.type==='move'){const list=(c.units||[]).map(i=>units[i]).filter(u=>u&&u.team==='enemy'&&u.alive);if(list.length)triggerMoveOrder(list,{x:Number(c.x),z:Number(c.z)});}else if(c.type==='attack'){const list=(c.units||[]).map(i=>units[i]).filter(u=>u&&u.team==='enemy'&&u.alive);const target=c.target?.kind==='building'?buildings[c.target.index]:units[c.target?.index];if(list.length&&target&&target.alive)triggerAttackOrder(list,target);}else if(c.type==='build'){const worker=units[c.worker];if(worker&&worker.team==='enemy')startBuildForTeam('enemy',c.building,Number(c.x),Number(c.z),Number(c.rotY)||0,worker);}else if(c.type==='queue'){const b=buildings[c.building];if(b&&b.team==='enemy')enqueueUnitForTeam('enemy',c.unit);}});
+    mpSocket.on('room:error',d=>mpMessage(d?.message||'COMMAND REJECTED'));
+    mpSocket.on('room:closed',d=>{if(mpRoom&&d.roomId===mpRoom.id){mpRoom=null;mpMessage('ROOM CLOSED BY HOST');mpShow('mp-list-view');mpRefresh();}});
+  }
+  function mpRequest(event,payload){return new Promise(resolve=>{if(!mpSocket?.connected){mpMessage('NO SERVER CONNECTION. TRY REFRESH.');resolve(null);return;}mpSocket.emit(event,payload,result=>{if(!result?.ok){mpMessage(result?.error||'REQUEST FAILED');resolve(null);}else resolve(result);});});}
+  function mpRefresh(){if(!mpSocket?.connected)return;mpSocket.emit('room:list:request');}
+  function mpRenderRooms(rooms){
+    const host=mp('mp-room-list');host.innerHTML='';
+    const publicRooms=(rooms||[]).filter(r=>r.access!=='private'&&r.status!=='started');
+    if(!publicRooms.length){host.innerHTML='<div class="mp-room"><div><div class="mp-room-name">NO ACTIVE PUBLIC ROOMS</div><div class="mp-room-meta">Deploy a new room or refresh the directory.</div></div></div>';return;}
+    publicRooms.forEach(r=>{const row=document.createElement('div');row.className='mp-room';const info=document.createElement('div');const name=document.createElement('div');name.className='mp-room-name';name.textContent=r.name;const meta=document.createElement('div');meta.className='mp-room-meta';meta.textContent=`${r.players.length}/${r.maxPlayers} OPERATORS · ${r.status==='waiting'?'WAITING':'IN OPERATION'}`;info.append(name,meta);const b=document.createElement('button');b.className='mp-primary';b.textContent='JOIN';b.disabled=r.players.length>=r.maxPlayers;b.onclick=()=>mpJoin(r.id);row.append(info,b);host.append(row);});
+  }
+  async function mpCreate(){
+    mpConnect(); if(!mpSocket?.connected){mpMessage('WAIT FOR SERVER CONNECTION.');return;}
+    const result=await mpRequest('room:create',{name:mp('mp-room-name').value.trim()||'Battle Room',playerName:mp('mp-player-name').value.trim()||'Commander',maxPlayers:Number(mp('mp-capacity').value),access:mp('mp-access').value});
+    if(result){mpRoom=result.room;mpIsHost=true;mpIsReady=true;mpRenderWait();mpShow('mp-wait-view');}
+  }
+  async function mpJoin(id){const result=await mpRequest('room:join',{roomId:id,playerName:mp('mp-player-name').value.trim()||'Commander'});if(result){mpRoom=result.room;mpIsHost=false;mpIsReady=false;mpRenderWait();mpShow('mp-wait-view');}}
+  function mpRenderWait(){if(!mpRoom)return;mp('mp-wait-room-name').textContent=mpRoom.name;mp('mp-wait-room-meta').textContent=`${mpRoom.players.length} / ${mpRoom.maxPlayers} OPERATORS`;mp('mp-wait-status').textContent=mpRoom.status==='started'?'IN OPERATION':'AWAITING COMMAND';const list=mp('mp-players');list.innerHTML='';mpRoom.players.forEach((p,i)=>{const el=document.createElement('div');el.className='mp-player';const strong=document.createElement('strong');strong.textContent=(i===0?'★ ':'')+p.name;const small=document.createElement('small');small.textContent=(p.ready?'READY':'NOT READY')+(p.id===mpRoom.hostId?' · HOST':'');el.append(strong,small);list.append(el);});mp('mp-ready').textContent=mpIsReady?'✓ READY — CLICK TO UNREADY':'✓ MARK READY';mp('mp-ready').disabled=mpIsHost;mp('mp-start').style.display=mpIsHost?'block':'none';mp('mp-start').disabled=!mpRoom.players.length||!mpRoom.players.every(p=>p.ready)||mpRoom.players.length<2;}
+  async function mpToggleReady(){if(!mpRoom||mpIsHost)return;const result=await mpRequest('room:ready',{roomId:mpRoom.id,ready:!mpIsReady});if(result){mpIsReady=!mpIsReady;mpRoom=result.room;mpRenderWait();}}
+  async function mpStart(){if(!mpRoom||!mpIsHost)return;const result=await mpRequest('room:start',{roomId:mpRoom.id});if(result)mpLaunchMatch();}
+  async function mpLeave(){if(mpRoom)await mpRequest('room:leave',{roomId:mpRoom.id});mpRoom=null;mpIsHost=false;mpIsReady=false;mpShow('mp-list-view');mpRefresh();}
+  // Host publishes the live battlefield; clients reconcile their local render objects.
+  let mpSyncClock = 0, mpLastAppliedAt = 0;
+  function mpBuildSnapshot(){
+    return {
+      cash: state.cash, enemyCash: state.enemyCash,
+      playerPower: [state.powerGen,state.powerUse,state.hasPower],
+      enemyPower: [state.enemyPowerGen,state.enemyPowerUse,state.enemyHasPower],
+      units: units.map(u=>({type:u.type,team:u.team,x:u.x,z:u.z,hp:u.hp,alive:u.alive,destX:u.destX,destZ:u.destZ,hasMove:u.hasMove,yaw:u.bodyGroup?.rotation?.y||0,curHeight:u.curHeight,airState:u.airState,ammo:u.ammo,buildTask:u.buildTask?{bType:u.buildTask.bType,x:u.buildTask.x,z:u.buildTask.z,rotY:u.buildTask.rotY}:null})),
+      buildings: buildings.map(b=>({type:b.type,team:b.team,x:b.x,z:b.z,hp:b.hp,alive:b.alive,constructing:b.constructing,buildProgress:b.buildProgress,queue:b.queue.map(q=>({unitType:q.unitType,progress:q.progress,totalTime:q.totalTime}))}))
+    };
+  }
+  function mpApplySnapshot(s){
+    if(!s || !Array.isArray(s.units) || !Array.isArray(s.buildings)) return;
+    state.cash=Number(s.cash)||0; state.enemyCash=Number(s.enemyCash)||0;
+    if(Array.isArray(s.playerPower)){[state.powerGen,state.powerUse,state.hasPower]=s.playerPower;}
+    if(Array.isArray(s.enemyPower)){[state.enemyPowerGen,state.enemyPowerUse,state.enemyHasPower]=s.enemyPower;}
+    while(units.length<s.units.length){const d=s.units[units.length];createUnit(d.type,d.team,d.x,d.z);}
+    while(buildings.length<s.buildings.length){const d=s.buildings[buildings.length];createBuilding(d.type,d.team,d.x,d.z,!!d.constructing);}
+    s.units.forEach((d,i)=>{const u=units[i];if(!u)return;if(u.type!==d.type||u.team!==d.team)return;u.x=d.x;u.z=d.z;u.hp=d.hp;u.alive=d.alive;u.destX=d.destX;u.destZ=d.destZ;u.hasMove=!!d.hasMove;u.curHeight=d.curHeight??u.curHeight;if(u.bodyGroup)u.bodyGroup.rotation.y=d.yaw||0;u.root.visible=!!d.alive;u.root.position.set(d.x,u.isAir?(d.curHeight||0):0,d.z);if(d.buildTask&&!u.buildTask)u.buildTask={...d.buildTask,cost:0,building:null};});
+    s.buildings.forEach((d,i)=>{const b=buildings[i];if(!b)return;if(b.type!==d.type||b.team!==d.team)return;b.x=d.x;b.z=d.z;b.hp=d.hp;b.alive=d.alive;b.constructing=d.constructing;b.buildProgress=d.buildProgress;b.queue=Array.isArray(d.queue)?d.queue.map(q=>({...q})):[];b.root.visible=!!d.alive;b.root.position.set(d.x,0,d.z);if(b.constructing&&b.buildDuration)b.root.scale.y=0.15+0.85*Math.min(1,b.buildProgress/b.buildDuration);});
+    refreshHUD();
+  }
+  function mpSyncTick(dt){
+    if(!mpRoom || !mpSocket?.connected || mpRoom.status!=='started') return;
+    if(mpIsHost){mpSyncClock+=dt;if(mpSyncClock>=0.12){mpSyncClock=0;mpSocket.volatile.emit('game:state',{roomId:mpRoom.id,state:mpBuildSnapshot()});}}
+  }
+  function mpLaunchMatch(){if(state.gameStarted)return;stateAudioGameStarted=true;playMusic(gameMusic);goFullscreen();state.gameStarted=true;document.body.classList.add('match-active');mp('mp-overlay').style.display='none';mp('start-screen').style.display='none';initRealMatchWorld();mpSyncClock=0;}
+
+  mp('btn-multiplayer').onclick=mpOpen;mp('mp-close').onclick=mpClose;
+  mp('mp-tab-create').onclick=()=>{mp('mp-tab-create').classList.add('active');mp('mp-tab-list').classList.remove('active');mpShow('mp-create-view');};
+  mp('mp-tab-list').onclick=()=>{mp('mp-tab-list').classList.add('active');mp('mp-tab-create').classList.remove('active');mpShow('mp-list-view');mpRefresh();};
+  mp('mp-create').onclick=mpCreate;mp('mp-refresh').onclick=mpRefresh;mp('mp-ready').onclick=mpToggleReady;mp('mp-start').onclick=mpStart;mp('mp-leave').onclick=mpLeave;
+
   document.getElementById('btn-start-game').onclick = () => {
     stateAudioGameStarted = true;
     playMusic(gameMusic);
@@ -2834,6 +2974,7 @@ window.addEventListener('DOMContentLoaded', () => {
   }
 
   function enqueueUnitForTeam(team, unitType) {
+    if(mpRoom && !mpIsHost && team==='enemy'){const b=buildings.find(item=>item.alive&&!item.constructing&&item.team===team&&canBuildingMake(item.type,unitType));if(!b)return false;mpSocket?.emit('game:command',{roomId:mpRoom.id,command:{type:'queue',building:buildings.indexOf(b),unit:unitType}});return true;}
     const hasPow = team === 'player' ? state.hasPower : state.enemyHasPower;
     if (!hasPow) return false;
     const spec = UNIT_SPECS[unitType];
@@ -2859,10 +3000,11 @@ window.addEventListener('DOMContentLoaded', () => {
   }
 
   function enqueueUnit(unitType) {
-    enqueueUnitForTeam('player', unitType);
+    enqueueUnitForTeam(mpLocalTeam(), unitType);
   }
 
   function startBuildForTeam(team, bType, x, z, rotY = 0, dozerUnit = null) {
+    if(mpRoom && !mpIsHost && team==='enemy'){const worker=dozerUnit||units.find(u=>u.alive&&u.type==='dozer'&&u.team==='enemy'&&!u.buildTask);if(!worker)return false;mpSocket?.emit('game:command',{roomId:mpRoom.id,command:{type:'build',building:bType,x,z,rotY,worker:units.indexOf(worker)}});return true;}
     if (!isBuildingUnlockedForTeam(team, bType)) return false;
     const sp = BUILDING_SPECS[bType];
     const pool = team === 'player' ? state.cash : state.enemyCash;
@@ -2884,11 +3026,12 @@ window.addEventListener('DOMContentLoaded', () => {
   }
 
   function startBuildPlacement(bType) {
-    if (!isBuildingUnlocked(bType)) return;
+    const team = mpLocalTeam();
+    if (!isBuildingUnlockedForTeam(team,bType)) return;
     const spec = BUILDING_SPECS[bType];
-    if (state.cash < spec.cost) return;
-    const dozer = state.selected.find(s => s.kind === 'unit' && s.type === 'dozer' && s.team === 'player')
-      || units.find(u => u.alive && u.type === 'dozer' && u.team === 'player');
+    if ((team==='player'?state.cash:state.enemyCash) < spec.cost) return;
+    const dozer = state.selected.find(s => s.kind === 'unit' && s.type === 'dozer' && s.team === team)
+      || units.find(u => u.alive && u.type === 'dozer' && u.team === team);
     if (!dozer) return;
     if (!state.selected.includes(dozer)) setSelection([dozer]);
 
@@ -2924,8 +3067,11 @@ window.addEventListener('DOMContentLoaded', () => {
 
   function refreshRightPanel() {
     rightPanel.innerHTML = '';
-    const hasDozerSelected = state.selected.some(s => s.kind === 'unit' && s.type === 'dozer' && s.team === 'player');
-    const selBuilding = state.selected.find(s => s.kind === 'building' && s.team === 'player');
+    const team = mpLocalTeam();
+    const cash = team==='player'?state.cash:state.enemyCash;
+    const hasPower = team==='player'?state.hasPower:state.enemyHasPower;
+    const hasDozerSelected = state.selected.some(s => s.kind === 'unit' && s.type === 'dozer' && s.team === team);
+    const selBuilding = state.selected.find(s => s.kind === 'building' && s.team === team);
 
     if (!hasDozerSelected && !selBuilding && !state.placementType) {
       return;
@@ -2935,14 +3081,14 @@ window.addEventListener('DOMContentLoaded', () => {
     if (hasDozerSelected || state.placementType) {
       ['supply', 'power', 'barracks', 'factory', 'airfield', 'cannon', 'aa', 'watchtower', 'wire'].forEach(t => {
         const sp = BUILDING_SPECS[t];
-        const unlocked = isBuildingUnlocked(t);
-        const bCnt = countTeamBuildings('player', t);
+        const unlocked = isBuildingUnlockedForTeam(team,t);
+        const bCnt = countTeamBuildings(team, t);
         buttons.push({
           key: t, title: getBuildingName(t), isBuilding: true,
           locked: !unlocked,
           countText: `×${bCnt}`,
           cost: '$' + sp.cost,
-          disabled: !unlocked || state.cash < sp.cost,
+          disabled: !unlocked || cash < sp.cost,
           active: state.placementType === t,
           onClick: () => startBuildPlacement(t)
         });
@@ -2950,36 +3096,36 @@ window.addEventListener('DOMContentLoaded', () => {
     } else if (selBuilding) {
       if (selBuilding.type === 'command') {
         buttons.push({
-          key: 'dozer', title: getUnitName('dozer'), isBuilding: false, countText: `×${countTeamUnits('player', 'dozer')}`,
-          cost: '$800', disabled: !state.hasPower || state.cash < 800, onClick: () => enqueueUnit('dozer')
+          key: 'dozer', title: getUnitName('dozer'), isBuilding: false, countText: `×${countTeamUnits(team, 'dozer')}`,
+          cost: '$800', disabled: !hasPower || cash < 800, onClick: () => enqueueUnit('dozer')
         });
       } else if (selBuilding.type === 'barracks') {
         buttons.push({
-          key: 'soldier', title: getUnitName('soldier'), isBuilding: false, countText: `×${countTeamUnits('player', 'soldier')}`,
-          cost: '$150', disabled: !state.hasPower || state.cash < 150, onClick: () => enqueueUnit('soldier')
+          key: 'soldier', title: getUnitName('soldier'), isBuilding: false, countText: `×${countTeamUnits(team, 'soldier')}`,
+          cost: '$150', disabled: !hasPower || cash < 150, onClick: () => enqueueUnit('soldier')
         });
       } else if (selBuilding.type === 'factory') {
         buttons.push({
-          key: 'technical', title: getUnitName('technical'), isBuilding: false, countText: `×${countTeamUnits('player', 'technical')}`,
-          cost: '$450', disabled: !state.hasPower || state.cash < 450, onClick: () => enqueueUnit('technical')
+          key: 'technical', title: getUnitName('technical'), isBuilding: false, countText: `×${countTeamUnits(team, 'technical')}`,
+          cost: '$450', disabled: !hasPower || cash < 450, onClick: () => enqueueUnit('technical')
         });
         buttons.push({
-          key: 'tank', title: getUnitName('tank'), isBuilding: false, countText: `×${countTeamUnits('player', 'tank')}`,
-          cost: '$750', disabled: !state.hasPower || state.cash < 750, onClick: () => enqueueUnit('tank')
+          key: 'tank', title: getUnitName('tank'), isBuilding: false, countText: `×${countTeamUnits(team, 'tank')}`,
+          cost: '$750', disabled: !hasPower || cash < 750, onClick: () => enqueueUnit('tank')
         });
         buttons.push({
-          key: 'rocket', title: getUnitName('rocket'), isBuilding: false, countText: `×${countTeamUnits('player', 'rocket')}`,
-          cost: '$950', disabled: !state.hasPower || state.cash < 950, onClick: () => enqueueUnit('rocket')
+          key: 'rocket', title: getUnitName('rocket'), isBuilding: false, countText: `×${countTeamUnits(team, 'rocket')}`,
+          cost: '$950', disabled: !hasPower || cash < 950, onClick: () => enqueueUnit('rocket')
         });
       } else if (selBuilding.type === 'airfield') {
         const migCount = getAirfieldMigCount(selBuilding);
         buttons.push({
-          key: 'heli', title: getUnitName('heli'), isBuilding: false, countText: `×${countTeamUnits('player', 'heli')}`,
-          cost: '$1100', disabled: !state.hasPower || state.cash < 1100, onClick: () => enqueueUnit('heli')
+          key: 'heli', title: getUnitName('heli'), isBuilding: false, countText: `×${countTeamUnits(team, 'heli')}`,
+          cost: '$1100', disabled: !hasPower || cash < 1100, onClick: () => enqueueUnit('heli')
         });
         buttons.push({
           key: 'mig', title: getUnitName('mig'), isBuilding: false, countText: `${migCount}/3`,
-          cost: '$1400', disabled: !state.hasPower || state.cash < 1400 || migCount >= 3, onClick: () => enqueueUnit('mig')
+          cost: '$1400', disabled: !hasPower || cash < 1400 || migCount >= 3, onClick: () => enqueueUnit('mig')
         });
       }
     }
@@ -3028,7 +3174,7 @@ window.addEventListener('DOMContentLoaded', () => {
   }
 
   function refreshHUD() {
-    document.getElementById('hud-cash').textContent = '$' + Math.floor(state.cash);
+    document.getElementById('hud-cash').textContent = '$' + Math.floor(mpLocalTeam()==='enemy'?state.enemyCash:state.cash);
     document.getElementById('formation-visual').innerHTML = FORMATIONS[state.formationIdx].svg;
     const badgeWrap = document.getElementById('unit-badge-wrap');
     const hpFill = document.getElementById('unit-hp-fill');
@@ -3279,9 +3425,10 @@ window.addEventListener('DOMContentLoaded', () => {
       const pt = screenToGround(e.clientX, e.clientY);
       const bType = state.placementType;
       const rotY = state.ghostRotY;
-      const dozer = state.selected.find(s => s.kind === 'unit' && s.type === 'dozer' && s.team === 'player')
-        || units.find(u => u.alive && u.type === 'dozer' && u.team === 'player');
-      if (pt && dozer && startBuildForTeam('player', bType, pt.x, pt.z, rotY, dozer)) {
+      const team = mpLocalTeam();
+      const dozer = state.selected.find(s => s.kind === 'unit' && s.type === 'dozer' && s.team === team)
+        || units.find(u => u.alive && u.type === 'dozer' && u.team === team);
+      if (pt && dozer && startBuildForTeam(team, bType, pt.x, pt.z, rotY, dozer)) {
         cancelPlacement();
       }
       return;
@@ -3293,7 +3440,7 @@ window.addEventListener('DOMContentLoaded', () => {
       const v = new THREE.Vector3();
       const picked = [];
       for (const u of units) {
-        if (!u.alive || u.team !== 'player') continue;
+        if (!u.alive || u.team !== mpLocalTeam()) continue;
         v.set(u.x, u.isAir ? (u.curHeight || u.baseHeight) : 1, u.z).project(camera);
         const sx = (v.x * 0.5 + 0.5) * window.innerWidth;
         const sy = (-v.y * 0.5 + 0.5) * window.innerHeight;
@@ -3304,17 +3451,17 @@ window.addEventListener('DOMContentLoaded', () => {
     }
 
     const clicked = pickEntityAt(e.clientX, e.clientY);
-    const playerUnits = state.selected.filter(s => s.kind === 'unit' && s.team === 'player');
+    const playerUnits = state.selected.filter(s => s.kind === 'unit' && s.team === mpLocalTeam());
     const selectedDozer = playerUnits.find(u => u.type === 'dozer');
 
-    if (selectedDozer && clicked && clicked.kind === 'building' && clicked.team === 'player' && !clicked.constructing && clicked.hp < clicked.maxHp) {
+    if (selectedDozer && clicked && clicked.kind === 'building' && clicked.team === mpLocalTeam() && !clicked.constructing && clicked.hp < clicked.maxHp) {
       orderDozerRepairBuilding(selectedDozer, clicked);
       return;
     }
 
-    if (clicked && clicked.team === 'player') {
+    if (clicked && clicked.team === mpLocalTeam()) {
       setSelection([clicked]);
-    } else if (clicked && clicked.team === 'enemy' && playerUnits.length > 0) {
+    } else if (clicked && clicked.team !== mpLocalTeam() && playerUnits.length > 0) {
       triggerAttackOrder(playerUnits, clicked);
     } else if (playerUnits.length > 0) {
       const pt = screenToGround(e.clientX, e.clientY);
@@ -3327,11 +3474,11 @@ window.addEventListener('DOMContentLoaded', () => {
     if (!state.gameStarted) return;
     if (state.placementType || state.coalitionTargetType || state.guardTargetMode) { cancelPlacement(); return; }
     const clicked = pickEntityAt(e.clientX, e.clientY);
-    const playerUnits = state.selected.filter(s => s.kind === 'unit' && s.team === 'player');
+    const playerUnits = state.selected.filter(s => s.kind === 'unit' && s.team === mpLocalTeam());
     const selectedDozer = playerUnits.find(u => u.type === 'dozer');
-    if (selectedDozer && clicked && clicked.kind === 'building' && clicked.team === 'player' && clicked.hp < clicked.maxHp) {
+    if (selectedDozer && clicked && clicked.kind === 'building' && clicked.team === mpLocalTeam() && clicked.hp < clicked.maxHp) {
       orderDozerRepairBuilding(selectedDozer, clicked);
-    } else if (clicked && clicked.team === 'enemy' && playerUnits.length > 0) {
+    } else if (clicked && clicked.team !== mpLocalTeam() && playerUnits.length > 0) {
       triggerAttackOrder(playerUnits, clicked);
     } else {
       const pt = screenToGround(e.clientX, e.clientY);
@@ -3672,7 +3819,7 @@ window.addEventListener('DOMContentLoaded', () => {
     }
 
     if (state.gameStarted) {
-      updateAI(dt);
+      if (!mpRoom) updateAI(dt);
 
       for (const b of buildings) {
         if (!b.alive) continue;
@@ -4290,7 +4437,7 @@ window.addEventListener('DOMContentLoaded', () => {
       frames = 0; fpsTimer = 0;
     }
     updateSimulation(dt);
-    if (state.gameStarted) drawMinimap();
+    if (state.gameStarted) { mpSyncTick(dt); drawMinimap(); }
     renderer.render(scene, camera);
   }
   requestAnimationFrame(loop);
