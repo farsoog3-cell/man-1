@@ -674,22 +674,22 @@
   };
   byId('mp-open')?.addEventListener('click', () => {
     byId('mp-panel').style.display = 'flex';
-    if (typeof netShowPage === 'function') netShowPage('mp-home-page');
+    if (typeof window.netShowPage === 'function') window.netShowPage('mp-home-page');
   });
   byId('mp-close')?.addEventListener('click', () => { byId('mp-panel').style.display = 'none'; });
   byId('mp-create')?.addEventListener('click', () => {
-    if (typeof netCreateRoom === 'function') netCreateRoom();
+    if (typeof window.netCreateRoom === 'function') window.netCreateRoom();
     else status('تعذر تشغيل نظام الغرف. أعد تحميل اللعبة وتحقق من اتصال الإنترنت.', true);
   });
   byId('mp-show-rooms')?.addEventListener('click', () => {
-    if (typeof netShowPage === 'function') netShowPage('mp-rooms-page');
+    if (typeof window.netShowPage === 'function') window.netShowPage('mp-rooms-page');
     const list = byId('mp-room-list');
     if (list) list.textContent = 'جارٍ تحميل غرف اللاعبين…';
-    if (typeof netRefreshRooms === 'function') netRefreshRooms();
+    if (typeof window.netRefreshRooms === 'function') window.netRefreshRooms();
     else status('قائمة الغرف غير جاهزة بعد.', true);
   });
-  byId('mp-back-home')?.addEventListener('click', () => { if (typeof netShowPage === 'function') netShowPage('mp-home-page'); });
-  byId('mp-refresh')?.addEventListener('click', () => { if (typeof netRefreshRooms === 'function') netRefreshRooms(); });
+  byId('mp-back-home')?.addEventListener('click', () => { if (typeof window.netShowPage === 'function') window.netShowPage('mp-home-page'); });
+  byId('mp-refresh')?.addEventListener('click', () => { if (typeof window.netRefreshRooms === 'function') window.netRefreshRooms(); });
 })();
 </script>
 
@@ -3603,6 +3603,12 @@ window.addEventListener('DOMContentLoaded', () => {
       });if(!list.children.length)list.textContent='No open player rooms found.';
     }catch(e){netStatus('Room list error: '+e.message,true);}
   }
+  // Publish lobby functions for the early UI script, which runs outside this
+  // DOMContentLoaded callback and cannot access its local function declarations.
+  window.netShowPage = netShowPage;
+  window.netCreateRoom = netCreateRoom;
+  window.netRefreshRooms = netRefreshRooms;
+
   // Bind multiplayer controls before optional 3D intro setup, so an intro-scene
   // initialization error cannot leave the room buttons without click handlers.
   document.getElementById('mp-start-match').onclick=netStartApprovedMatch;
