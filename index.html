@@ -591,14 +591,22 @@
     #start-game-logo { width: min(135px, 38vw); max-height: 20vh; }
   }
 
-  #mp-open { margin-top:8px; width:100%; min-height:38px; border:1px solid #c99a55; border-radius:7px; background:linear-gradient(#594027,#2c1d12); color:#fff2d7; font-weight:800; letter-spacing:1px; cursor:pointer; }
-  #mp-panel { position:fixed; inset:0; z-index:120; display:none; align-items:center; justify-content:center; padding:16px; background:rgba(5,8,12,.88); backdrop-filter:blur(7px); }
-  #mp-card { width:min(430px,94vw); max-height:88vh; overflow:auto; padding:20px; border:1px solid #b98a4d; border-radius:12px; background:linear-gradient(145deg,#382819,#121820); box-shadow:0 18px 60px #000; color:#fff; }
+  #mp-open { position:relative; z-index:3; pointer-events:auto; touch-action:manipulation; margin-top:8px; width:100%; min-height:38px; border:1px solid #c99a55; border-radius:7px; background:linear-gradient(#594027,#2c1d12); color:#fff2d7; font-weight:800; letter-spacing:1px; cursor:pointer; }
+  #mp-panel { position:fixed; inset:0; z-index:120; display:none; align-items:center; justify-content:center; padding:16px; background:rgba(5,8,12,.9); backdrop-filter:blur(7px); }
+  #mp-card { width:min(460px,94vw); max-height:90vh; overflow:auto; padding:20px; border:1px solid #b98a4d; border-radius:12px; background:linear-gradient(145deg,#382819,#121820); box-shadow:0 18px 60px #000; color:#fff; }
   #mp-card h2 { color:#f5c879; margin-bottom:12px; letter-spacing:1px; }
   #mp-card input { width:100%; padding:11px; margin:6px 0; border-radius:6px; border:1px solid #806342; background:#101820; color:white; }
   #mp-card button { padding:10px 12px; margin:5px 3px 5px 0; border:1px solid #a77d48; border-radius:6px; background:#574027; color:#fff; font-weight:700; cursor:pointer; }
-  #mp-room-list { margin-top:10px; display:grid; gap:7px; }
+  #mp-card button:disabled { opacity:.45; cursor:not-allowed; }
+  #mp-room-list { margin-top:10px; display:grid; gap:7px; min-height:42px; color:#e9d8bd; }
+  #mp-show-rooms, #mp-create { display:block; width:100%; min-height:44px; font-size:14px; }
+  #mp-rooms-page button { min-width:105px; }
   .mp-room { padding:10px; border:1px solid #6e573e; border-radius:7px; background:#1b242b; display:flex; justify-content:space-between; align-items:center; gap:8px; }
+  .mp-page { display:none; }
+  .mp-page.active { display:block; }
+  .mp-player-slot { padding:13px; margin:8px 0; border:1px solid #69543a; border-radius:8px; background:#172129; }
+  .mp-player-slot strong { color:#f5c879; }
+  .mp-sub { color:#b8c5c9; font-size:12px; margin-top:4px; }
   #mp-status { color:#b9d9a2; min-height:22px; margin:8px 0; font-size:13px; }
   #mp-live-badge { display:none; position:fixed; z-index:80; top:8px; left:50%; transform:translateX(-50%); padding:7px 12px; border:1px solid rgba(224,177,105,.8); border-radius:7px; background:rgba(19,25,29,.9); color:#ffe2ad; font:700 11px/1.2 Segoe UI,sans-serif; letter-spacing:.6px; cursor:pointer; box-shadow:0 3px 12px #0008; }
 
@@ -621,15 +629,69 @@
 <button id="mp-live-badge" title="Tap to copy room code"></button>
 <div id="mp-panel">
   <div id="mp-card">
-    <h2>ONLINE BATTLE</h2>
-    <div id="mp-status">Connecting to Firebase…</div>
-    <input id="mp-name" maxlength="18" placeholder="Player name" value="Commander">
-    <input id="mp-room-code" maxlength="12" placeholder="Room code (to join)">
-    <div><button id="mp-create">CREATE ROOM</button><button id="mp-refresh">REFRESH ROOMS</button></div>
-    <div id="mp-room-list"></div>
-    <div><button id="mp-join-code">JOIN BY CODE</button><button id="mp-close">CLOSE</button></div>
+    <section id="mp-home-page" class="mp-page active">
+      <h2>ONLINE BATTLE</h2>
+      <div id="mp-status">Connecting to Firebase…</div>
+      <input id="mp-name" maxlength="18" placeholder="Player name" value="Commander">
+      <button type="button" id="mp-create">إنشاء غرفة جديدة · CREATE ROOM</button>
+      <button type="button" id="mp-show-rooms">قائمة غرف اللاعبين · PLAYER ROOMS</button>
+      <button type="button" id="mp-close">CLOSE</button>
+    </section>
+    <section id="mp-rooms-page" class="mp-page">
+      <h2>غرف اللاعبين المتاحة · AVAILABLE ROOMS</h2>
+      <div class="mp-sub">Choose an open room and send a join request to its host.</div>
+      <div id="mp-room-list"></div>
+      <button type="button" id="mp-refresh">REFRESH</button>
+      <button type="button" id="mp-back-home">BACK</button>
+    </section>
+    <section id="mp-lobby-page" class="mp-page">
+      <h2>ROOM LOBBY</h2>
+      <div id="mp-lobby-code" class="mp-player-slot"></div>
+      <div id="mp-host-slot" class="mp-player-slot"></div>
+      <div id="mp-guest-slot" class="mp-player-slot"></div>
+      <div id="mp-requests-title" class="mp-sub">JOIN REQUESTS</div>
+      <div id="mp-requests"></div>
+      <div id="mp-lobby-status" class="mp-status"></div>
+      <button type="button" id="mp-start-match" disabled>START BATTLE</button>
+      <button type="button" id="mp-leave-lobby">LEAVE ROOM</button>
+    </section>
+    <section id="mp-approval-page" class="mp-page">
+      <h2>HOST INVITATION</h2>
+      <div id="mp-approval-info" class="mp-player-slot">The host has invited you to this room.</div>
+      <div class="mp-sub">Confirm to accept the invitation. The match starts after both players agree.</div>
+      <button type="button" id="mp-confirm-invite">ACCEPT INVITATION</button>
+      <button type="button" id="mp-decline-invite">DECLINE</button>
+    </section>
   </div>
 </div>
+<script>
+// Early multiplayer UI handlers: these remain active even if later game setup throws an error.
+(function(){
+  const byId = id => document.getElementById(id);
+  const status = (message, bad) => {
+    const el = byId('mp-status');
+    if (el) { el.textContent = message; el.style.color = bad ? '#ff9b8f' : '#b9d9a2'; }
+  };
+  byId('mp-open')?.addEventListener('click', () => {
+    byId('mp-panel').style.display = 'flex';
+    if (typeof netShowPage === 'function') netShowPage('mp-home-page');
+  });
+  byId('mp-close')?.addEventListener('click', () => { byId('mp-panel').style.display = 'none'; });
+  byId('mp-create')?.addEventListener('click', () => {
+    if (typeof netCreateRoom === 'function') netCreateRoom();
+    else status('تعذر تشغيل نظام الغرف. أعد تحميل اللعبة وتحقق من اتصال الإنترنت.', true);
+  });
+  byId('mp-show-rooms')?.addEventListener('click', () => {
+    if (typeof netShowPage === 'function') netShowPage('mp-rooms-page');
+    const list = byId('mp-room-list');
+    if (list) list.textContent = 'جارٍ تحميل غرف اللاعبين…';
+    if (typeof netRefreshRooms === 'function') netRefreshRooms();
+    else status('قائمة الغرف غير جاهزة بعد.', true);
+  });
+  byId('mp-back-home')?.addEventListener('click', () => { if (typeof netShowPage === 'function') netShowPage('mp-home-page'); });
+  byId('mp-refresh')?.addEventListener('click', () => { if (typeof netRefreshRooms === 'function') netRefreshRooms(); });
+})();
+</script>
 
 <div id="top-hud">
   <div class="top-box tactical-panel">
@@ -3410,13 +3472,13 @@ window.addEventListener('DOMContentLoaded', () => {
       netStateRef.set(netSnapshot()).catch(e=>netStatus('Sync write error: '+e.message,true));
     },300);
   }
-  function netLaunch(role, roomId) {
+  async function netLaunch(role, roomId) {
     netRole=role; netRoomId=roomId; netRoomRef=netDb.ref('rooms/'+roomId); netStateRef=netRoomRef.child('world');
     const playerName=(document.getElementById('mp-name').value||'Commander').trim().slice(0,18);
     const member={uid:netUid,name:playerName,role,joinedAt:firebase.database.ServerValue.TIMESTAMP,online:true};
-    netRoomRef.child('players/'+netUid).set(member);
-    netRoomRef.child('players/'+netUid).onDisconnect().update({online:false,leftAt:firebase.database.ServerValue.TIMESTAMP});
-    netRoomRef.child('meta').update({updatedAt:firebase.database.ServerValue.TIMESTAMP});
+    await netRoomRef.child('players/'+netUid).set(member);
+    await netRoomRef.child('players/'+netUid).onDisconnect().update({online:false,leftAt:firebase.database.ServerValue.TIMESTAMP});
+    await netRoomRef.child('meta').update({updatedAt:firebase.database.ServerValue.TIMESTAMP});
     document.getElementById('mp-panel').style.display='none';
     stateAudioGameStarted=true; playMusic(gameMusic); goFullscreen(); state.gameStarted=true;
     document.body.classList.add('match-active'); document.getElementById('start-screen').style.display='none';
@@ -3425,8 +3487,8 @@ window.addEventListener('DOMContentLoaded', () => {
     // Initial entity IDs are deterministic on both clients; register them for in-place replication.
     for (const entity of [...buildings, ...units]) netEntityMap.set(entity._netId, entity);
     if(role==='host') {
-      netRoomRef.child('meta').update({status:'playing',host:netUid,hostName:playerName});
-      netStateRef.set(netSnapshot()); startNetSnapshotLoop();
+      await netRoomRef.child('meta').update({status:'playing',host:netUid,hostName:playerName});
+      await netStateRef.set(netSnapshot()); startNetSnapshotLoop();
       netStatus('Room '+roomId+' started. Share the room code with your opponent.');
     } else {
       netStatus('Joined room '+roomId+'. Receiving live battlefield updates…');
@@ -3434,36 +3496,122 @@ window.addEventListener('DOMContentLoaded', () => {
       netRoomRef.child('meta/status').on('value',ss=>{if(ss.val()==='closed')netStatus('Host closed the room.',true);});
     }
   }
-  function netRoomCode(){return Math.random().toString(36).slice(2,8).toUpperCase();}
-  async function netCreateRoom(){
-    try { await netAuthReady; const id=netRoomCode(); const name=(document.getElementById('mp-name').value||'Commander').trim();
-      const room=netDb.ref('rooms/'+id); await room.set({meta:{host:netUid,hostName:name,status:'waiting',createdAt:firebase.database.ServerValue.TIMESTAMP,maxPlayers:2},players:{[netUid]:{uid:netUid,name,role:'host',online:true}}});
-      netLaunch('host',id);
-    } catch(e){netStatus('Could not create room: '+e.message,true);}
+  function netRoomCode(){
+    const alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    let code='';
+    for(let i=0;i<6;i++) code+=alphabet[Math.floor(Math.random()*alphabet.length)];
+    return code;
   }
-  async function netJoinRoom(id){
-    try { await netAuthReady; id=(id||'').trim().toUpperCase(); if(!id)return netStatus('Enter a room code first.',true);
-      const room=netDb.ref('rooms/'+id); const ss=await room.once('value'); if(!ss.exists())return netStatus('Room not found.',true);
-      const data=ss.val(); if(data.meta?.status!=='waiting' && data.meta?.status!=='playing')return netStatus('This room is not available.',true);
-      const players=Object.values(data.players||{}).filter(x=>x.online!==false); if(players.length>=2)return netStatus('Room is full.',true);
-      await room.child('players/'+netUid).set({uid:netUid,name:(document.getElementById('mp-name').value||'Commander').trim(),role:'guest',online:true,joinedAt:firebase.database.ServerValue.TIMESTAMP});
-      netLaunch('guest',id);
-    } catch(e){netStatus('Could not join room: '+e.message,true);}
+  function netWaitFor(promise, timeoutMs, message){
+    let timer;
+    return Promise.race([
+      Promise.resolve(promise),
+      new Promise((_, reject)=>{ timer=setTimeout(()=>reject(new Error(message)), timeoutMs); })
+    ]).finally(()=>clearTimeout(timer));
+  }
+  let netLobbyRole=null, netLobbyRequestRef=null, netLobbyListeners=[];
+  function netShowPage(id){
+    document.querySelectorAll('#mp-card .mp-page').forEach(el=>el.classList.remove('active'));
+    const page=document.getElementById(id); if(page)page.classList.add('active');
+  }
+  function netListen(ref,event,fn){ref.on(event,fn);netLobbyListeners.push({ref,event,fn});}
+  function netClearLobbyListeners(){for(const x of netLobbyListeners)x.ref.off(x.event,x.fn);netLobbyListeners=[];}
+  function netRoomPlayerName(player){return player&&player.name?player.name:'Waiting for player…';}
+  function netRenderLobby(meta,players,requests){
+    const host=players&&players[meta.host];
+    const guestEntry=Object.entries(players||{}).find(([uid,p])=>uid!==meta.host&&p.online!==false);
+    const guest=guestEntry?guestEntry[1]:null;
+    document.getElementById('mp-lobby-code').innerHTML='<strong>ROOM CODE</strong><div style="font-size:25px;letter-spacing:4px;margin-top:5px">'+(netRoomId||'------')+'</div>';
+    document.getElementById('mp-host-slot').innerHTML='<strong>PLAYER 1 · HOST</strong><div>'+netRoomPlayerName(host)+'</div><div class="mp-sub">'+(host&&host.approved?'Approved':'Room creator')+'</div>';
+    document.getElementById('mp-guest-slot').innerHTML='<strong>PLAYER 2</strong><div>'+netRoomPlayerName(guest)+'</div><div class="mp-sub">'+(guest?(guest.approved?'Accepted invitation ✓':'Waiting for confirmation…'):'Waiting for opponent…')+'</div>';
+    const reqBox=document.getElementById('mp-requests');reqBox.innerHTML='';
+    const pending=Object.entries(requests||{}).filter(([uid,r])=>r&&r.status==='pending');
+    document.getElementById('mp-requests-title').style.display=netLobbyRole==='host'?'block':'none';
+    pending.forEach(([uid,r])=>{const row=document.createElement('div');row.className='mp-room';const name=document.createElement('span');name.textContent=r.name||'Player';const accept=document.createElement('button');accept.textContent='ACCEPT';accept.onclick=()=>netAcceptRequest(uid);const reject=document.createElement('button');reject.textContent='REJECT';reject.onclick=()=>netRejectRequest(uid);row.append(name,accept,reject);reqBox.appendChild(row);});
+    if(netLobbyRole!=='host')reqBox.style.display='none';else reqBox.style.display='grid';
+    const canStart=netLobbyRole==='host'&&!!guest&&guest.approved===true;
+    document.getElementById('mp-start-match').disabled=!canStart;
+    document.getElementById('mp-lobby-status').textContent=canStart?'Both players approved. You can start the battle.':(guest?'Waiting for both players to approve…':'Waiting for the second player to request entry…');
+  }
+  async function netOpenHostLobby(roomId){
+    netLobbyRole='host';netRoomId=roomId;netRoomRef=netDb.ref('rooms/'+roomId);netLobbyRequestRef=netRoomRef.child('requests');
+    netClearLobbyListeners();netShowPage('mp-lobby-page');
+    const render=()=>Promise.all([netRoomRef.child('meta').once('value'),netRoomRef.child('players').once('value'),netLobbyRequestRef.once('value')]).then(a=>netRenderLobby(a[0].val()||{},a[1].val()||{},a[2].val()||{})).catch(e=>netStatus('Lobby update failed: '+e.message,true));
+    netListen(netRoomRef,'value',render);await render();
+  }
+  async function netCreateRoom(){
+    const btn=document.getElementById('mp-create');if(btn.disabled)return;btn.disabled=true;const old=btn.textContent;btn.textContent='CREATING…';
+    try{
+      if(!netDb||!netAuthReady)throw new Error('Server connection is not ready. Check your internet connection.');
+      await netWaitFor(netAuthReady,15000,'Server sign-in timed out.');if(!netUid)throw new Error('Player authentication failed.');
+      const name=(document.getElementById('mp-name').value||'Commander').trim().slice(0,18)||'Commander';let createdId=null;
+      for(let i=0;i<5&&!createdId;i++){const id=netRoomCode();const result=await netWaitFor(netDb.ref('rooms/'+id).transaction(current=>{if(current!==null)return;return {meta:{host:netUid,hostName:name,status:'waiting',createdAt:Date.now(),maxPlayers:2},players:{[netUid]:{uid:netUid,name,role:'host',online:true,approved:true}},requests:{}};},undefined,false),15000,'Server did not respond while creating the room.');if(result.committed)createdId=id;}
+      if(!createdId)throw new Error('Could not reserve a unique room code.');
+      netStatus('Room created. Waiting for the second player.');await netOpenHostLobby(createdId);
+    }catch(e){console.error('Room creation failed:',e);netStatus('Could not create room: '+(e.message||e),true);netShowPage('mp-home-page');}
+    finally{btn.disabled=false;btn.textContent=old;}
+  }
+  async function netRequestJoin(id){
+    try{
+      await netAuthReady;if(!netUid)throw new Error('Player authentication failed.');
+      const room=netDb.ref('rooms/'+id);const ss=await room.once('value');if(!ss.exists())throw new Error('This room no longer exists.');
+      const data=ss.val();if(data.meta?.status!=='waiting')throw new Error('This room is not accepting players.');
+      const active=Object.entries(data.players||{}).filter(([uid,p])=>p.online!==false&&uid!==netUid);if(active.length>=2)throw new Error('This room is full.');
+      const name=(document.getElementById('mp-name').value||'Commander').trim().slice(0,18)||'Commander';netRoomId=id;netLobbyRole='guest';netRoomRef=room;netLobbyRequestRef=room.child('requests/'+netUid);
+      await netLobbyRequestRef.set({uid:netUid,name,status:'pending',requestedAt:firebase.database.ServerValue.TIMESTAMP});
+      netShowPage('mp-approval-page');document.getElementById('mp-confirm-invite').disabled=true;document.getElementById('mp-approval-info').textContent='Request sent to '+(data.meta.hostName||'the host')+'. Waiting for approval…';
+      netClearLobbyListeners();
+      const requestHandler=snap=>{const req=snap.val();if(!req)return;if(req.status==='rejected'){document.getElementById('mp-approval-info').textContent='The host declined your request.';document.getElementById('mp-confirm-invite').disabled=true;}else if(req.status==='invited'){document.getElementById('mp-approval-info').textContent=(data.meta.hostName||'The host')+' accepted your request. Do you agree to join this battle?';document.getElementById('mp-confirm-invite').disabled=false;}};
+      netListen(netLobbyRequestRef,'value',requestHandler);
+    }catch(e){netStatus('Could not request entry: '+e.message,true);netShowPage('mp-rooms-page');}
+  }
+  async function netAcceptRequest(uid){
+    try{await netRoomRef.child('requests/'+uid).update({status:'invited',approvedByHost:true,invitedAt:firebase.database.ServerValue.TIMESTAMP});netStatus('Invitation sent. Waiting for player confirmation.');}
+    catch(e){netStatus('Could not approve player: '+e.message,true);}
+  }
+  async function netRejectRequest(uid){try{await netRoomRef.child('requests/'+uid).update({status:'rejected'});}catch(e){netStatus('Could not reject request: '+e.message,true);}}
+  async function netConfirmInvitation(){
+    try{
+      const req=await netLobbyRequestRef.once('value');if(req.val()?.status!=='invited')throw new Error('The host has not approved your request yet.');
+      const name=(document.getElementById('mp-name').value||'Commander').trim().slice(0,18)||'Commander';
+      await netRoomRef.child('players/'+netUid).set({uid:netUid,name,role:'guest',online:true,approved:true,joinedAt:firebase.database.ServerValue.TIMESTAMP});
+      await netLobbyRequestRef.update({status:'accepted',acceptedAt:firebase.database.ServerValue.TIMESTAMP});
+      document.getElementById('mp-approval-info').textContent='You accepted. Waiting for the host to start the battle…';
+      document.getElementById('mp-confirm-invite').disabled=true;
+      const metaHandler=snap=>{if(snap.val()==='playing'){netClearLobbyListeners();netLaunch('guest',netRoomId).catch(e=>netStatus('Could not enter battle: '+e.message,true));}};
+      netListen(netRoomRef.child('meta/status'),'value',metaHandler);
+    }catch(e){netStatus('Could not accept invitation: '+e.message,true);}
+  }
+  async function netStartApprovedMatch(){
+    try{
+      const ss=await netRoomRef.once('value');const d=ss.val()||{};const guest=Object.entries(d.players||{}).find(([uid,p])=>uid!==netUid&&p.online!==false);
+      if(!guest||guest[1].approved!==true)throw new Error('The second player has not accepted yet.');
+      await netRoomRef.child('meta').update({status:'playing',startedAt:firebase.database.ServerValue.TIMESTAMP});
+      netClearLobbyListeners();await netLaunch('host',netRoomId);
+    }catch(e){netStatus('Cannot start battle: '+e.message,true);}
+  }
+  async function netLeaveLobby(){
+    try{netClearLobbyListeners();if(netRoomRef&&netUid){if(netLobbyRole==='host'){await netRoomRef.child('meta').update({status:'closed',closedAt:firebase.database.ServerValue.TIMESTAMP});await netRoomRef.child('players').child(netUid).update({online:false});}else{await netRoomRef.child('requests').child(netUid).update({status:'cancelled'});await netRoomRef.child('players').child(netUid).update({online:false});}}}
+    catch(e){console.warn('Leave lobby:',e);}netLobbyRole=null;netRoomId=null;netRoomRef=null;netLobbyRequestRef=null;netShowPage('mp-home-page');
   }
   async function netRefreshRooms(){
-    if(!netDb)return; try{await netAuthReady; const ss=await netDb.ref('rooms').once('value'); const list=document.getElementById('mp-room-list'); list.innerHTML='';
-      const rooms=ss.val()||{}; Object.entries(rooms).filter(([id,r])=>r.meta?.status==='waiting' && Object.values(r.players||{}).filter(p=>p.online!==false).length<2).slice(0,20).forEach(([id,r])=>{
-        const row=document.createElement('div');row.className='mp-room';const label=document.createElement('span');label.textContent=(r.meta.hostName||'Host')+' · '+id;const btn=document.createElement('button');btn.textContent='JOIN';btn.onclick=()=>netJoinRoom(id);row.append(label,btn);list.appendChild(row);
-      }); if(!list.children.length)list.textContent='No open rooms found.';
+    const list=document.getElementById('mp-room-list');
+    if(!netDb){if(list)list.textContent='تعذر الاتصال بالخادم. تحقق من الإنترنت ثم اضغط تحديث.';netStatus('Firebase is not connected.',true);return;}
+    try{await netWaitFor(netAuthReady,15000,'Server sign-in timed out.');const ss=await netDb.ref('rooms').once('value');const list=document.getElementById('mp-room-list');list.innerHTML='';const rooms=ss.val()||{};
+      Object.entries(rooms).filter(([id,r])=>r.meta?.status==='waiting'&&Object.values(r.players||{}).filter(p=>p.online!==false).length<2).slice(0,30).forEach(([id,r])=>{
+        const row=document.createElement('div');row.className='mp-room';const label=document.createElement('span');label.textContent=(r.meta.hostName||'Player')+' · '+id;const btn=document.createElement('button');btn.textContent='REQUEST JOIN';btn.onclick=()=>netRequestJoin(id);row.append(label,btn);list.appendChild(row);
+      });if(!list.children.length)list.textContent='No open player rooms found.';
     }catch(e){netStatus('Room list error: '+e.message,true);}
   }
-  document.getElementById('mp-open').onclick=()=>{document.getElementById('mp-panel').style.display='flex';netRefreshRooms();};
-  document.getElementById('mp-close').onclick=()=>document.getElementById('mp-panel').style.display='none';
-  document.getElementById('mp-create').onclick=netCreateRoom;
-  document.getElementById('mp-refresh').onclick=netRefreshRooms;
-  document.getElementById('mp-join-code').onclick=()=>netJoinRoom(document.getElementById('mp-room-code').value);
+  // Bind multiplayer controls before optional 3D intro setup, so an intro-scene
+  // initialization error cannot leave the room buttons without click handlers.
+  document.getElementById('mp-start-match').onclick=netStartApprovedMatch;
+  document.getElementById('mp-leave-lobby').onclick=netLeaveLobby;
+  document.getElementById('mp-confirm-invite').onclick=netConfirmInvitation;
+  document.getElementById('mp-decline-invite').onclick=async()=>{try{if(netLobbyRequestRef)await netLobbyRequestRef.update({status:'rejected'});}catch(e){}netShowPage('mp-rooms-page');netRefreshRooms();};
 
-  setupIntro3DBattleScene();
+  try { setupIntro3DBattleScene(); }
+  catch(e) { console.error('Intro 3D scene setup failed:',e); }
 
   function checkEndGameCondition() {
     if (state.gameOver || !state.gameStarted) return;
