@@ -346,8 +346,10 @@
     gap: 8px;
   }
   .unit-badge-wrap {
-    display: flex; align-items: center; gap: 6px;
+    display: flex; align-items: center; gap: 6px; flex-wrap: wrap; max-width: min(58vw, 520px);
   }
+  .selected-unit-chip { display:inline-flex; align-items:center; gap:3px; padding:2px 4px; border:1px solid rgba(251,191,36,.28); border-radius:6px; background:rgba(15,18,22,.82); }
+  .selected-unit-chip .cmd-count { font-size:11px; font-weight:900; color:#facc15; }
   #unit-hp-bar {
     flex: 1;
     max-width: 110px;
@@ -487,11 +489,17 @@
     background: rgba(12, 8, 5, 0.5);
   }
   .render-3d-mini {
-    width: 28px;
-    height: 20px;
+    width: 42px;
+    height: 32px;
     object-fit: contain;
-    border-radius: 3px;
+    border-radius: 4px;
+    flex: 0 0 auto;
+    background: rgba(8,12,16,.55);
   }
+  #unit-badge-wrap { gap: 7px; max-width: min(72vw, 680px); align-items: center; }
+  .selected-unit-chip { min-height: 38px; padding: 3px 6px; gap: 5px; }
+  .selected-unit-chip .cmd-count { font-size: 13px; }
+  #unit-info-header { min-height: 42px; }
   .mini-svg {
     width: 20px;
     height: 15px;
@@ -582,6 +590,18 @@
     #start-menu-stack { width: min(180px, 48vw); transform: translateY(-4vh); }
     #start-game-logo { width: min(135px, 38vw); max-height: 20vh; }
   }
+
+  #mp-open { margin-top:8px; width:100%; min-height:38px; border:1px solid #c99a55; border-radius:7px; background:linear-gradient(#594027,#2c1d12); color:#fff2d7; font-weight:800; letter-spacing:1px; cursor:pointer; }
+  #mp-panel { position:fixed; inset:0; z-index:120; display:none; align-items:center; justify-content:center; padding:16px; background:rgba(5,8,12,.88); backdrop-filter:blur(7px); }
+  #mp-card { width:min(430px,94vw); max-height:88vh; overflow:auto; padding:20px; border:1px solid #b98a4d; border-radius:12px; background:linear-gradient(145deg,#382819,#121820); box-shadow:0 18px 60px #000; color:#fff; }
+  #mp-card h2 { color:#f5c879; margin-bottom:12px; letter-spacing:1px; }
+  #mp-card input { width:100%; padding:11px; margin:6px 0; border-radius:6px; border:1px solid #806342; background:#101820; color:white; }
+  #mp-card button { padding:10px 12px; margin:5px 3px 5px 0; border:1px solid #a77d48; border-radius:6px; background:#574027; color:#fff; font-weight:700; cursor:pointer; }
+  #mp-room-list { margin-top:10px; display:grid; gap:7px; }
+  .mp-room { padding:10px; border:1px solid #6e573e; border-radius:7px; background:#1b242b; display:flex; justify-content:space-between; align-items:center; gap:8px; }
+  #mp-status { color:#b9d9a2; min-height:22px; margin:8px 0; font-size:13px; }
+  #mp-live-badge { display:none; position:fixed; z-index:80; top:8px; left:50%; transform:translateX(-50%); padding:7px 12px; border:1px solid rgba(224,177,105,.8); border-radius:7px; background:rgba(19,25,29,.9); color:#ffe2ad; font:700 11px/1.2 Segoe UI,sans-serif; letter-spacing:.6px; cursor:pointer; box-shadow:0 3px 12px #0008; }
+
 </style>
 </head>
 <body>
@@ -595,6 +615,19 @@
   <div id="start-menu-stack">
     <img id="start-game-logo" src="assets/alshaheen-logo.png" alt="Al-Shaheen">
     <button id="btn-start-game">START GAME</button>
+    <button id="mp-open">ONLINE MULTIPLAYER</button>
+  </div>
+</div>
+<button id="mp-live-badge" title="Tap to copy room code"></button>
+<div id="mp-panel">
+  <div id="mp-card">
+    <h2>ONLINE BATTLE</h2>
+    <div id="mp-status">Connecting to Firebase…</div>
+    <input id="mp-name" maxlength="18" placeholder="Player name" value="Commander">
+    <input id="mp-room-code" maxlength="12" placeholder="Room code (to join)">
+    <div><button id="mp-create">CREATE ROOM</button><button id="mp-refresh">REFRESH ROOMS</button></div>
+    <div id="mp-room-list"></div>
+    <div><button id="mp-join-code">JOIN BY CODE</button><button id="mp-close">CLOSE</button></div>
   </div>
 </div>
 
@@ -714,6 +747,7 @@
           <path d="M12 2 V16 M2 9 H22 M12 2 L9 5 M12 2 L15 5 M12 16 L9 13 M12 16 L15 13" stroke="#fbbf24" stroke-width="1.6" stroke-linecap="round"/>
         </svg>
       </button>
+      <button class="modern-btn" id="btn-zoom" title="Zoom camera" aria-label="Zoom camera">⌕</button>
     </div>
   </div>
 
@@ -732,6 +766,9 @@
   }
 </script>
 
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
 <script>
 window.addEventListener('DOMContentLoaded', () => {
   const audioFiles = {
@@ -800,7 +837,7 @@ window.addEventListener('DOMContentLoaded', () => {
         watchtower: 'برج مراقبة', wire: 'أسلاك شائكة'
       },
       units: {
-        soldier: 'جندي مشاة', rpg_soldier: 'جندي قاذف (RPG)', dozer: 'تركس البناء', technical: 'عربة دوشكا',
+        soldier: 'جندي مشاة', rpg_soldier: 'جندي قاذف (RPG)', sniper_soldier: 'قناص', mortar_soldier: 'جندي هاون', drone_soldier: 'جندي درون', dozer: 'تركس البناء', technical: 'عربة دوشكا',
         rocket: 'دبابة صواريخ', tank: 'دبابة قتال', harvester: 'شاحنة نقل المال',
         heli: 'هليكوبتر قتالية', mig: 'طائرة ميغ'
       }
@@ -831,7 +868,7 @@ window.addEventListener('DOMContentLoaded', () => {
         watchtower: 'Watchtower', wire: 'Barbed Wire'
       },
       units: {
-        soldier: 'Rifleman', rpg_soldier: 'RPG Trooper', dozer: 'Dozer', technical: 'Technical',
+        soldier: 'Rifleman', rpg_soldier: 'RPG Trooper', sniper_soldier: 'Sniper', mortar_soldier: 'Mortar Team', drone_soldier: 'Drone Operator', dozer: 'Dozer', technical: 'Technical',
         rocket: 'Missile Tank', tank: 'Battle Tank', harvester: 'Supply Truck',
         heli: 'Gunship Heli', mig: 'MiG Jet'
       }
@@ -862,7 +899,7 @@ window.addEventListener('DOMContentLoaded', () => {
         watchtower: 'Gözetleme Kulesi', wire: 'Dikenli Tel'
       },
       units: {
-        soldier: 'Piyade', rpg_soldier: 'RPG Askeri', dozer: 'Dozer', technical: 'Saldırı Aracı',
+        soldier: 'Piyade', rpg_soldier: 'RPG Askeri', sniper_soldier: 'Keskin Nişancı', mortar_soldier: 'Havan Ekibi', drone_soldier: 'Drone Operatörü', dozer: 'Dozer', technical: 'Saldırı Aracı',
         rocket: 'Roket Tankı', tank: 'Ana Tank', harvester: 'İkmal Kamyonu',
         heli: 'Taarruz Helikopteri', mig: 'MiG Uçağı'
       }
@@ -1376,6 +1413,11 @@ window.addEventListener('DOMContentLoaded', () => {
   };
 
   const buildings = [], units = [], supplyNodes = [], projectiles = [], explosions = [], particles = [], trackMarks = [], coalitionStrikes = [], guardZones = [];
+  let netCounter = 0, netRole = 'offline', netRoomId = null, netUid = null, netApplying = false, netPublishTimer = 0;
+  let netRoomRef = null, netStateRef = null, netCommandRef = null;
+  const netEntityMap = new Map();
+  function netStatus(message, bad=false) { const el=document.getElementById('mp-status'); if(el){el.textContent=message;el.style.color=bad?'#ff9b91':'#b9d9a2';} }
+
   const animatedParts = [];
   const powerChimneys = [];
   const moveMarkers = [];
@@ -1478,8 +1520,11 @@ window.addEventListener('DOMContentLoaded', () => {
   const UNIT_SPECS = {
     soldier:     { cost: 150, hp: 115, speed: 5.2, range: 24, dmg: 16, rate: 0.6, radius: 1.25, time: 2.5 },
     rpg_soldier: { cost: 300, hp: 125, speed: 4.6, range: 35, dmg: 56, rate: 1.95, radius: 1.3, time: 3.2 },
+    sniper_soldier: { cost: 450, hp: 95, speed: 4.2, range: 48, dmg: 9999, rate: 2.3, radius: 1.25, time: 3.8 },
+    mortar_soldier: { cost: 500, hp: 135, speed: 3.6, range: 42, dmg: 65, rate: 3.4, radius: 1.45, time: 4.2 },
+    drone_soldier: { cost: 550, hp: 110, speed: 5.0, range: 36, dmg: 90, rate: 4.0, radius: 1.3, time: 4.0 },
     dozer:       { cost: 800, hp: 380, speed: 6.5, range: 0, dmg: 0, rate: 0, radius: 2.1, time: 3.5 },
-    technical:   { cost: 450, hp: 230, speed: 12.8, range: 32, dmg: 11, rate: 0.22, radius: 1.9, time: 3.0 },
+    technical:   { cost: 450, hp: 230, speed: 12.8, range: 32, dmg: 8, rate: 0.075, radius: 1.9, time: 3.0 },
     rocket:      { cost: 950, hp: 300, speed: 7.5, range: 43, dmg: 58, rate: 2.1, radius: 2.1, time: 4.5 },
     tank:        { cost: 750, hp: 380, speed: 8.2, range: 34, dmg: 45, rate: 1.4, radius: 2.1, time: 4.0 },
     harvester:   { cost: 600, hp: 340, speed: 5.5, range: 0, dmg: 0, rate: 0, radius: 2.3, time: 3.0 },
@@ -1488,7 +1533,7 @@ window.addEventListener('DOMContentLoaded', () => {
   };
 
   function isInfantryUnit(type) {
-    return type === 'soldier' || type === 'rpg_soldier';
+    return ['soldier','rpg_soldier','sniper_soldier','mortar_soldier','drone_soldier'].includes(type);
   }
 
   function getBuildingName(type) { return getLangPack().buildings[type] || type; }
@@ -1681,26 +1726,38 @@ window.addEventListener('DOMContentLoaded', () => {
     soldierRoot.add(weaponGroup);
     let muzzleFlash = null;
 
-    if (weaponMode === 'rpg') {
-      const rpgTube = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.085, 1.15, 12), mat.gunDark);
+    if (weaponMode === 'none') {
+      // هاون أرضي مستقل؛ لا يوجد رشاش أو بندقية في يدي الجندي.
+    } else if (weaponMode === 'rpg') {
+      const rpgTube = new THREE.Mesh(new THREE.CylinderGeometry(0.092, 0.105, 1.42, 14), mat.gunDark);
       rpgTube.rotation.x = Math.PI / 2;
       weaponGroup.add(rpgTube);
 
       const rpgFrontCone = new THREE.Mesh(new THREE.ConeGeometry(0.095, 0.22, 12), mat.gunSteel);
       rpgFrontCone.rotation.x = Math.PI / 2;
-      rpgFrontCone.position.set(0, 0, 0.66);
+      rpgFrontCone.position.set(0, 0, 0.79);
       weaponGroup.add(rpgFrontCone);
 
       const rpgWarhead = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.085, 0.34, 12), mat.warheadOlive);
       rpgWarhead.rotation.x = Math.PI / 2;
-      rpgWarhead.position.set(0, 0, 0.88);
+      rpgWarhead.position.set(0, 0, 0.99);
       weaponGroup.add(rpgWarhead);
 
       muzzleFlash = new THREE.Mesh(
         new THREE.SphereGeometry(0.24, 10, 10),
         new THREE.MeshBasicMaterial({ color: 0xfb923c, transparent: true, opacity: 0 })
       );
-      muzzleFlash.position.set(0, 0, 1.12);
+      muzzleFlash.position.set(0, 0, 1.16);
+      const rpgSight = new THREE.Mesh(new THREE.BoxGeometry(0.11,0.12,0.18),mat.gunSteel); rpgSight.position.set(0,0.13,0.28); weaponGroup.add(rpgSight);
+      const rpgGrip = new THREE.Mesh(new THREE.BoxGeometry(0.10,0.24,0.12),mat.gunDark); rpgGrip.position.set(0,-0.16,-0.10); weaponGroup.add(rpgGrip);
+      const rpgRearVenturi = new THREE.Mesh(new THREE.CylinderGeometry(0.19,0.105,0.30,14),mat.gunSteel);
+      rpgRearVenturi.rotation.x=Math.PI/2; rpgRearVenturi.position.set(0,0,-0.72); weaponGroup.add(rpgRearVenturi);
+      const rpgHeatShield = new THREE.Mesh(new THREE.BoxGeometry(0.19,0.13,0.48),mat.crateBrown);
+      rpgHeatShield.position.set(0,-0.12,-0.02); weaponGroup.add(rpgHeatShield);
+      const rpgOptic = new THREE.Mesh(new THREE.BoxGeometry(0.12,0.13,0.25),mat.gunSteel);
+      rpgOptic.position.set(-0.14,0.16,0.12); weaponGroup.add(rpgOptic);
+      const rpgFrontSight = new THREE.Mesh(new THREE.BoxGeometry(0.045,0.18,0.06),mat.gunSteel);
+      rpgFrontSight.position.set(0,0.15,0.64); weaponGroup.add(rpgFrontSight);
       weaponGroup.add(muzzleFlash);
     } else {
       const gunBody = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.14, 0.66), mat.gunSteel);
@@ -2436,6 +2493,7 @@ window.addEventListener('DOMContentLoaded', () => {
 
     const isDefensivePost = (type === 'cannon' || type === 'aa' || type === 'watchtower');
     const bObj = {
+      _netId: 'b' + (++netCounter),
       kind: 'building', type, name: getBuildingName(type), team, x, z, rotY,
       hp: isConstructing ? spec.hp * 0.25 : spec.hp,
       maxHp: spec.hp, radius: spec.radius,
@@ -2466,7 +2524,7 @@ window.addEventListener('DOMContentLoaded', () => {
         wz: z - lx * sinR + lz * cosR
       });
     }
-    if (!isConstructing && type === 'supply') {
+    if (!netApplying && !isConstructing && type === 'supply') {
       spawnUnit('harvester', team, x, z + spec.radius + 5, bObj);
     }
     recalcAllPower();
@@ -2531,9 +2589,56 @@ window.addEventListener('DOMContentLoaded', () => {
       });
       bodyGroup.add(cab, bed, goldLoad);
 
-    } else if (type === 'soldier' || type === 'rpg_soldier') {
-      soldierRig = buildSoldierRig(tTrim, trackMesh, type === 'rpg_soldier' ? 'rpg' : 'rifle');
+    } else if (isInfantryUnit(type)) {
+      const mode = type === 'rpg_soldier' ? 'rpg' : (type === 'mortar_soldier' ? 'none' : 'rifle');
+      soldierRig = buildSoldierRig(tTrim, trackMesh, mode);
       bodyGroup.add(soldierRig.soldierRoot);
+      // أدوار المشاة الجديدة: عتاد منفصل واضح فوق الهيكل الأساسي المتحرك.
+      if (type === 'sniper_soldier') {
+        const longBarrel = new THREE.Mesh(new THREE.CylinderGeometry(0.022,0.028,0.92,10),mat.gunSteel);
+        longBarrel.rotation.x = Math.PI/2; longBarrel.position.set(0,1.35,1.02);
+        const scope = new THREE.Mesh(new THREE.CylinderGeometry(0.045,0.045,0.34,10),mat.gunDark);
+        scope.rotation.x = Math.PI/2; scope.position.set(0,1.48,0.62);
+        const bipod = new THREE.Mesh(new THREE.BoxGeometry(0.035,0.22,0.07),mat.steel);
+        bipod.position.set(0,1.19,1.0);
+        bodyGroup.add(longBarrel,scope,bipod);
+      } else if (type === 'mortar_soldier') {
+        const pack = new THREE.Mesh(new THREE.BoxGeometry(0.38,0.48,0.25),mat.tacticalVest);
+        pack.position.set(0,1.30,-0.34);
+        // قاعدة هاون مستقلة مثبتة على الأرض أمام الجندي، وليست سلاحاً محمولاً باليد.
+        const mortarMount = new THREE.Group();
+        mortarMount.position.set(0.72,0.04,0.62);
+        const mortarBase = new THREE.Mesh(new THREE.CylinderGeometry(0.30,0.34,0.09,16),mat.steel);
+        mortarBase.position.y=0.05;
+        const pivot = new THREE.Mesh(new THREE.SphereGeometry(0.13,12,10),mat.gunSteel);
+        pivot.position.set(0,0.22,0);
+        const mortarTube = new THREE.Mesh(new THREE.CylinderGeometry(0.105,0.14,1.18,16),mat.gunDark);
+        mortarTube.position.set(0,0.68,0.02); mortarTube.rotation.x=-0.52;
+        const tubeSleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.15,0.15,0.18,16),mat.steel);
+        tubeSleeve.position.set(0,0.35,0.02); tubeSleeve.rotation.x=-0.52;
+        const muzzleRing = new THREE.Mesh(new THREE.TorusGeometry(0.108,0.025,8,16),mat.steel);
+        muzzleRing.position.set(0,1.07,0.28); muzzleRing.rotation.x=-0.52;
+        const legA = new THREE.Mesh(new THREE.CylinderGeometry(0.027,0.035,0.62,8),mat.steel);
+        legA.position.set(-0.20,0.31,0.12); legA.rotation.z=-0.48;
+        const legB = legA.clone(); legB.position.x=0.20; legB.rotation.z=0.48;
+        const brace = new THREE.Mesh(new THREE.BoxGeometry(0.48,0.045,0.055),mat.gunSteel); brace.position.set(0,0.32,0.12);
+        const legC = new THREE.Mesh(new THREE.CylinderGeometry(0.026,0.035,0.72,8),mat.steel); legC.position.set(0,0.32,-0.27); legC.rotation.x=-0.35;
+        mortarMount.add(mortarBase,pivot,mortarTube,tubeSleeve,muzzleRing,legA,legB,legC,brace);
+        bodyGroup.add(pack,mortarMount);
+      } else if (type === 'drone_soldier') {
+        const drone = new THREE.Group();
+        const core = new THREE.Mesh(new THREE.BoxGeometry(0.38,0.12,0.30),mat.gunDark); drone.add(core);
+        for (const [dx,dz] of [[-.27,-.22],[.27,-.22],[-.27,.22],[.27,.22]]) {
+          const arm = new THREE.Mesh(new THREE.BoxGeometry(0.34,0.035,0.035),mat.steel);
+          arm.position.set(dx*0.55,0,dz*0.55); arm.rotation.y=Math.atan2(dz,dx); drone.add(arm);
+          const rotor = new THREE.Mesh(new THREE.CylinderGeometry(0.11,0.11,0.035,12),mat.steel);
+          rotor.position.set(dx,0.06,dz); drone.add(rotor);
+        }
+        drone.position.set(-0.42,1.35,0.58); drone.rotation.x=-0.12;
+        const remote = new THREE.Mesh(new THREE.BoxGeometry(0.16,0.20,0.07),mat.gunDark);
+        remote.position.set(0.35,1.18,0.34);
+        bodyGroup.add(drone,remote);
+      }
 
     } else if (type === 'tank' || type === 'rocket') {
       [-1.18, 1.18].forEach(tx => {
@@ -2721,6 +2826,7 @@ window.addEventListener('DOMContentLoaded', () => {
     const tTrim = team === 'player' ? mat.playerTrim : mat.enemyTrim;
     const built = buildUnitModelGroup(type, team, true);
     const bodyGroup = built.bodyGroup;
+    if (isInfantryUnit(type)) bodyGroup.scale.setScalar(1.18);
 
     let chuteMesh = null;
     if (dropHeight > 0 && (type === 'tank' || isInfantryUnit(type))) {
@@ -2739,6 +2845,7 @@ window.addEventListener('DOMContentLoaded', () => {
     }
 
     const uObj = {
+      _netId: 'u' + (++netCounter),
       kind: 'unit', type, name: getUnitName(type), team, x, z,
       destX: x, destZ: z, hasMove: false, target: null, repairTarget: null,
       guardX: null, guardZ: null, guardRadius: 24,
@@ -2754,7 +2861,7 @@ window.addEventListener('DOMContentLoaded', () => {
       animTime: Math.random() * 4.0,
       proneDropProgress: 0,
       reloadTimer: 0,
-      shotsInClip: type === 'rpg_soldier' ? 1 : 8,
+      shotsInClip: type === 'technical' ? 60 : (type === 'rpg_soldier' ? 1 : (type === 'sniper_soldier' ? 5 : (type === 'mortar_soldier' ? 1 : 8))),
       trackTimer: 0, exhaustTimer: 0, wireDamageTimer: 0,
       soldierRig: built.soldierRig,
       missileMeshes: built.missileMeshes, afterburnerFlame: built.afterburnerFlame,
@@ -2865,7 +2972,7 @@ window.addEventListener('DOMContentLoaded', () => {
     const m = new THREE.Mesh(geo.proj, mat.proj); m.visible = false; scene.add(m);
     projectiles.push({
       mesh: m, active: false, x: 0, y: 2, z: 0, vx: 0, vy: 0, vz: 0,
-      life: 0, team: 'player', dmg: 20, kind: 'shell', targetUnit: null, smokeTimer: 0, curveSign: 1
+      life: 0, team: 'player', dmg: 20, kind: 'shell', targetUnit: null, smokeTimer: 0, curveSign: 1, visualGroup: null
     });
   }
 
@@ -2910,12 +3017,52 @@ window.addEventListener('DOMContentLoaded', () => {
     const fx = Math.sin(ang), fz = Math.cos(ang);
     const mx = x + fx * 1.4, mz = z + fz * 1.4;
     if (kind === 'bullet') {
-      spawnTrail(mx, y, mz, 'fire', fx * 2.5, 0.5, fz * 2.5, 0.58);
-      spawnTrail(mx, y + 0.15, mz, 'smoke', fx * 1.2, 1.5, fz * 1.2, 0.78);
+      spawnTrail(mx, y, mz, 'fire', fx * 2.5, 0.35, fz * 2.5, 0.38);
       return;
     }
-    spawnTrail(mx, y, mz, 'fire', fx * 6.5, 0.9, fz * 6.5, kind === 'rocket' || kind === 'aa' ? 1.65 : 1.4);
-    spawnTrail(mx, y + 0.25, mz, 'smoke', fx * 3.5, 1.7, fz * 3.5, kind === 'rocket' || kind === 'aa' ? 1.95 : 1.55);
+    if (kind === 'drone') {
+      spawnTrail(mx, y, mz, 'fire', fx * 1.8, 0.25, fz * 1.8, 0.48);
+      return;
+    }
+    const isMissile = kind === 'rocket' || kind === 'aa';
+    spawnTrail(mx, y, mz, 'fire', fx * (isMissile ? 7.5 : 4.2), 0.7, fz * (isMissile ? 7.5 : 4.2), isMissile ? 1.25 : 0.95);
+    spawnTrail(mx, y + 0.2, mz, 'smoke', fx * (isMissile ? 4.0 : 2.2), 1.25, fz * (isMissile ? 4.0 : 2.2), isMissile ? 1.45 : 1.05);
+  }
+
+  function makeProjectileVisual(kind) {
+    const group = new THREE.Group();
+    if (kind === 'drone') {
+      const body = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.18, 0.52), mat.gunDark);
+      const nose = new THREE.Mesh(new THREE.SphereGeometry(0.13, 10, 8), mat.gunSteel);
+      nose.position.z = 0.29; group.add(body, nose);
+      const arms = [];
+      for (const [x, z] of [[-0.48,-0.38],[0.48,-0.38],[-0.48,0.38],[0.48,0.38]]) {
+        const arm = new THREE.Mesh(new THREE.BoxGeometry(0.62,0.055,0.075), mat.gunSteel);
+        arm.position.set(x*0.72,0,z*0.72); arm.rotation.y = Math.atan2(z,x); group.add(arm);
+        const motor = new THREE.Mesh(new THREE.CylinderGeometry(0.105,0.105,0.12,12), mat.steel);
+        motor.position.set(x,0.07,z); group.add(motor);
+        const rotor = new THREE.Mesh(new THREE.BoxGeometry(0.48,0.025,0.055), mat.gunSteel);
+        rotor.position.set(x,0.15,z); group.add(rotor); arms.push(rotor);
+      }
+      group.userData.rotors = arms;
+      const cameraLens = new THREE.Mesh(new THREE.SphereGeometry(0.075,10,8), new THREE.MeshBasicMaterial({color:0x38bdf8}));
+      cameraLens.position.set(0,-0.08,0.34); group.add(cameraLens);
+    } else {
+      const bodyMat = kind === 'aa' ? mat.aaProj : mat.rocketProj;
+      const body = new THREE.Mesh(new THREE.CylinderGeometry(kind === 'aa' ? 0.13 : 0.17, kind === 'aa' ? 0.13 : 0.17, kind === 'aa' ? 1.75 : 1.25, 12), bodyMat);
+      body.rotation.x = Math.PI/2; group.add(body);
+      const nose = new THREE.Mesh(new THREE.ConeGeometry(kind === 'aa' ? 0.13 : 0.18, 0.52, 12), mat.gunSteel);
+      nose.rotation.x = Math.PI/2; nose.position.z = 0.88; group.add(nose);
+      const nozzle = new THREE.Mesh(new THREE.CylinderGeometry(0.12,0.20,0.24,10), mat.gunDark);
+      nozzle.rotation.x = Math.PI/2; nozzle.position.z = -0.72; group.add(nozzle);
+      for (let k=0;k<4;k++) {
+        const fin = new THREE.Mesh(new THREE.BoxGeometry(0.055,0.36,0.28), mat.gunSteel);
+        fin.position.set(Math.cos(k*Math.PI/2)*0.23,Math.sin(k*Math.PI/2)*0.23,-0.52);
+        fin.rotation.z = k*Math.PI/2; group.add(fin);
+      }
+    }
+    scene.add(group);
+    return group;
   }
 
   function fireProj(x, y, z, tx, ty, tz, team, dmg, kind = 'shell', targetUnit = null) {
@@ -2927,25 +3074,50 @@ window.addEventListener('DOMContentLoaded', () => {
     const dx = tx - x, dy = ty - y, dz = tz - z;
     const dist = Math.max(0.1, Math.hypot(dx, dy, dz));
     const spd = kind === 'aa' ? 88 : (kind === 'bullet' ? 92 : (kind === 'rocket' ? 66 : 70));
-    const arcLift = (kind === 'rocket' || kind === 'aa') ? Math.min(18, dist * 0.26) : 0;
+    const arcLift = (kind === 'rocket' || kind === 'aa') ? Math.min(27, dist * 0.42) : 0;
     p.vx = (dx / dist) * spd;
     p.vy = (dy / dist) * spd + arcLift * 1.35;
     p.vz = (dz / dist) * spd;
     p.life = dist / spd + 0.55;
+    if (kind === 'mortar_shell') {
+      const horizontal = Math.max(1, Math.hypot(dx,dz));
+      const flight = Math.max(0.75, horizontal / 27);
+      p.vx = dx / flight; p.vz = dz / flight;
+      p.vy = (ty - y + 0.5 * 30 * flight * flight) / flight;
+      p.life = flight + 0.35;
+      p.mesh.geometry = geo.proj; p.mesh.material = mat.proj;
+      p.mesh.position.set(x,y,z); p.mesh.visible = true;
+    }
+    else if (kind === 'rocket' && !targetUnit) {
+      // صواريخ الراجمة: مسار بالستي ثابت نحو نقاط سقوط متفرقة، من دون توجيه أو ملاحقة الهدف.
+      const horizontal = Math.max(1, Math.hypot(dx,dz));
+      const flight = Math.max(1.0, horizontal / 34);
+      p.vx = dx / flight; p.vz = dz / flight;
+      p.vy = (ty - y + 0.5 * 32 * flight * flight) / flight;
+      p.life = flight + 0.18;
+    }
 
     spawnMuzzleBlast(x, y, z, tx, tz, kind);
 
-    if (kind === 'aa') {
-      p.mesh.geometry = geo.longAAMissile; p.mesh.material = mat.aaProj; p.mesh.lookAt(tx, ty, tz);
-    } else if (kind === 'rocket') {
-      p.mesh.geometry = geo.rocketMesh; p.mesh.material = mat.rocketProj; p.mesh.lookAt(tx, ty, tz);
+    if (kind === 'aa' || kind === 'rocket' || kind === 'drone') {
+      if (p.visualGroup) { scene.remove(p.visualGroup); p.visualGroup = null; }
+      p.visualGroup = makeProjectileVisual(kind);
+      p.visualGroup.position.set(x, y, z);
+      p.visualGroup.lookAt(tx, ty, tz);
+      p.mesh.visible = false;
+      if (kind === 'drone') {
+        const droneSpeed = 25;
+        p.vx = (dx / dist) * droneSpeed; p.vy = Math.max(1.4, (dy / dist) * droneSpeed); p.vz = (dz / dist) * droneSpeed;
+        p.life = dist / droneSpeed + 2.0;
+        p.smokeTimer = 0.18;
+      }
     } else if (kind === 'bullet') {
       p.mesh.geometry = geo.bulletTracer; p.mesh.material = mat.bulletProj; p.mesh.lookAt(tx, ty, tz);
+      p.mesh.position.set(x, y, z); p.mesh.visible = true;
     } else {
       p.mesh.geometry = geo.proj; p.mesh.material = mat.proj;
+      p.mesh.position.set(x, y, z); p.mesh.visible = true;
     }
-    p.mesh.position.set(x, y, z);
-    p.mesh.visible = true;
   }
 
   for (let i = 0; i < 48; i++) {
@@ -3145,6 +3317,7 @@ window.addEventListener('DOMContentLoaded', () => {
     for (const u of units) scene.remove(u.root);
     for (const b of buildings) scene.remove(b.root);
     for (const cs of coalitionStrikes) scene.remove(cs.mesh);
+    for (const p of projectiles) if (p.visualGroup) { scene.remove(p.visualGroup); p.visualGroup = null; p.active = false; p.mesh.visible = false; }
     units.length = 0;
     buildings.length = 0;
     coalitionStrikes.length = 0;
@@ -3165,6 +3338,130 @@ window.addEventListener('DOMContentLoaded', () => {
     camera.lookAt(camTarget);
     refreshHUD();
   }
+
+
+  // Firebase room and authoritative-host snapshot transport.
+  const firebaseConfig = {
+    apiKey: "AIzaSyB_xAI0QmT3o4R4uEk1hSfwz04MYea-YlA",
+    authDomain: "ggnm-a1b5b.firebaseapp.com",
+    databaseURL: "https://ggnm-a1b5b-default-rtdb.firebaseio.com",
+    projectId: "ggnm-a1b5b", storageBucket: "ggnm-a1b5b.firebasestorage.app",
+    messagingSenderId: "855408071325", appId: "1:855408071325:web:3404ae88197d248ae57a74",
+    measurementId: "G-27T4Z12W28"
+  };
+  let netDb = null, netAuthReady = null;
+  try {
+    if (window.firebase && !firebase.apps.length) firebase.initializeApp(firebaseConfig);
+    if (window.firebase) {
+      netDb = firebase.database();
+      netAuthReady = firebase.auth().signInAnonymously().then(cred => { netUid=cred.user.uid; return cred.user; });
+      netAuthReady.then(()=>netStatus('Connected. Create a room or join an open room.')).catch(e=>netStatus('Firebase sign-in failed: '+e.message,true));
+    } else netStatus('Firebase SDK could not load. Check internet connection.',true);
+  } catch(e) { netStatus('Firebase error: '+e.message,true); }
+
+  function netSnapshot() {
+    const pack = { updatedAt: firebase.database.ServerValue.TIMESTAMP, host: netUid,
+      economy:{cash:state.cash,enemyCash:state.enemyCash,powerGen:state.powerGen,powerUse:state.powerUse,enemyPowerGen:state.enemyPowerGen,enemyPowerUse:state.enemyPowerUse,hasPower:state.hasPower,enemyHasPower:state.enemyHasPower},
+      buildings: buildings.map(b=>({_netId:b._netId,type:b.type,team:b.team,x:b.x,z:b.z,rotY:b.rotY,hp:b.hp,maxHp:b.maxHp,alive:b.alive,constructing:b.constructing,buildProgress:b.buildProgress,buildDuration:b.buildDuration,queue:(b.queue||[]).map(q=>({unitType:q.unitType,progress:q.progress,totalTime:q.totalTime})),rallyX:b.rallyX,rallyZ:b.rallyZ})),
+      units: units.map(u=>({_netId:u._netId,type:u.type,team:u.team,x:u.x,z:u.z,hp:u.hp,maxHp:u.maxHp,alive:u.alive,destX:u.destX,destZ:u.destZ,hasMove:u.hasMove,curHeight:u.curHeight,airState:u.airState,ammo:u.ammo,guardX:u.guardX,guardZ:u.guardZ,shotsInClip:u.shotsInClip,rotation:u.root.rotation.y}))
+    };
+    return pack;
+  }
+  function applyNetSnapshot(snap) {
+    if (!snap || !Array.isArray(snap.units) || !Array.isArray(snap.buildings)) return;
+    netApplying = true;
+    try {
+      const seen = new Set();
+      for (const d of snap.buildings) {
+        seen.add(d._netId);
+        let b = netEntityMap.get(d._netId);
+        if (!b || !buildings.includes(b)) {
+          b = createBuilding(d.type,d.team,d.x,d.z,!!d.constructing,d.rotY||0); b._netId=d._netId; netEntityMap.set(d._netId,b);
+        }
+        Object.assign(b,{x:d.x,z:d.z,hp:d.hp,maxHp:d.maxHp,alive:d.alive,constructing:d.constructing,buildProgress:d.buildProgress,buildDuration:d.buildDuration,queue:d.queue||[],rallyX:d.rallyX,rallyZ:d.rallyZ});
+        b.root.position.set(d.x,0,d.z); b.root.visible=!!d.alive; b.root.rotation.y=0;
+        if (b.buildRigGroup) b.buildRigGroup.visible=!!d.constructing;
+        if (b.buildBarGroup) b.buildBarGroup.visible=!!d.constructing;
+        if (b.barFill && d.buildDuration) b.barFill.scale.x=Math.max(.01,Math.min(1,d.buildProgress/d.buildDuration));
+      }
+      for (const d of snap.units) {
+        seen.add(d._netId);
+        let u=netEntityMap.get(d._netId);
+        if (!u || !units.includes(u)) { u=createUnit(d.type,d.team,d.x,d.z); u._netId=d._netId; netEntityMap.set(d._netId,u); }
+        Object.assign(u,{x:d.x,z:d.z,hp:d.hp,maxHp:d.maxHp,alive:d.alive,destX:d.destX,destZ:d.destZ,hasMove:d.hasMove,curHeight:d.curHeight,airState:d.airState,ammo:d.ammo,guardX:d.guardX,guardZ:d.guardZ,shotsInClip:d.shotsInClip});
+        u.root.position.set(d.x,d.curHeight||0,d.z); u.root.rotation.y=d.rotation||0; u.root.visible=!!d.alive;
+        if(u.ring) u.ring.visible=false;
+      }
+      for (const [id,obj] of netEntityMap) if (!seen.has(id)) { obj.alive=false; if(obj.root)obj.root.visible=false; }
+      if (snap.economy) {
+        state.cash=Number(snap.economy.cash)||0; state.enemyCash=Number(snap.economy.enemyCash)||0;
+        state.powerGen=snap.economy.powerGen||0; state.powerUse=snap.economy.powerUse||0;
+        state.enemyPowerGen=snap.economy.enemyPowerGen||0; state.enemyPowerUse=snap.economy.enemyPowerUse||0;
+        state.hasPower=!!snap.economy.hasPower; state.enemyHasPower=!!snap.economy.enemyHasPower;
+        refreshHUD();
+      }
+    } finally { netApplying=false; }
+  }
+  function startNetSnapshotLoop() {
+    if (netRole!=='host' || !netStateRef) return;
+    if (window.__shaheenNetTimer) clearInterval(window.__shaheenNetTimer);
+    window.__shaheenNetTimer=setInterval(()=>{
+      if (!state.gameStarted || netRole!=='host') return;
+      netStateRef.set(netSnapshot()).catch(e=>netStatus('Sync write error: '+e.message,true));
+    },300);
+  }
+  function netLaunch(role, roomId) {
+    netRole=role; netRoomId=roomId; netRoomRef=netDb.ref('rooms/'+roomId); netStateRef=netRoomRef.child('world');
+    const playerName=(document.getElementById('mp-name').value||'Commander').trim().slice(0,18);
+    const member={uid:netUid,name:playerName,role,joinedAt:firebase.database.ServerValue.TIMESTAMP,online:true};
+    netRoomRef.child('players/'+netUid).set(member);
+    netRoomRef.child('players/'+netUid).onDisconnect().update({online:false,leftAt:firebase.database.ServerValue.TIMESTAMP});
+    netRoomRef.child('meta').update({updatedAt:firebase.database.ServerValue.TIMESTAMP});
+    document.getElementById('mp-panel').style.display='none';
+    stateAudioGameStarted=true; playMusic(gameMusic); goFullscreen(); state.gameStarted=true;
+    document.body.classList.add('match-active'); document.getElementById('start-screen').style.display='none';
+    initRealMatchWorld();
+    const liveBadge=document.getElementById('mp-live-badge'); liveBadge.textContent='ONLINE · '+roomId+' · '+(role==='host'?'HOST':'GUEST')+'  (TAP TO COPY)'; liveBadge.style.display='block'; liveBadge.onclick=()=>{if(navigator.clipboard?.writeText)navigator.clipboard.writeText(roomId).then(()=>netStatus('Room code copied: '+roomId)).catch(()=>window.prompt('Copy room code',roomId));else window.prompt('Copy room code',roomId);};
+    // Initial entity IDs are deterministic on both clients; register them for in-place replication.
+    for (const entity of [...buildings, ...units]) netEntityMap.set(entity._netId, entity);
+    if(role==='host') {
+      netRoomRef.child('meta').update({status:'playing',host:netUid,hostName:playerName});
+      netStateRef.set(netSnapshot()); startNetSnapshotLoop();
+      netStatus('Room '+roomId+' started. Share the room code with your opponent.');
+    } else {
+      netStatus('Joined room '+roomId+'. Receiving live battlefield updates…');
+      netStateRef.on('value',ss=>{if(ss.exists())applyNetSnapshot(ss.val());});
+      netRoomRef.child('meta/status').on('value',ss=>{if(ss.val()==='closed')netStatus('Host closed the room.',true);});
+    }
+  }
+  function netRoomCode(){return Math.random().toString(36).slice(2,8).toUpperCase();}
+  async function netCreateRoom(){
+    try { await netAuthReady; const id=netRoomCode(); const name=(document.getElementById('mp-name').value||'Commander').trim();
+      const room=netDb.ref('rooms/'+id); await room.set({meta:{host:netUid,hostName:name,status:'waiting',createdAt:firebase.database.ServerValue.TIMESTAMP,maxPlayers:2},players:{[netUid]:{uid:netUid,name,role:'host',online:true}}});
+      netLaunch('host',id);
+    } catch(e){netStatus('Could not create room: '+e.message,true);}
+  }
+  async function netJoinRoom(id){
+    try { await netAuthReady; id=(id||'').trim().toUpperCase(); if(!id)return netStatus('Enter a room code first.',true);
+      const room=netDb.ref('rooms/'+id); const ss=await room.once('value'); if(!ss.exists())return netStatus('Room not found.',true);
+      const data=ss.val(); if(data.meta?.status!=='waiting' && data.meta?.status!=='playing')return netStatus('This room is not available.',true);
+      const players=Object.values(data.players||{}).filter(x=>x.online!==false); if(players.length>=2)return netStatus('Room is full.',true);
+      await room.child('players/'+netUid).set({uid:netUid,name:(document.getElementById('mp-name').value||'Commander').trim(),role:'guest',online:true,joinedAt:firebase.database.ServerValue.TIMESTAMP});
+      netLaunch('guest',id);
+    } catch(e){netStatus('Could not join room: '+e.message,true);}
+  }
+  async function netRefreshRooms(){
+    if(!netDb)return; try{await netAuthReady; const ss=await netDb.ref('rooms').once('value'); const list=document.getElementById('mp-room-list'); list.innerHTML='';
+      const rooms=ss.val()||{}; Object.entries(rooms).filter(([id,r])=>r.meta?.status==='waiting' && Object.values(r.players||{}).filter(p=>p.online!==false).length<2).slice(0,20).forEach(([id,r])=>{
+        const row=document.createElement('div');row.className='mp-room';const label=document.createElement('span');label.textContent=(r.meta.hostName||'Host')+' · '+id;const btn=document.createElement('button');btn.textContent='JOIN';btn.onclick=()=>netJoinRoom(id);row.append(label,btn);list.appendChild(row);
+      }); if(!list.children.length)list.textContent='No open rooms found.';
+    }catch(e){netStatus('Room list error: '+e.message,true);}
+  }
+  document.getElementById('mp-open').onclick=()=>{document.getElementById('mp-panel').style.display='flex';netRefreshRooms();};
+  document.getElementById('mp-close').onclick=()=>document.getElementById('mp-panel').style.display='none';
+  document.getElementById('mp-create').onclick=netCreateRoom;
+  document.getElementById('mp-refresh').onclick=netRefreshRooms;
+  document.getElementById('mp-join-code').onclick=()=>netJoinRoom(document.getElementById('mp-room-code').value);
 
   setupIntro3DBattleScene();
 
@@ -3341,7 +3638,7 @@ window.addEventListener('DOMContentLoaded', () => {
 
   function canBuildingMake(bType, uType) {
     if (bType === 'command' && uType === 'dozer') return true;
-    if (bType === 'barracks' && (uType === 'soldier' || uType === 'rpg_soldier')) return true;
+    if (bType === 'barracks' && isInfantryUnit(uType)) return true;
     if (bType === 'factory' && (uType === 'tank' || uType === 'rocket' || uType === 'technical')) return true;
     if (bType === 'airfield' && (uType === 'heli' || uType === 'mig')) return true;
     return false;
@@ -3476,6 +3773,12 @@ window.addEventListener('DOMContentLoaded', () => {
           key: 'rpg_soldier', title: getUnitName('rpg_soldier'), isBuilding: false, countText: `×${countTeamUnits('player', 'rpg_soldier')}`,
           cost: '$300', disabled: !state.hasPower || state.cash < 300, onClick: () => enqueueUnit('rpg_soldier')
         });
+        ['sniper_soldier','mortar_soldier','drone_soldier'].forEach(key => {
+          const sp = UNIT_SPECS[key];
+          buttons.push({ key, title: getUnitName(key), isBuilding: false,
+            countText: `×${countTeamUnits('player', key)}`, cost: '$' + sp.cost,
+            disabled: !state.hasPower || state.cash < sp.cost, onClick: () => enqueueUnit(key) });
+        });
       } else if (selBuilding.type === 'factory') {
         buttons.push({
           key: 'technical', title: getUnitName('technical'), isBuilding: false, countText: `×${countTeamUnits('player', 'technical')}`,
@@ -3560,9 +3863,9 @@ window.addEventListener('DOMContentLoaded', () => {
       hpFill.style.width = '0%';
     } else if (state.selected.length === 1) {
       const s = state.selected[0];
-      const ammoIcons = s.type === 'mig' ? `<span class="cmd-cost">${'▲'.repeat(s.ammo)}</span>` : '';
+      const ammoIcons = s.type === 'mig' ? `<span class="cmd-cost">${'▲'.repeat(s.ammo)}</span>` : (s.type === 'technical' ? `<span class="cmd-cost">${s.reloadTimer > 0 ? 'RELOAD' : `${s.shotsInClip}/60`}</span>` : '');
       const teamDot = s.team === 'enemy' ? '🔴' : '🟢';
-      badgeWrap.innerHTML = `${render3DImg(s.type, s.kind === 'building', 'render-3d-mini')}<span>${teamDot}</span>${ammoIcons}`;
+      badgeWrap.innerHTML = `${render3DImg(s.type, s.kind === 'building', 'render-3d-mini')}<span>${teamDot}</span><span class="cmd-count">×1</span>${ammoIcons}`;
       hpFill.style.width = Math.max(0, (s.hp / s.maxHp) * 100) + '%';
 
       if (s.kind === 'building' && s.constructing) {
@@ -3586,7 +3889,15 @@ window.addEventListener('DOMContentLoaded', () => {
         renderQueueAreaForBuilding(s);
       }
     } else {
-      badgeWrap.innerHTML = `${render3DImg('tank', false, 'render-3d-mini')}<span class="cmd-count">×${state.selected.length}</span>`;
+      const grouped = new Map();
+      state.selected.forEach(item => {
+        const key = `${item.kind || 'unit'}:${item.type}`;
+        grouped.set(key, (grouped.get(key) || 0) + 1);
+      });
+      badgeWrap.innerHTML = Array.from(grouped.entries()).map(([key, count]) => {
+        const [kind, type] = key.split(':');
+        return `<span class="selected-unit-chip" title="${getUnitName(type)}">${render3DImg(type, kind === 'building', 'render-3d-mini')}<span class="cmd-count">×${count}</span></span>`;
+      }).join('');
       const avgHp = state.selected.reduce((a, b) => a + b.hp / b.maxHp, 0) / state.selected.length;
       hpFill.style.width = Math.max(0, avgHp * 100) + '%';
     }
@@ -3858,10 +4169,29 @@ window.addEventListener('DOMContentLoaded', () => {
     }
   });
 
-  window.addEventListener('wheel', e => {
-    const z = THREE.MathUtils.clamp(camOffset.y + e.deltaY * 0.025, 28, 105);
-    camOffset.y = z; camOffset.z = z * 0.88;
-  }, { passive: true });
+  function setCameraZoom(multiplier) {
+    const nextY = THREE.MathUtils.clamp(camOffset.y * multiplier, 22, 125);
+    const ratio = nextY / Math.max(0.001, camOffset.y);
+    camOffset.y = nextY;
+    camOffset.z = THREE.MathUtils.clamp(camOffset.z * ratio, 18, 112);
+    camera.position.copy(camTarget).add(camOffset);
+    camera.lookAt(camTarget);
+  }
+  const zoomButton = document.getElementById('btn-zoom');
+  const zoomSteps = [1, 0.88, 0.78, 0.69, 0.61, 0.54];
+  let zoomStepIndex = 0;
+  zoomButton.textContent = '＋';
+  zoomButton.title = 'Zoom in (tap repeatedly; returns to normal after maximum zoom)';
+  zoomButton.addEventListener('click', () => {
+    const nextIndex = (zoomStepIndex + 1) % zoomSteps.length;
+    const factor = zoomSteps[nextIndex] / zoomSteps[zoomStepIndex];
+    setCameraZoom(factor);
+    zoomStepIndex = nextIndex;
+    zoomButton.textContent = zoomStepIndex === 0 ? '＋' : (zoomStepIndex === zoomSteps.length - 1 ? '↺' : '⌕');
+    zoomButton.classList.toggle('active', zoomStepIndex !== 0);
+    zoomButton.setAttribute('aria-label', zoomStepIndex === 0 ? 'Zoom in' : `Zoom level ${zoomStepIndex + 1}`);
+  });
+  window.addEventListener('wheel', e => setCameraZoom(e.deltaY < 0 ? 0.96 : 1.04), { passive: true });
 
   const keys = {};
   window.addEventListener('keydown', e => {
@@ -4013,6 +4343,12 @@ window.addEventListener('DOMContentLoaded', () => {
         if (br.queue.length < 3) {
           if (countTeamUnits('enemy', 'rpg_soldier') < 4 && state.enemyCash >= 300) {
             enqueueUnitForTeam('enemy', 'rpg_soldier');
+          } else if (countTeamUnits('enemy', 'sniper_soldier') < 2 && state.enemyCash >= 450) {
+            enqueueUnitForTeam('enemy', 'sniper_soldier');
+          } else if (countTeamUnits('enemy', 'mortar_soldier') < 2 && state.enemyCash >= 500) {
+            enqueueUnitForTeam('enemy', 'mortar_soldier');
+          } else if (countTeamUnits('enemy', 'drone_soldier') < 2 && state.enemyCash >= 550) {
+            enqueueUnitForTeam('enemy', 'drone_soldier');
           } else if (countTeamUnits('enemy', 'soldier') < 8) {
             enqueueUnitForTeam('enemy', 'soldier');
           }
@@ -4201,7 +4537,7 @@ window.addEventListener('DOMContentLoaded', () => {
       }
     }
 
-    updateAI(dt);
+    if (netRole === 'offline') updateAI(dt);
 
     let underAttack = false;
 
@@ -4690,11 +5026,13 @@ window.addEventListener('DOMContentLoaded', () => {
         let best = null, bd = scanLimit;
         for (const ou of units) {
           if (!ou.alive || ou.team === u.team || ou.airState === 'crashing') continue;
+          if (u.type === 'sniper_soldier' && !isInfantryUnit(ou.type)) continue;
+          if (u.type === 'mortar_soldier' && ou.isAir) continue;
           if (ou.isAir && u.type !== 'rocket' && u.type !== 'technical' && u.type !== 'mig' && u.type !== 'heli' && u.type !== 'rpg_soldier') continue;
           const d = Math.hypot(ou.x - scanCenterX, ou.z - scanCenterZ);
           if (d < bd) { bd = d; best = ou; }
         }
-        if (!best && u.type !== 'mig') {
+        if (!best && u.type !== 'mig' && u.type !== 'sniper_soldier') {
           for (const ob of buildings) {
             if (!ob.alive || ob.team === u.team) continue;
             const d = Math.hypot(ob.x - scanCenterX, ob.z - scanCenterZ);
@@ -4704,13 +5042,16 @@ window.addEventListener('DOMContentLoaded', () => {
         if (best) u.target = best;
       }
 
+      if (u.target && u.target.alive && u.type === 'sniper_soldier' && !isInfantryUnit(u.target.type)) u.target = null;
+      if (u.target && u.target.alive && u.type === 'mortar_soldier' && u.target.isAir) u.target = null;
       if (u.target && u.target.alive) {
         const d = Math.hypot(u.target.x - u.x, u.target.z - u.z);
         const effRange = u.range + (u.target.radius || 0);
         if (u.type === 'mig' && u.ammo > 0 && d <= effRange) {
           u.airState = 'dive_attack'; u.diveTimer = 1.4;
         } else if (d > effRange * 0.9) {
-          u.destX = u.target.x; u.destZ = u.target.z; u.hasMove = true;
+          if (u.type === 'mortar_soldier') { u.hasMove = false; }
+          else { u.destX = u.target.x; u.destZ = u.target.z; u.hasMove = true; }
         } else {
           if (u.type !== 'mig') u.hasMove = false;
           const desiredYaw = Math.atan2(u.target.x - u.x, u.target.z - u.z);
@@ -4724,22 +5065,43 @@ window.addEventListener('DOMContentLoaded', () => {
             u.cooldown = u.rate;
             u.recoilTimer = 0.16;
 
-            if (isInfantryUnit(u.type)) {
-              if (u.soldierRig && u.soldierRig.muzzleFlash) {
+            if (isInfantryUnit(u.type) || u.type === 'technical') {
+              if (u.type !== 'mortar_soldier' && u.soldierRig && u.soldierRig.muzzleFlash) {
                 u.soldierRig.muzzleFlash.material.opacity = 1.0;
               }
               u.shotsInClip--;
               if (u.shotsInClip <= 0) {
-                u.reloadTimer = u.type === 'rpg_soldier' ? 1.55 : 1.35;
-                u.shotsInClip = u.type === 'rpg_soldier' ? 1 : 8;
+                u.reloadTimer = u.type === 'technical' ? 2.8 : (u.type === 'rpg_soldier' ? 1.55 : (u.type === 'sniper_soldier' ? 2.0 : (u.type === 'mortar_soldier' ? 2.7 : 1.35)));
+                u.shotsInClip = u.type === 'technical' ? 60 : (u.type === 'rpg_soldier' || u.type === 'mortar_soldier' ? 1 : (u.type === 'sniper_soldier' ? 5 : 8));
               }
             }
 
-            const pKind = (u.type === 'rocket' || u.type === 'heli' || u.type === 'mig' || u.type === 'rpg_soldier')
+            const pKind = u.type === 'mortar_soldier' ? 'mortar_shell' : ((u.type === 'rocket' || u.type === 'heli' || u.type === 'mig' || u.type === 'rpg_soldier')
               ? 'rocket'
-              : (u.type === 'tank' ? 'shell' : 'bullet');
-            const fireY = u.isAir ? u.curHeight - 0.5 : (u.type === 'rpg_soldier' ? 1.25 : 1.55);
-            fireProj(u.x, fireY, u.z, u.target.x, u.target.isAir ? u.target.curHeight : 1.0, u.target.z, u.team, u.dmg, pKind, u.target.kind === 'unit' ? u.target : null);
+              : (u.type === 'drone_soldier' ? 'drone' : (u.type === 'tank' ? 'shell' : 'bullet')));
+            const fireY = u.isAir ? u.curHeight - 0.5 : (u.type === 'mortar_soldier' ? 0.92 : (u.type === 'rpg_soldier' ? 1.25 : 1.55));
+            if (u.type === 'rocket') {
+              // راجمة الصواريخ تطلق رشقة كاملة؛ الصواريخ غير موجهة ولا تتبع الهدف، وتتوزع عشوائياً فوق منطقة القصف.
+              const volley = 7;
+              for (let shot = 0; shot < volley; shot++) {
+                const spreadX = (Math.random() - 0.5) * 17;
+                const spreadZ = (Math.random() - 0.5) * 17;
+                fireProj(u.x + (Math.random()-0.5)*0.65, 2.4 + Math.random()*0.45, u.z + (Math.random()-0.5)*0.65,
+                  u.target.x + spreadX, 0.6, u.target.z + spreadZ, u.team, u.dmg * 0.72, 'rocket', null);
+              }
+            } else {
+              let muzzleX = u.x, muzzleZ = u.z, muzzleY = fireY;
+              if (u.type === 'mortar_soldier') {
+                muzzleX = u.x + Math.sin(u.bodyGroup.rotation.y) * 0.72;
+                muzzleZ = u.z + Math.cos(u.bodyGroup.rotation.y) * 0.72;
+              } else if (u.type === 'technical' && u.turret) {
+                const worldGunYaw = u.bodyGroup.rotation.y + u.turret.rotation.y;
+                muzzleX = u.x + Math.sin(worldGunYaw) * 1.9;
+                muzzleZ = u.z + Math.cos(worldGunYaw) * 1.9 - 1.15;
+                muzzleY = 2.55;
+              }
+              fireProj(muzzleX, muzzleY, muzzleZ, u.target.x, u.target.isAir ? u.target.curHeight : 0.6, u.target.z, u.team, u.dmg, pKind, u.type === 'mortar_soldier' ? null : (u.target.kind === 'unit' ? u.target : null));
+            }
           }
         }
       } else if (u.guardX !== null && u.guardZ !== null && !u.hasMove) {
@@ -4751,7 +5113,14 @@ window.addEventListener('DOMContentLoaded', () => {
         }
       }
 
+      if (u.type === 'technical' && u.turret && !(u.target && u.target.alive)) {
+        // DShK scans left/right while driving and rests forward when stationary.
+        const scan = u.hasMove ? Math.sin(now * 0.0018 + i * 0.7) * 0.48 : 0;
+        u.turret.rotation.y = lerpAngle(u.turret.rotation.y, scan, Math.min(1, 2.8 * dt));
+      }
+
       let isMovingNow = false;
+      if (u.type === 'mortar_soldier' && u.target && u.target.alive) u.hasMove = false;
       if (u.hasMove) {
         const dx = u.destX - u.x, dz = u.destZ - u.z, dist = Math.hypot(dx, dz);
         if (dist > 0.75) {
@@ -4768,7 +5137,7 @@ window.addEventListener('DOMContentLoaded', () => {
               spawnTankTracks(u.x, u.z, u.bodyGroup.rotation.y);
             }
           }
-          if (!u.isAir && u.type !== 'soldier' && u.type !== 'rpg_soldier') {
+          if (!u.isAir && !isInfantryUnit(u.type)) {
             u.exhaustTimer -= dt;
             if (u.exhaustTimer <= 0) {
               u.exhaustTimer = 0.22;
@@ -4790,9 +5159,13 @@ window.addEventListener('DOMContentLoaded', () => {
 
       if (u.recoilTimer > 0) {
         u.recoilTimer -= dt;
-        if (u.barrelGroup) u.barrelGroup.position.z = -0.32 * (u.recoilTimer / 0.16);
+        if (u.barrelGroup) {
+          u.barrelGroup.position.z = u.type === 'technical' ? -0.055 * (u.recoilTimer / 0.16) : -0.32 * (u.recoilTimer / 0.16);
+          if (u.type === 'technical') u.barrelGroup.rotation.y = Math.sin(now * 0.075) * 0.018 * (u.recoilTimer / 0.16);
+        }
       } else if (u.barrelGroup) {
         u.barrelGroup.position.z = 0;
+        if (u.type === 'technical') u.barrelGroup.rotation.y *= 0.72;
       }
 
       // تحديث أنيميشن الجنود بناءً على الحالة التكتيكية الحقيقية لكل جندي
@@ -4812,6 +5185,15 @@ window.addEventListener('DOMContentLoaded', () => {
           } else {
             chosenAnim = 'kneel_shoot';
           }
+          u.proneDropProgress = 0;
+        } else if (u.type === 'sniper_soldier') {
+          chosenAnim = u.reloadTimer > 0 ? 'reload' : (isMovingNow ? 'run' : (hasActiveTarget ? 'prone_shoot' : 'idle'));
+          u.proneDropProgress = hasActiveTarget && !isMovingNow && u.reloadTimer <= 0 ? Math.min(1, u.proneDropProgress + dt * 1.1) : Math.max(0, u.proneDropProgress - dt * 2.0);
+        } else if (u.type === 'mortar_soldier') {
+          chosenAnim = isMovingNow ? 'run' : (u.reloadTimer > 0 ? 'reload' : (hasActiveTarget ? 'kneel_shoot' : 'idle'));
+          u.proneDropProgress = 0;
+        } else if (u.type === 'drone_soldier') {
+          chosenAnim = u.reloadTimer > 0 ? 'reload' : (isMovingNow ? 'shoot_walk' : (hasActiveTarget ? 'shoot_idle' : 'idle'));
           u.proneDropProgress = 0;
         } else {
           if (u.reloadTimer > 0) {
@@ -4863,7 +5245,15 @@ window.addEventListener('DOMContentLoaded', () => {
       const p = projectiles[i];
       if (!p.active) continue;
       p.life -= dt;
-      if ((p.kind === 'rocket' || p.kind === 'aa') && p.targetUnit && p.targetUnit.alive) {
+      if (p.kind === 'drone' && p.targetUnit && p.targetUnit.alive) {
+        const tx = p.targetUnit.x, ty = p.targetUnit.isAir ? p.targetUnit.curHeight : 3.2, tz = p.targetUnit.z;
+        const dx = tx - p.x, dy = ty - p.y, dz = tz - p.z;
+        const d = Math.max(0.1, Math.hypot(dx,dy,dz));
+        const speed = 25, steer = Math.min(1, 3.8 * dt);
+        p.vx = THREE.MathUtils.lerp(p.vx, dx/d*speed, steer);
+        p.vy = THREE.MathUtils.lerp(p.vy, dy/d*speed, steer);
+        p.vz = THREE.MathUtils.lerp(p.vz, dz/d*speed, steer);
+      } else if ((p.kind === 'rocket' || p.kind === 'aa') && p.targetUnit && p.targetUnit.alive) {
         const tx = p.targetUnit.x;
         const ty = p.targetUnit.isAir ? p.targetUnit.curHeight : 1.0;
         const tz = p.targetUnit.z;
@@ -4878,19 +5268,28 @@ window.addEventListener('DOMContentLoaded', () => {
         p.vy = THREE.MathUtils.lerp(p.vy, ((dy + arcY) / d) * spd, steer);
         p.vz = THREE.MathUtils.lerp(p.vz, ((dz + sideZ) / d) * spd, steer);
         p.mesh.lookAt(p.x + p.vx, p.y + p.vy, p.z + p.vz);
-      } else if (p.kind === 'rocket') {
-        p.vy -= 26 * dt;
+      } else if (p.kind === 'rocket' || p.kind === 'mortar_shell') {
+        p.vy -= (p.kind === 'mortar_shell' ? 30 : 32) * dt;
         p.mesh.lookAt(p.x + p.vx, p.y + p.vy, p.z + p.vz);
       }
       p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
       p.mesh.position.set(p.x, Math.max(0.2, p.y), p.z);
+      if (p.visualGroup) {
+        p.visualGroup.position.set(p.x, Math.max(0.2,p.y), p.z);
+        p.visualGroup.lookAt(p.x + p.vx, p.y + p.vy, p.z + p.vz);
+        if (p.kind === 'drone' && p.visualGroup.userData.rotors) {
+          p.visualGroup.userData.rotors.forEach((rotor, ri) => { rotor.rotation.y += dt * (ri % 2 ? -38 : 38); });
+        }
+      }
 
-      if (p.kind === 'rocket' || p.kind === 'aa') {
+      if (p.kind === 'rocket' || p.kind === 'aa' || p.kind === 'drone') {
         p.smokeTimer -= dt;
         if (p.smokeTimer <= 0) {
           p.smokeTimer = 0.024;
-          spawnTrail(p.x, p.y, p.z, 'smoke', 0, 1.3, 0, p.kind === 'aa' ? 1.55 : 1.35);
-          spawnTrail(p.x, p.y, p.z, 'fire', 0, 0.3, 0, 0.9);
+          if (p.kind !== 'drone') {
+            spawnTrail(p.x, p.y, p.z, 'smoke', 0, 1.3, 0, p.kind === 'aa' ? 1.55 : 1.35);
+            spawnTrail(p.x, p.y, p.z, 'fire', 0, 0.3, 0, 0.9);
+          }
         }
       }
 
@@ -4932,10 +5331,38 @@ window.addEventListener('DOMContentLoaded', () => {
           }
         }
       }
+      if (!hit && p.y <= 0.25 && (p.kind === 'mortar_shell' || (p.kind === 'rocket' && !p.targetUnit))) {
+        const blastRadius = p.kind === 'mortar_shell' ? 3.4 : 4.6;
+        for (const victim of units) {
+          if (!victim.alive || victim.team === p.team || victim.isAir) continue;
+          const dBlast = Math.hypot(victim.x - p.x, victim.z - p.z);
+          if (dBlast <= blastRadius) {
+            victim.hp -= p.dmg * (1 - 0.45 * dBlast / blastRadius);
+            if (victim.hp <= 0) {
+              victim.alive = false; boom(victim.x,1,victim.z,isInfantryUnit(victim.type)?0.55:1.2);
+              scene.remove(victim.root); state.selected = state.selected.filter(item => item !== victim);
+            }
+          }
+        }
+        for (const targetBuilding of buildings) {
+          if (!targetBuilding.alive || targetBuilding.team === p.team) continue;
+          const dBlast = Math.hypot(targetBuilding.x - p.x, targetBuilding.z - p.z);
+          if (dBlast <= blastRadius + targetBuilding.radius * 0.35) {
+            targetBuilding.hp -= p.dmg * (1 - 0.4 * Math.min(1,dBlast/(blastRadius + targetBuilding.radius*0.35)));
+            if (targetBuilding.hp <= 0) {
+              targetBuilding.alive=false; boom(targetBuilding.x,2,targetBuilding.z,2.0); scene.remove(targetBuilding.root);
+              state.selected = state.selected.filter(item => item !== targetBuilding); recalcAllPower();
+            }
+          }
+        }
+        refreshHUD(); checkEndGameCondition();
+        hit = true;
+      }
       if (hit || p.life <= 0 || p.y <= 0.25) {
-        boom(p.x, Math.max(0.3, p.y), p.z, p.kind === 'bullet' ? 0.35 : (p.kind === 'rocket' || p.kind === 'aa' ? 1.05 : 0.72));
+        boom(p.x, Math.max(0.3, p.y), p.z, p.kind === 'bullet' ? 0.35 : (p.kind === 'rocket' || p.kind === 'aa' ? 1.05 : (p.kind === 'drone' ? 0.82 : 0.72)));
         p.active = false;
         p.mesh.visible = false;
+        if (p.visualGroup) { scene.remove(p.visualGroup); p.visualGroup = null; }
       }
     }
 
