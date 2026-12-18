@@ -902,6 +902,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
+<script src="game-brain.js"></script>
 <script>
 window.addEventListener('DOMContentLoaded', () => {
   const audioFiles = {
@@ -1573,6 +1574,7 @@ window.addEventListener('DOMContentLoaded', () => {
   function setLocalCash(v) { if (localTeam() === 'enemy') state.enemyCash = v; else state.cash = v; }
   function netSendCommand(command) {
     if (netRole !== 'guest' || !netCommandRef || netApplying) return Promise.resolve(false);
+    if (window.__shaheenGameBrain) return window.__shaheenGameBrain.sendCommand(command);
     return netCommandRef.push({ ...command, from: netUid, at: firebase.database.ServerValue.TIMESTAMP }).then(() => true).catch(e => { netStatus('Command sync failed: ' + e.message, true); return false; });
   }
   const MP_TEXT = {
@@ -3629,12 +3631,8 @@ window.addEventListener('DOMContentLoaded', () => {
   }
 
   function startNetSnapshotLoop() {
-    if (netRole!=='host' || !netStateRef) return;
-    if (window.__shaheenNetTimer) clearInterval(window.__shaheenNetTimer);
-    window.__shaheenNetTimer=setInterval(()=>{
-      if (!state.gameStarted || netRole!=='host') return;
-      netStateRef.set(netSnapshot()).catch(e=>netStatus('Sync write error: '+e.message,true));
-    },300);
+    if (netRole !== 'host' || !window.__shaheenGameBrain) return;
+    window.__shaheenGameBrain.startHost(300);
   }
   function netHandleGuestCommand(cmd) {
     if (netRole !== 'host' || !cmd || cmd.from === netUid) return;
@@ -3659,13 +3657,7 @@ window.addEventListener('DOMContentLoaded', () => {
     }
   }
   function netListenGuestCommands() {
-    if (!netCommandRef) return;
-    netCommandRef.off();
-    netCommandRef.on('child_added', snap=>{
-      const cmd=snap.val(); if(!cmd || cmd.from===netUid) return;
-      netHandleGuestCommand(cmd);
-      snap.ref.remove().catch(()=>{});
-    });
+    if (window.__shaheenGameBrain) window.__shaheenGameBrain.listenCommands();
   }
 
   async function netLaunch(role, roomId) {
@@ -3683,6 +3675,8 @@ window.addEventListener('DOMContentLoaded', () => {
     const liveBadge=document.getElementById('mp-live-badge'); liveBadge.textContent='ONLINE · '+roomId+' · '+(role==='host'?'HOST':'GUEST')+'  (TAP TO COPY)'; liveBadge.style.display='block'; liveBadge.onclick=()=>{if(navigator.clipboard?.writeText)navigator.clipboard.writeText(roomId).then(()=>netStatus('Room code copied: '+roomId)).catch(()=>window.prompt('Copy room code',roomId));else window.prompt('Copy room code',roomId);};
     // Initial entity IDs are deterministic on both clients; register them for in-place replication.
     for (const entity of [...buildings, ...units]) netEntityMap.set(entity._netId, entity);
+    window.__shaheenGameBrain?.destroy();
+    window.__shaheenGameBrain = new GameBrain({db:firebase.database(), roomRef:netRoomRef, role, uid:netUid, getSnapshot:netSnapshot, applySnapshot:applyNetSnapshot, onCommand:netHandleGuestCommand, status:netStatus});
     if(role==='host') {
       netListenGuestCommands();
       await netRoomRef.child('meta').update({status:'playing',host:netUid,hostName:playerName});
@@ -3691,7 +3685,7 @@ window.addEventListener('DOMContentLoaded', () => {
     } else {
       netStatus('Joined room '+roomId+'. Receiving live battlefield updates…');
       camTarget.set(120,0,-120); camera.position.copy(camTarget).add(camOffset); camera.lookAt(camTarget);
-      netStateRef.on('value',ss=>{if(ss.exists())applyNetSnapshot(ss.val());});
+      window.__shaheenGameBrain.listenGuestWorld();
       netRoomRef.child('meta/status').on('value',ss=>{if(ss.val()==='closed')netStatus('Host closed the room.',true);});
     }
   }
