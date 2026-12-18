@@ -591,6 +591,16 @@
     #start-game-logo { width: min(135px, 38vw); max-height: 20vh; }
   }
 
+
+  #profile-open { display:block; width:100%; min-height:38px; margin-top:7px; border:1px solid #8fa2a7; border-radius:7px; background:linear-gradient(#34464c,#18252b); color:#f2f5f3; font-weight:800; letter-spacing:.7px; cursor:pointer; }
+  #profile-panel { display:none; position:fixed; inset:0; z-index:140; align-items:center; justify-content:center; padding:16px; background:rgba(3,7,10,.9); backdrop-filter:blur(6px); }
+  #profile-card { width:min(390px,94vw); padding:20px; border:1px solid #b98a4d; border-radius:12px; background:linear-gradient(145deg,#382819,#121820); color:#fff; box-shadow:0 18px 60px #000; }
+  #profile-card h2 { color:#f5c879; margin:0 0 14px; }
+  #profile-card label { display:block; margin:8px 0 4px; color:#f1d8b0; }
+  #profile-card input { box-sizing:border-box; width:100%; padding:12px; border-radius:6px; border:1px solid #806342; background:#101820; color:white; font-size:16px; }
+  #profile-card button { padding:10px 13px; margin:12px 5px 0 0; border:1px solid #a77d48; border-radius:6px; background:#574027; color:#fff; font-weight:700; }
+  #profile-hint { margin-top:8px; color:#b8c5c9; font-size:12px; }
+
   #mp-open { position:relative; z-index:3; pointer-events:auto; touch-action:manipulation; margin-top:8px; width:100%; min-height:38px; border:1px solid #c99a55; border-radius:7px; background:linear-gradient(#594027,#2c1d12); color:#fff2d7; font-weight:800; letter-spacing:1px; cursor:pointer; }
   #mp-panel { position:fixed; inset:0; z-index:120; display:none; align-items:center; justify-content:center; padding:16px; background:rgba(5,8,12,.9); backdrop-filter:blur(7px); }
   #mp-card { width:min(460px,94vw); max-height:90vh; overflow:auto; padding:20px; border:1px solid #b98a4d; border-radius:12px; background:linear-gradient(145deg,#382819,#121820); box-shadow:0 18px 60px #000; color:#fff; }
@@ -624,6 +634,17 @@
     <img id="start-game-logo" src="assets/alshaheen-logo.png" alt="Al-Shaheen">
     <button id="btn-start-game">START GAME</button>
     <button id="mp-open">ONLINE MULTIPLAYER</button>
+    <button id="profile-open" type="button">PLAYER PROFILE</button>
+  </div>
+</div>
+<div id="profile-panel" role="dialog" aria-modal="true" aria-labelledby="profile-title">
+  <div id="profile-card">
+    <h2 id="profile-title">PLAYER PROFILE</h2>
+    <label for="profile-name">Player name</label>
+    <input id="profile-name" maxlength="18" autocomplete="nickname" placeholder="Enter your player name">
+    <div id="profile-hint">Your name is saved on this device and used in online rooms.</div>
+    <button id="profile-save" type="button">SAVE PROFILE</button>
+    <button id="profile-close" type="button">CLOSE</button>
   </div>
 </div>
 <button id="mp-live-badge" title="Tap to copy room code"></button>
@@ -665,6 +686,28 @@
   </div>
 </div>
 <script>
+// Persistent local player profile.
+(function(){
+  const $ = id => document.getElementById(id);
+  const readName = () => { try { return (localStorage.getItem('shaheen_player_name') || 'Commander').trim().slice(0,18) || 'Commander'; } catch(e) { return 'Commander'; } };
+  const writeName = value => {
+    const name = (value || '').trim().replace(/\s+/g,' ').slice(0,18) || 'Commander';
+    try { localStorage.setItem('shaheen_player_name', name); } catch(e) {}
+    const mpName=$('mp-name'); if(mpName) mpName.value=name;
+    const profileName=$('profile-name'); if(profileName) profileName.value=name;
+    return name;
+  };
+  const initial=readName();
+  if($('mp-name')) $('mp-name').value=initial;
+  if($('profile-name')) $('profile-name').value=initial;
+  $('profile-open')?.addEventListener('click',()=>{ $('profile-name').value=readName(); $('profile-panel').style.display='flex'; });
+  $('profile-close')?.addEventListener('click',()=>{ $('profile-panel').style.display='none'; });
+  $('profile-save')?.addEventListener('click',()=>{ writeName($('profile-name').value); $('profile-panel').style.display='none'; });
+  $('profile-name')?.addEventListener('keydown',e=>{ if(e.key==='Enter') $('profile-save').click(); });
+  $('profile-panel')?.addEventListener('click',e=>{ if(e.target===$('profile-panel')) $('profile-panel').style.display='none'; });
+  window.shaheenGetPlayerName=readName;
+})();
+
 // Early multiplayer UI handlers: these remain active even if later game setup throws an error.
 (function(){
   const byId = id => document.getElementById(id);
@@ -977,6 +1020,8 @@ window.addEventListener('DOMContentLoaded', () => {
     document.documentElement.lang = pack.lang;
     document.getElementById('btn-lang-switch').textContent = pack.langBtn;
     document.getElementById('btn-start-game').textContent = pack.startBtn;
+    const profileLabels={en:['PLAYER PROFILE','Player name','Your name is saved on this device and used in online rooms.','SAVE PROFILE','CLOSE'],ar:['صفحة الشخصية','اسم اللاعب','يتم حفظ اسمك على هذا الجهاز واستخدامه في الغرف.','حفظ الشخصية','إغلاق'],tr:['OYUNCU PROFİLİ','Oyuncu adı','Adınız bu cihazda kaydedilir ve çevrimiçi odalarda kullanılır.','PROFİLİ KAYDET','KAPAT']}[LANG_ORDER[langIdx]];
+    if(profileLabels){document.getElementById('profile-title').textContent=profileLabels[0];document.querySelector('#profile-card label').textContent=profileLabels[1];document.getElementById('profile-hint').textContent=profileLabels[2];document.getElementById('profile-save').textContent=profileLabels[3];document.getElementById('profile-close').textContent=profileLabels[4];document.getElementById('profile-open').textContent=profileLabels[0];}
     document.getElementById('btn-guard-area').textContent = pack.guardBtn;
     document.getElementById('btn-guard-area').title = pack.guardTitle;
     document.getElementById('btn-formation').title = pack.formTitle;
@@ -3453,7 +3498,7 @@ window.addEventListener('DOMContentLoaded', () => {
   } catch(e) { netStatus('Firebase error: '+e.message,true); }
 
   function netSnapshot() {
-    const pack = { updatedAt: firebase.database.ServerValue.TIMESTAMP, host: netUid,
+    const pack = { worldReady:true, schemaVersion:2, updatedAt: firebase.database.ServerValue.TIMESTAMP, host: netUid,
       economy:{cash:state.cash,enemyCash:state.enemyCash,powerGen:state.powerGen,powerUse:state.powerUse,enemyPowerGen:state.enemyPowerGen,enemyPowerUse:state.enemyPowerUse,hasPower:state.hasPower,enemyHasPower:state.enemyHasPower},
       buildings: buildings.map(b=>({_netId:b._netId,type:b.type,team:b.team,x:b.x,z:b.z,rotY:b.rotY,hp:b.hp,maxHp:b.maxHp,alive:b.alive,constructing:b.constructing,buildProgress:b.buildProgress,buildDuration:b.buildDuration,queue:(b.queue||[]).map(q=>({unitType:q.unitType,progress:q.progress,totalTime:q.totalTime})),rallyX:b.rallyX,rallyZ:b.rallyZ})),
       units: units.map(u=>({_netId:u._netId,type:u.type,team:u.team,x:u.x,z:u.z,hp:u.hp,maxHp:u.maxHp,alive:u.alive,destX:u.destX,destZ:u.destZ,hasMove:u.hasMove,curHeight:u.curHeight,airState:u.airState,ammo:u.ammo,guardX:u.guardX,guardZ:u.guardZ,shotsInClip:u.shotsInClip,rotation:u.root.rotation.y,buildTask:u.buildTask?{bType:u.buildTask.bType,x:u.buildTask.x,z:u.buildTask.z,rotY:u.buildTask.rotY,cost:u.buildTask.cost,buildingId:u.buildTask.building?u.buildTask.building._netId:null}:null}))
@@ -3461,7 +3506,7 @@ window.addEventListener('DOMContentLoaded', () => {
     return pack;
   }
   function applyNetSnapshot(snap) {
-    if (!snap || !Array.isArray(snap.units) || !Array.isArray(snap.buildings)) return;
+    if (!snap || snap.worldReady !== true || snap.schemaVersion !== 2 || !Array.isArray(snap.units) || !Array.isArray(snap.buildings)) return;
     netApplying = true;
     try {
       const seen = new Set();
@@ -3469,7 +3514,7 @@ window.addEventListener('DOMContentLoaded', () => {
         seen.add(d._netId);
         let b = netEntityMap.get(d._netId);
         if (!b || !buildings.includes(b)) {
-          b = createBuilding(d.type,d.team,d.x,d.z,!!d.constructing,d.rotY||0); b._netId=d._netId; netEntityMap.set(d._netId,b);
+          b = createBuilding(d.type,d.team,d.x,d.z,!!d.constructing,d.rotY||0); const generatedId=b._netId; if(generatedId!==d._netId) netEntityMap.delete(generatedId); b._netId=d._netId; netEntityMap.set(d._netId,b);
         }
         Object.assign(b,{x:d.x,z:d.z,hp:d.hp,maxHp:d.maxHp,alive:d.alive,constructing:d.constructing,buildProgress:d.buildProgress,buildDuration:d.buildDuration,queue:d.queue||[],rallyX:d.rallyX,rallyZ:d.rallyZ});
         b.root.position.set(d.x,0,d.z); b.root.visible=!!d.alive; b.root.rotation.y=d.rotY||0;
@@ -3482,7 +3527,7 @@ window.addEventListener('DOMContentLoaded', () => {
       for (const d of snap.units) {
         seen.add(d._netId);
         let u=netEntityMap.get(d._netId);
-        if (!u || !units.includes(u)) { u=createUnit(d.type,d.team,d.x,d.z); u._netId=d._netId; netEntityMap.set(d._netId,u); }
+        if (!u || !units.includes(u)) { u=createUnit(d.type,d.team,d.x,d.z); const generatedId=u._netId; if(generatedId!==d._netId) netEntityMap.delete(generatedId); u._netId=d._netId; netEntityMap.set(d._netId,u); }
         Object.assign(u,{x:d.x,z:d.z,hp:d.hp,maxHp:d.maxHp,alive:d.alive,destX:d.destX,destZ:d.destZ,hasMove:d.hasMove,curHeight:d.curHeight,airState:d.airState,ammo:d.ammo,guardX:d.guardX,guardZ:d.guardZ,shotsInClip:d.shotsInClip});
         u.root.position.set(d.x,d.curHeight||0,d.z); u.root.rotation.y=d.rotation||0; u.root.visible=!!d.alive;
         if (u.ring) u.ring.visible=false;
@@ -3503,6 +3548,18 @@ window.addEventListener('DOMContentLoaded', () => {
       }
     } finally { netApplying=false; }
   }
+  function resetGuestWorldForAuthoritativeSync() {
+    // The guest must not keep its locally-created placeholder bases. Rebuild every
+    // network entity exclusively from the host's first complete world snapshot.
+    for (const u of units) if (u.root) scene.remove(u.root);
+    for (const b of buildings) if (b.root) scene.remove(b.root);
+    for (const cs of coalitionStrikes) if (cs.mesh) scene.remove(cs.mesh);
+    units.length=0; buildings.length=0; coalitionStrikes.length=0;
+    animatedParts.length=0; flutteringFlags.length=0; powerChimneys.length=0;
+    netEntityMap.clear(); state.selected=[];
+    refreshHUD();
+  }
+
   function startNetSnapshotLoop() {
     if (netRole!=='host' || !netStateRef) return;
     if (window.__shaheenNetTimer) clearInterval(window.__shaheenNetTimer);
@@ -3545,7 +3602,7 @@ window.addEventListener('DOMContentLoaded', () => {
 
   async function netLaunch(role, roomId) {
     netRole=role; netRoomId=roomId; netRoomRef=netDb.ref('rooms/'+roomId); netStateRef=netRoomRef.child('world'); netCommandRef=netRoomRef.child('commands');
-    const playerName=(document.getElementById('mp-name').value||'Commander').trim().slice(0,18);
+    const playerName=(window.shaheenGetPlayerName ? window.shaheenGetPlayerName() : document.getElementById('mp-name').value||'Commander').trim().slice(0,18);
     const member={uid:netUid,name:playerName,role,joinedAt:firebase.database.ServerValue.TIMESTAMP,online:true};
     await netRoomRef.child('players/'+netUid).set(member);
     await netRoomRef.child('players/'+netUid).onDisconnect().update({online:false,leftAt:firebase.database.ServerValue.TIMESTAMP});
@@ -3554,6 +3611,7 @@ window.addEventListener('DOMContentLoaded', () => {
     stateAudioGameStarted=true; playMusic(gameMusic); goFullscreen(); state.gameStarted=true;
     document.body.classList.add('match-active'); document.getElementById('start-screen').style.display='none';
     initRealMatchWorld();
+    if(role==='guest') resetGuestWorldForAuthoritativeSync();
     const liveBadge=document.getElementById('mp-live-badge'); liveBadge.textContent='ONLINE · '+roomId+' · '+(role==='host'?'HOST':'GUEST')+'  (TAP TO COPY)'; liveBadge.style.display='block'; liveBadge.onclick=()=>{if(navigator.clipboard?.writeText)navigator.clipboard.writeText(roomId).then(()=>netStatus('Room code copied: '+roomId)).catch(()=>window.prompt('Copy room code',roomId));else window.prompt('Copy room code',roomId);};
     // Initial entity IDs are deterministic on both clients; register them for in-place replication.
     for (const entity of [...buildings, ...units]) netEntityMap.set(entity._netId, entity);
@@ -3617,7 +3675,7 @@ window.addEventListener('DOMContentLoaded', () => {
     try{
       if(!netDb||!netAuthReady)throw new Error('Server connection is not ready. Check your internet connection.');
       await netWaitFor(netAuthReady,15000,'Server sign-in timed out.');if(!netUid)throw new Error('Player authentication failed.');
-      const name=(document.getElementById('mp-name').value||'Commander').trim().slice(0,18)||'Commander';let createdId=null;
+      const name=(window.shaheenGetPlayerName ? window.shaheenGetPlayerName() : document.getElementById('mp-name').value||'Commander').trim().slice(0,18)||'Commander';let createdId=null;
       for(let i=0;i<5&&!createdId;i++){const id=netRoomCode();const result=await netWaitFor(netDb.ref('rooms/'+id).transaction(current=>{if(current!==null)return;return {meta:{host:netUid,hostName:name,status:'waiting',createdAt:Date.now(),maxPlayers:2},players:{[netUid]:{uid:netUid,name,role:'host',online:true,approved:true}},requests:{}};},undefined,false),15000,'Server did not respond while creating the room.');if(result.committed)createdId=id;}
       if(!createdId)throw new Error('Could not reserve a unique room code.');
       netStatus('Room created. Waiting for the second player.');await netOpenHostLobby(createdId);
@@ -3630,7 +3688,7 @@ window.addEventListener('DOMContentLoaded', () => {
       const room=netDb.ref('rooms/'+id);const ss=await room.once('value');if(!ss.exists())throw new Error('This room no longer exists.');
       const data=ss.val();if(data.meta?.status!=='waiting')throw new Error('This room is not accepting players.');
       const active=Object.entries(data.players||{}).filter(([uid,p])=>p.online!==false&&uid!==netUid);if(active.length>=2)throw new Error('This room is full.');
-      const name=(document.getElementById('mp-name').value||'Commander').trim().slice(0,18)||'Commander';netRoomId=id;netLobbyRole='guest';netRoomRef=room;netLobbyRequestRef=room.child('requests/'+netUid);
+      const name=(window.shaheenGetPlayerName ? window.shaheenGetPlayerName() : document.getElementById('mp-name').value||'Commander').trim().slice(0,18)||'Commander';netRoomId=id;netLobbyRole='guest';netRoomRef=room;netLobbyRequestRef=room.child('requests/'+netUid);
       await netLobbyRequestRef.set({uid:netUid,name,status:'pending',requestedAt:firebase.database.ServerValue.TIMESTAMP});
       netShowPage('mp-approval-page');document.getElementById('mp-confirm-invite').disabled=true;document.getElementById('mp-approval-info').textContent='Request sent to '+(data.meta.hostName||'the host')+'. Waiting for approval…';
       netClearLobbyListeners();
@@ -3646,7 +3704,7 @@ window.addEventListener('DOMContentLoaded', () => {
   async function netConfirmInvitation(){
     try{
       const req=await netLobbyRequestRef.once('value');if(req.val()?.status!=='invited')throw new Error('The host has not approved your request yet.');
-      const name=(document.getElementById('mp-name').value||'Commander').trim().slice(0,18)||'Commander';
+      const name=(window.shaheenGetPlayerName ? window.shaheenGetPlayerName() : document.getElementById('mp-name').value||'Commander').trim().slice(0,18)||'Commander';
       await netRoomRef.child('players/'+netUid).set({uid:netUid,name,role:'guest',online:true,approved:true,joinedAt:firebase.database.ServerValue.TIMESTAMP});
       await netLobbyRequestRef.update({status:'accepted',acceptedAt:firebase.database.ServerValue.TIMESTAMP});
       document.getElementById('mp-approval-info').textContent='You accepted. Waiting for the host to start the battle…';
