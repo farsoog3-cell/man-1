@@ -600,6 +600,9 @@
   #profile-card input { box-sizing:border-box; width:100%; padding:12px; border-radius:6px; border:1px solid #806342; background:#101820; color:white; font-size:16px; }
   #profile-card button { padding:10px 13px; margin:12px 5px 0 0; border:1px solid #a77d48; border-radius:6px; background:#574027; color:#fff; font-weight:700; }
   #profile-hint { margin-top:8px; color:#b8c5c9; font-size:12px; }
+  #profile-id-wrap { margin-top:12px; padding:10px; border:1px solid #806342; border-radius:7px; background:#0d151b; }
+  #profile-id-value { display:block; margin-top:5px; color:#b9e3ff; font:12px/1.5 ui-monospace,monospace; overflow-wrap:anywhere; user-select:text; }
+  #profile-copy-id { margin-top:8px !important; }
 
   #mp-open { position:relative; z-index:3; pointer-events:auto; touch-action:manipulation; margin-top:8px; width:100%; min-height:38px; border:1px solid #c99a55; border-radius:7px; background:linear-gradient(#594027,#2c1d12); color:#fff2d7; font-weight:800; letter-spacing:1px; cursor:pointer; }
   #mp-panel { position:fixed; inset:0; z-index:120; display:none; align-items:center; justify-content:center; padding:16px; background:rgba(5,8,12,.9); backdrop-filter:blur(7px); }
@@ -642,6 +645,7 @@
     <h2 id="profile-title">PLAYER PROFILE</h2>
     <label for="profile-name">Player name</label>
     <input id="profile-name" maxlength="18" autocomplete="nickname" placeholder="Enter your player name">
+    <div id="profile-id-wrap"><strong>Player ID · معرّف اللاعب</strong><span id="profile-id-value">Connecting to account…</span><button id="profile-copy-id" type="button">COPY ID</button></div>
     <div id="profile-hint">Your name is saved to your Firebase player profile and used in online rooms.</div>
     <button id="profile-save" type="button">SAVE PROFILE</button>
     <button id="profile-close" type="button">CLOSE</button>
@@ -700,7 +704,18 @@
   const initial=readName();
   if($('mp-name')) $('mp-name').value=initial;
   if($('profile-name')) $('profile-name').value=initial;
-  $('profile-open')?.addEventListener('click',()=>{ $('profile-name').value=readName(); $('profile-panel').style.display='flex'; });
+  $('profile-open')?.addEventListener('click',async()=>{
+    $('profile-name').value=readName(); $('profile-panel').style.display='flex';
+    const idEl=$('profile-id-value'); if(idEl) idEl.textContent='Loading unique player ID…';
+    try { const id=typeof window.shaheenGetPlayerId==='function' ? await window.shaheenGetPlayerId() : ''; if(idEl) idEl.textContent=id||'Not connected yet — check internet connection.'; }
+    catch(e) { if(idEl) idEl.textContent='Could not load player ID. Please reconnect.'; }
+  });
+  $('profile-copy-id')?.addEventListener('click',async()=>{
+    const id=($('profile-id-value')?.textContent||'').trim();
+    if(!id || id.includes('Loading') || id.includes('Not connected') || id.includes('Could not load')) return;
+    try { await navigator.clipboard.writeText(id); $('profile-copy-id').textContent='COPIED ✓'; }
+    catch(e) { const range=document.createRange(); range.selectNodeContents($('profile-id-value')); const sel=window.getSelection(); sel.removeAllRanges(); sel.addRange(range); $('profile-copy-id').textContent='SELECTED — COPY'; }
+  });
   $('profile-close')?.addEventListener('click',()=>{ $('profile-panel').style.display='none'; });
   $('profile-save')?.addEventListener('click',async()=>{
     const name=writeName($('profile-name').value);
@@ -3506,6 +3521,7 @@ window.addEventListener('DOMContentLoaded', () => {
     if (window.firebase) {
       netDb = firebase.database();
       netAuthReady = firebase.auth().signInAnonymously().then(cred => { netUid=cred.user.uid; return cred.user; });
+      window.shaheenGetPlayerId = async function() { const user = await netAuthReady; return user.uid; };
       window.shaheenSaveProfile = async function(displayName) {
         const user = await netAuthReady;
         const clean = String(displayName||'').trim().replace(/\s+/g,' ').slice(0,18);
