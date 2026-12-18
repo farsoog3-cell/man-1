@@ -1549,6 +1549,7 @@ window.addEventListener('DOMContentLoaded', () => {
   };
 
   const buildings = [], units = [], supplyNodes = [], projectiles = [], explosions = [], particles = [], trackMarks = [], coalitionStrikes = [], guardZones = [];
+  var VFX = null; // visual-upgrade layer (render-only), assigned near the end of this script
   let netCounter = 0, netRole = 'offline', netRoomId = null, netUid = null, netApplying = false, netPublishTimer = 0;
   let netRoomRef = null, netStateRef = null, netCommandRef = null;
   const netEntityMap = new Map();
@@ -4798,7 +4799,7 @@ window.addEventListener('DOMContentLoaded', () => {
           p.mesh.visible = false;
         }
       }
-      renderer.render(scene, camera);
+      if (VFX) VFX.beforeRender(); renderer.render(scene, camera);
       return;
     }
 
@@ -5763,7 +5764,7 @@ window.addEventListener('DOMContentLoaded', () => {
     state.visibleCount = vis;
 
     drawMinimap();
-    renderer.render(scene, camera);
+    if (VFX) VFX.beforeRender(); renderer.render(scene, camera);
   }
 
   const mmCanvas = document.getElementById('minimap');
@@ -5810,6 +5811,525 @@ window.addEventListener('DOMContentLoaded', () => {
     camera.updateProjectionMatrix();
     renderer.setSize(window.innerWidth, window.innerHeight);
   });
+
+  /* =====================================================================
+     VISUAL UPGRADE LAYER  (render-only)
+     - Does not touch gameplay, AI, or multiplayer sync code.
+     - Every effect is a cheap trick: single draw calls, instancing, pooled
+       sprites, one-time baked textures. No real-time shadow maps, no post FX.
+     - Auto quality governor lowers the tier if the frame rate drops.
+     - Button "🎨" in the top bar: A (auto) / H / M / L.
+     ===================================================================== */
+  VFX = (function () {
+    const api = { beforeRender() {}, tier: 1 };
+    try {
+      return buildVisualUpgrade(api);
+    } catch (err) {
+      console.warn('[VFX] disabled:', err);
+      return api;
+    }
+  })();
+
+  function buildVisualUpgrade(api) {
+    const safe = (name, fn) => { try { return fn(); } catch (e) { console.warn('[VFX] ' + name + ' skipped:', e); return null; } };
+    const KEY = 'zh_gfx_mode';
+    let mode = 'auto';
+    try { const s = localStorage.getItem(KEY); if (s === '0' || s === '1' || s === '2' || s === 'auto') mode = s; } catch (e) {}
+    const weakDevice = (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) ||
+      /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent || '') || (navigator.hardwareConcurrency || 8) <= 4;
+    let tier = mode === 'auto' ? (weakDevice ? 1 : 2) : parseInt(mode, 10);
+
+    function rng(seed) {
+      let a = seed >>> 0;
+      return function () {
+        a |= 0; a = (a + 0x6D2B79F5) | 0;
+        let t = Math.imul(a ^ (a >>> 15), 1 | a);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+    function makeCanvas(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
+
+    /* ---------- sun, haze, tone mapping ---------- */
+    const SUN = new THREE.Vector3(130, 175, 70);
+    const sunN = SUN.clone().normalize();
+    const shadowDir = new THREE.Vector2(-sunN.x, -sunN.z).normalize();
+    const shadowAng = Math.atan2(-shadowDir.y, shadowDir.x);
+
+    const haze = new THREE.Color(0x93a4ad);
+    scene.background = haze.clone();
+    scene.fog = new THREE.Fog(haze.getHex(), 75, 320);
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.15;
+
+    const ambient = scene.children.find(o => o.isAmbientLight) || null;
+    dirLight.position.copy(SUN);
+    dirLight.color.setHex(0xfff0d6);
+    backLight.color.setHex(0x9fc2ff);
+    const hemi = new THREE.HemisphereLight(0xcfe2ff, 0x6a4a30, 0.5);
+    scene.add(hemi);
+    const presets = {
+      env:  { amb: 0.15, hemi: 0.15, sun: 1.2, rim: 0.35 },
+      flat: { amb: 0.50, hemi: 0.55, sun: 1.2, rim: 0.35 }
+    };
+
+    /* ---------- procedural sky environment (one-time PMREM) -> rich metal/paint reflections ---------- */
+    let envTex = null;
+    safe('environment', () => {
+      const pm = new THREE.PMREMGenerator(renderer);
+      const envScene = new THREE.Scene();
+      const sphereGeo = new THREE.SphereGeometry(50, 32, 16);
+      const sphereMat = new THREE.ShaderMaterial({
+        side: THREE.BackSide, depthWrite: false,
+        vertexShader: 'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+        fragmentShader: [
+          'varying vec3 vP;',
+          'void main(){',
+          '  vec3 d = normalize(vP);',
+          '  float h = d.y;',
+          '  vec3 sky = mix(vec3(0.80,0.87,0.95), vec3(0.34,0.54,0.88), smoothstep(0.0, 0.85, h));',
+          '  vec3 up = mix(vec3(1.0,0.87,0.70), sky, smoothstep(-0.02, 0.35, h));',
+          '  vec3 down = mix(vec3(0.15,0.11,0.08), vec3(0.36,0.27,0.18), smoothstep(-0.8, 0.0, h));',
+          '  vec3 col = mix(down, up, smoothstep(-0.05, 0.05, h));',
+          '  vec3 sd = normalize(vec3(0.571, 0.769, 0.308));',
+          '  float s = max(dot(d, sd), 0.0);',
+          '  col += vec3(1.0, 0.82, 0.55) * (pow(s, 64.0) * 6.0 + pow(s, 8.0) * 0.35);',
+          '  gl_FragColor = vec4(col, 1.0);',
+          '}'
+        ].join('\n')
+      });
+      envScene.add(new THREE.Mesh(sphereGeo, sphereMat));
+      const rt = pm.fromScene(envScene, 0.02);
+      envTex = rt.texture;
+      pm.dispose(); sphereGeo.dispose(); sphereMat.dispose();
+    });
+
+    /* ---------- sharper textures at the shallow camera angle ---------- */
+    safe('anisotropy', () => {
+      const maxA = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+      [ground.material.map, silverPlateTex, darkSilverPlateTex, soldierCamoTex].forEach(t => { if (t) t.anisotropy = maxA; });
+    });
+
+    /* ---------- materials: calmer env reflections, UI/glow colors stay untouched by tone mapping ---------- */
+    safe('materials', () => {
+      Object.keys(mat).forEach(k => {
+        const m = mat[k];
+        if (!m) return;
+        if (m.isMeshStandardMaterial) m.envMapIntensity = 0.8;
+        else if (m.isMeshBasicMaterial && !m.wireframe) m.toneMapped = false;
+      });
+      ground.material.envMapIntensity = 0.5;
+      explosions.forEach(e => { e.mesh.material.toneMapped = false; e.mesh.material.blending = THREE.AdditiveBlending; });
+      particles.forEach(p => { p.mesh.material.toneMapped = false; });
+    });
+
+    /* ---------- endless terrain beyond the map edge (fades into haze) ---------- */
+    safe('outer terrain', () => {
+      const outer = new THREE.Mesh(new THREE.PlaneGeometry(5000, 5000), new THREE.MeshLambertMaterial({ color: 0x6b4c31 }));
+      outer.rotation.x = -Math.PI / 2;
+      outer.position.y = -0.1;
+      scene.add(outer);
+    });
+
+    /* ---------- macro color variation: breaks the visible tiling of the soil texture ---------- */
+    let macroMesh = null;
+    safe('macro ground', () => {
+      const S = 512, c = makeCanvas(S, S), x = c.getContext('2d'), R = rng(20261218);
+      const blot = (cx, cy, r, rgb, a) => {
+        const g = x.createRadialGradient(cx, cy, r * 0.05, cx, cy, r);
+        g.addColorStop(0, 'rgba(' + rgb + ',' + a + ')');
+        g.addColorStop(1, 'rgba(' + rgb + ',0)');
+        x.fillStyle = g; x.beginPath(); x.arc(cx, cy, r, 0, Math.PI * 2); x.fill();
+      };
+      const pal = [['58,36,20', 0.34], ['66,42,24', 0.30], ['176,134,92', 0.26], ['150,112,76', 0.24], ['96,104,56', 0.22]];
+      for (let i = 0; i < 340; i++) {
+        const p = pal[(R() * pal.length) | 0];
+        blot(R() * S, R() * S, 18 + R() * R() * 110, p[0], (p[1] * (0.5 + R() * 0.7)).toFixed(3));
+      }
+      x.strokeStyle = 'rgba(40,24,12,0.10)'; x.lineWidth = 1;
+      for (let i = 0; i < 70; i++) {
+        let px = R() * S, py = R() * S;
+        x.beginPath(); x.moveTo(px, py);
+        for (let k = 0; k < 4; k++) { px += (R() - 0.5) * 46; py += (R() - 0.5) * 46; x.lineTo(px, py); }
+        x.stroke();
+      }
+      const t = new THREE.CanvasTexture(c);
+      t.anisotropy = 4;
+      macroMesh = new THREE.Mesh(
+        new THREE.PlaneGeometry(MAP_SIZE, MAP_SIZE),
+        new THREE.MeshLambertMaterial({ map: t, transparent: true, depthWrite: false, opacity: 0.85 })
+      );
+      macroMesh.rotation.x = -Math.PI / 2;
+      macroMesh.position.y = 0.012;
+      macroMesh.renderOrder = -3;
+      scene.add(macroMesh);
+    });
+
+    /* ---------- drifting cloud shadows (one scrolling transparent plane) ---------- */
+    let cloudMesh = null, cloudTex = null;
+    safe('clouds', () => {
+      const S = 256, c = makeCanvas(S, S), x = c.getContext('2d'), R = rng(77123);
+      for (let i = 0; i < 56; i++) {
+        const cx = R() * S, cy = R() * S, r = 20 + R() * 52, a = (0.10 + R() * 0.20).toFixed(3);
+        for (let ox = -S; ox <= S; ox += S) for (let oy = -S; oy <= S; oy += S) {
+          const g = x.createRadialGradient(cx + ox, cy + oy, r * 0.1, cx + ox, cy + oy, r);
+          g.addColorStop(0, 'rgba(0,0,0,' + a + ')');
+          g.addColorStop(1, 'rgba(0,0,0,0)');
+          x.fillStyle = g; x.beginPath(); x.arc(cx + ox, cy + oy, r, 0, Math.PI * 2); x.fill();
+        }
+      }
+      cloudTex = new THREE.CanvasTexture(c);
+      cloudTex.wrapS = cloudTex.wrapT = THREE.RepeatWrapping;
+      cloudTex.repeat.set(2.5, 2.5);
+      cloudMesh = new THREE.Mesh(
+        new THREE.PlaneGeometry(900, 900),
+        new THREE.MeshBasicMaterial({ map: cloudTex, transparent: true, depthWrite: false, fog: false, toneMapped: false })
+      );
+      cloudMesh.rotation.x = -Math.PI / 2;
+      cloudMesh.position.y = 26;
+      cloudMesh.renderOrder = -1;
+      scene.add(cloudMesh);
+    });
+
+    /* ---------- soft blob shadows: ONE instanced draw call for every unit and building ---------- */
+    const SH_MAX = 1500;
+    let shMesh = null;
+    const _m4 = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0);
+    safe('blob shadows', () => {
+      const c = makeCanvas(128, 128), x = c.getContext('2d');
+      const g = x.createRadialGradient(64, 64, 0, 64, 64, 64);
+      g.addColorStop(0.00, 'rgba(0,0,0,0.50)');
+      g.addColorStop(0.55, 'rgba(0,0,0,0.30)');
+      g.addColorStop(0.80, 'rgba(0,0,0,0.10)');
+      g.addColorStop(1.00, 'rgba(0,0,0,0)');
+      x.fillStyle = g; x.fillRect(0, 0, 128, 128);
+      const geoS = new THREE.PlaneGeometry(1, 1);
+      geoS.rotateX(-Math.PI / 2);
+      const matS = new THREE.MeshBasicMaterial({
+        map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, fog: false, toneMapped: false,
+        polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1
+      });
+      shMesh = new THREE.InstancedMesh(geoS, matS, SH_MAX);
+      shMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      shMesh.frustumCulled = false;
+      shMesh.renderOrder = -2;
+      shMesh.count = 0;
+      scene.add(shMesh);
+    });
+    let shN = 0;
+    function putShadow(x, y, z, lenX, widZ) {
+      if (shN >= SH_MAX) return;
+      _p.set(x, y, z);
+      _q.setFromAxisAngle(_up, shadowAng);
+      _s.set(lenX, 1, widZ);
+      _m4.compose(_p, _q, _s);
+      shMesh.setMatrixAt(shN++, _m4);
+    }
+    function updateShadows() {
+      if (!shMesh) return;
+      shN = 0;
+      for (let i = 0; i < buildings.length; i++) {
+        const b = buildings[i];
+        if (!b.alive || !b.root.visible || b.type === 'wire') continue;
+        const r = b.radius * (b.constructing ? 0.75 : 1);
+        putShadow(b.x, 0.05, b.z, r * 2.6, r * 2.6);
+        putShadow(b.x + shadowDir.x * r * 0.5, 0.055, b.z + shadowDir.y * r * 0.5, r * 3.4, r * 2.4);
+      }
+      for (let i = 0; i < units.length; i++) {
+        const u = units[i];
+        if (!u.alive || !u.root.visible) continue;
+        const h = u.curHeight > 0 ? u.curHeight : 0;
+        const r = u.radius;
+        if (h > 1.5) {
+          const k = 1 + h * 0.02;
+          putShadow(u.x + shadowDir.x * h * 0.85, 0.06, u.z + shadowDir.y * h * 0.85, r * 2.4 * k, r * 2.0 * k);
+        } else {
+          const f = isInfantryUnit(u.type) ? 0.62 : 1;
+          putShadow(u.x + shadowDir.x * r * 0.3, 0.06, u.z + shadowDir.y * r * 0.3, r * 2.9 * f, r * 2.2 * f);
+        }
+      }
+      shMesh.count = shN;
+      shMesh.instanceMatrix.needsUpdate = true;
+    }
+
+    /* ---------- additive ground glow when something explodes (fake light bloom) ---------- */
+    const flashes = [];
+    safe('flash glow', () => {
+      const c = makeCanvas(128, 128), x = c.getContext('2d');
+      const g = x.createRadialGradient(64, 64, 0, 64, 64, 64);
+      g.addColorStop(0.0, 'rgba(255,230,170,1)');
+      g.addColorStop(0.3, 'rgba(255,150,50,0.65)');
+      g.addColorStop(1.0, 'rgba(255,90,20,0)');
+      x.fillStyle = g; x.fillRect(0, 0, 128, 128);
+      const tex = new THREE.CanvasTexture(c);
+      const geoF = new THREE.PlaneGeometry(1, 1);
+      geoF.rotateX(-Math.PI / 2);
+      for (let i = 0; i < 14; i++) {
+        const m = new THREE.Mesh(geoF, new THREE.MeshBasicMaterial({
+          map: tex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, toneMapped: false
+        }));
+        m.visible = false; m.renderOrder = 3;
+        scene.add(m);
+        flashes.push({ mesh: m, active: false, t: 0, dur: 0.5, size: 8 });
+      }
+    });
+    function spawnFlash(x, z, scale) {
+      if (tier < 1) return;
+      const f = flashes.find(item => !item.active);
+      if (!f) return;
+      f.active = true; f.t = 0; f.dur = 0.35 + Math.min(0.5, scale * 0.2); f.size = 7 + scale * 9;
+      f.mesh.position.set(x, 0.09, z);
+      f.mesh.scale.set(f.size, 1, f.size);
+      f.mesh.material.opacity = 0.9;
+      f.mesh.visible = true;
+    }
+    function updateFlashes(dt) {
+      for (const e of explosions) {
+        if (e.active) { if (!e._vfx) { e._vfx = true; spawnFlash(e.mesh.position.x, e.mesh.position.z, e.scale); } }
+        else e._vfx = false;
+      }
+      for (const f of flashes) {
+        if (!f.active) continue;
+        f.t += dt;
+        const p = f.t / f.dur;
+        if (p >= 1) { f.active = false; f.mesh.visible = false; continue; }
+        const s = f.size * (0.7 + 0.5 * p);
+        f.mesh.scale.set(s, 1, s);
+        f.mesh.material.opacity = 0.9 * (1 - p) * (1 - p);
+      }
+      // fire puffs glow additively, smoke stays normal
+      for (const pt of particles) {
+        if (!pt.active) continue;
+        const m = pt.mesh.material;
+        const want = (m.map === smokeTextures.fire) ? THREE.AdditiveBlending : THREE.NormalBlending;
+        if (m.blending !== want) m.blending = want;
+      }
+    }
+
+    /* ---------- scattered rocks + swaying dry grass (instanced, hidden under buildings) ---------- */
+    const windU = { value: 0 };
+    let rocks = null, grass = null;
+    const rockData = [], grassData = [];
+    const rockHidden = [], grassHidden = [];
+    let propsDirty = true;
+    function scatter(n, clusters, spread, R, out) {
+      const lim = HALF_MAP - 6, centers = [];
+      for (let k = 0; k < clusters; k++) centers.push([(R() - 0.5) * 2 * lim, (R() - 0.5) * 2 * lim]);
+      for (let i = 0; i < n; i++) {
+        let px, pz;
+        if (R() < 0.3) { px = (R() - 0.5) * 2 * lim; pz = (R() - 0.5) * 2 * lim; }
+        else {
+          const c = centers[(R() * clusters) | 0], a = R() * Math.PI * 2, d = spread * Math.sqrt(R());
+          px = Math.max(-lim, Math.min(lim, c[0] + Math.cos(a) * d));
+          pz = Math.max(-lim, Math.min(lim, c[1] + Math.sin(a) * d));
+        }
+        out.push({ x: px, z: pz });
+      }
+    }
+    safe('rocks', () => {
+      const R = rng(4242), N = 900;
+      scatter(N, 60, 14, R, rockData);
+      const rm = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95, metalness: 0.0, flatShading: true, envMapIntensity: 0.5 });
+      rocks = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 0), rm, N);
+      const col = new THREE.Color();
+      for (let i = 0; i < N; i++) {
+        const d = rockData[i], s = 0.22 + R() * R() * 0.8;
+        d.sx = s * (0.8 + R() * 0.6); d.sy = s * (0.45 + R() * 0.5); d.sz = s * (0.8 + R() * 0.6);
+        d.rx = (R() - 0.5) * 0.5; d.ry = R() * Math.PI * 2; d.rz = (R() - 0.5) * 0.5;
+        col.setHSL(0.07 + R() * 0.05, 0.10 + R() * 0.10, 0.30 + R() * 0.22);
+        rocks.setColorAt(i, col);
+        rockHidden.push(0);
+      }
+      rocks.frustumCulled = false;
+      scene.add(rocks);
+    });
+    safe('grass', () => {
+      const R = rng(9917), N = 1200;
+      scatter(N, 70, 16, R, grassData);
+      // alpha texture: light-grey blades, tinted per instance
+      const c = makeCanvas(64, 64), x = c.getContext('2d');
+      for (let i = 0; i < 9; i++) {
+        const bx = 6 + i * 6.2 + (R() - 0.5) * 3, h = 34 + R() * 26, lean = (R() - 0.5) * 12;
+        const g = x.createLinearGradient(0, 64, 0, 64 - h);
+        g.addColorStop(0, 'rgb(120,120,120)'); g.addColorStop(1, 'rgb(255,255,255)');
+        x.fillStyle = g;
+        x.beginPath(); x.moveTo(bx - 2.4, 64); x.lineTo(bx + lean, 64 - h); x.lineTo(bx + 2.4, 64); x.closePath(); x.fill();
+      }
+      const tex = new THREE.CanvasTexture(c);
+      const gg = new THREE.BufferGeometry();
+      gg.setAttribute('position', new THREE.Float32BufferAttribute([
+        -0.55, 0, 0, 0.55, 0, 0, 0.55, 0.6, 0, -0.55, 0.6, 0,
+        0, 0, -0.55, 0, 0, 0.55, 0, 0.6, 0.55, 0, 0.6, -0.55], 3));
+      gg.setAttribute('normal', new THREE.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], 3));
+      gg.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1, 0, 0, 1, 0, 1, 1, 0, 1], 2));
+      gg.setIndex([0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7]);
+      const gm = new THREE.MeshLambertMaterial({ map: tex, alphaTest: 0.5, side: THREE.DoubleSide });
+      gm.onBeforeCompile = (shader) => {
+        shader.uniforms.uTime = windU;
+        shader.vertexShader = 'uniform float uTime;\n' + shader.vertexShader.replace('#include <begin_vertex>', [
+          '#include <begin_vertex>',
+          '#ifdef USE_INSTANCING',
+          '  float vfxPh = instanceMatrix[3].x * 0.35 + instanceMatrix[3].z * 0.27;',
+          '#else',
+          '  float vfxPh = 0.0;',
+          '#endif',
+          'float vfxSw = sin(uTime * 2.1 + vfxPh) * 0.16 * max(0.0, transformed.y);',
+          'transformed.x += vfxSw;',
+          'transformed.z += vfxSw * 0.6;'
+        ].join('\n'));
+      };
+      grass = new THREE.InstancedMesh(gg, gm, N);
+      const col = new THREE.Color();
+      for (let i = 0; i < N; i++) {
+        const d = grassData[i], s = 0.8 + R() * 0.9;
+        d.sx = s; d.sy = s * (0.8 + R() * 0.5); d.sz = s; d.ry = R() * Math.PI * 2;
+        col.setHSL(0.14 + R() * 0.09, 0.32 + R() * 0.2, 0.30 + R() * 0.18);
+        grass.setColorAt(i, col);
+        grassHidden.push(0);
+      }
+      grass.frustumCulled = false;
+      scene.add(grass);
+    });
+    const _e = new THREE.Euler();
+    function rebuildProps() {
+      propsDirty = false;
+      if (rocks) {
+        for (let i = 0; i < rockData.length; i++) {
+          const d = rockData[i];
+          if (rockHidden[i]) _s.set(0, 0, 0); else _s.set(d.sx, d.sy, d.sz);
+          _p.set(d.x, d.sy * 0.35, d.z);
+          _q.setFromEuler(_e.set(d.rx, d.ry, d.rz));
+          _m4.compose(_p, _q, _s);
+          rocks.setMatrixAt(i, _m4);
+        }
+        rocks.instanceMatrix.needsUpdate = true;
+        if (rocks.instanceColor) rocks.instanceColor.needsUpdate = true;
+      }
+      if (grass) {
+        for (let i = 0; i < grassData.length; i++) {
+          const d = grassData[i];
+          if (grassHidden[i]) _s.set(0, 0, 0); else _s.set(d.sx, d.sy, d.sz);
+          _p.set(d.x, 0, d.z);
+          _q.setFromAxisAngle(_up, d.ry);
+          _m4.compose(_p, _q, _s);
+          grass.setMatrixAt(i, _m4);
+        }
+        grass.instanceMatrix.needsUpdate = true;
+        if (grass.instanceColor) grass.instanceColor.needsUpdate = true;
+      }
+    }
+    function cullProps(cx, cz, r) {
+      const r2 = r * r;
+      for (let i = 0; i < rockData.length; i++) {
+        const dx = rockData[i].x - cx, dz = rockData[i].z - cz;
+        if (dx * dx + dz * dz < r2 && !rockHidden[i]) { rockHidden[i] = 1; propsDirty = true; }
+      }
+      for (let i = 0; i < grassData.length; i++) {
+        const dx = grassData[i].x - cx, dz = grassData[i].z - cz;
+        if (dx * dx + dz * dz < r2 && !grassHidden[i]) { grassHidden[i] = 1; propsDirty = true; }
+      }
+    }
+    let lastB = 0, lastN = 0;
+    function syncProps() {
+      if (!rocks && !grass) return;
+      if (buildings.length < lastB || supplyNodes.length < lastN) {
+        rockHidden.fill(0); grassHidden.fill(0); lastB = 0; lastN = 0; propsDirty = true;
+      }
+      for (; lastB < buildings.length; lastB++) { const b = buildings[lastB]; cullProps(b.x, b.z, (b.radius || 4) + 2.8); }
+      for (; lastN < supplyNodes.length; lastN++) { const s = supplyNodes[lastN]; cullProps(s.x, s.z, (s.radius || 5) + 2.5); }
+      if (propsDirty) rebuildProps();
+    }
+
+    /* ---------- screen vignette (pure CSS, zero GPU cost in the scene) + quality button ---------- */
+    const styleEl = document.createElement('style');
+    styleEl.textContent = '#vfx-vignette{position:fixed;inset:0;pointer-events:none;z-index:12;' +
+      'background:radial-gradient(ellipse at 50% 46%,rgba(0,0,0,0) 56%,rgba(14,8,3,.42) 100%);}' +
+      '#btn-gfx{font-size:11px;min-width:40px;}';
+    document.head.appendChild(styleEl);
+    const vignette = document.createElement('div');
+    vignette.id = 'vfx-vignette';
+    document.body.appendChild(vignette);
+
+    const btn = document.createElement('button');
+    btn.className = 'modern-btn';
+    btn.id = 'btn-gfx';
+    btn.title = 'Graphics: Auto / High / Medium / Low';
+    const fsBtn = document.getElementById('btn-fs');
+    if (fsBtn && fsBtn.parentNode) {
+      btn.style.backgroundImage = fsBtn.style.backgroundImage;
+      btn.style.backgroundSize = fsBtn.style.backgroundSize;
+      btn.style.backgroundRepeat = fsBtn.style.backgroundRepeat;
+      fsBtn.parentNode.insertBefore(btn, fsBtn.nextSibling);
+    }
+    const TIER_NAME = ['L', 'M', 'H'];
+    function updateLabel() { btn.textContent = '🎨 ' + (mode === 'auto' ? 'A·' : '') + TIER_NAME[tier]; }
+    btn.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      const order = ['auto', '2', '1', '0'];
+      mode = order[(order.indexOf(mode) + 1) % order.length];
+      try { localStorage.setItem(KEY, mode); } catch (e) {}
+      warm = 0; lowWindows = 0; acc = 0; frames = 0;
+      setTier(mode === 'auto' ? (weakDevice ? 1 : 2) : parseInt(mode, 10));
+    });
+
+    function applyTier() {
+      const useEnv = tier >= 2 && !!envTex;
+      scene.environment = useEnv ? envTex : null;
+      const p = useEnv ? presets.env : presets.flat;
+      if (ambient) ambient.intensity = p.amb;
+      hemi.intensity = p.hemi; dirLight.intensity = p.sun; backLight.intensity = p.rim;
+      if (macroMesh) macroMesh.visible = tier >= 1;
+      if (cloudMesh) cloudMesh.visible = tier >= 1;
+      if (rocks) rocks.visible = tier >= 1;
+      if (grass) grass.visible = tier >= 2;
+      vignette.style.display = tier >= 1 ? 'block' : 'none';
+      const pr = Math.min(window.devicePixelRatio || 1, tier >= 1 ? 1.5 : 1);
+      if (renderer.getPixelRatio() !== pr) renderer.setPixelRatio(pr);
+      api.tier = tier;
+      updateLabel();
+    }
+    function setTier(t) { tier = Math.max(0, Math.min(2, t)); applyTier(); }
+
+    /* ---------- auto quality governor: only ever steps DOWN, so smoothness always wins ---------- */
+    let warm = 0, acc = 0, frames = 0, lowWindows = 0, bestFps = 0;
+    function governor(frameDt) {
+      if (mode !== 'auto' || !state.gameStarted) return;
+      warm += frameDt;
+      if (warm < 4) return;
+      acc += frameDt; frames++;
+      if (acc < 2) return;
+      const fps = frames / acc;
+      acc = 0; frames = 0;
+      if (fps > bestFps) bestFps = fps;
+      const floor = Math.min(38, bestFps * 0.8);
+      if (fps < floor) {
+        if (++lowWindows >= 2 && tier > 0) { setTier(tier - 1); lowWindows = 0; warm = 2.5; bestFps = 0; }
+      } else lowWindows = 0;
+    }
+
+    /* ---------- per-frame hook (called right before renderer.render) ---------- */
+    let tPrev = performance.now(), tAccum = 0;
+    api.beforeRender = function () {
+      const t = performance.now();
+      const frameDt = Math.min(0.25, (t - tPrev) / 1000);
+      tPrev = t; tAccum += frameDt;
+      windU.value = tAccum;
+      if (cloudTex && cloudMesh && cloudMesh.visible) {
+        cloudTex.offset.x = (cloudTex.offset.x + frameDt * 0.0045) % 1;
+        cloudTex.offset.y = (cloudTex.offset.y + frameDt * 0.0018) % 1;
+      }
+      syncProps();
+      updateShadows();
+      updateFlashes(frameDt);
+      governor(frameDt);
+    };
+    api.setTier = setTier;
+    api.exposure = (v) => { renderer.toneMappingExposure = v; };
+    try { window.ZH_VFX = api; } catch (e) {}
+
+    applyTier();
+    return api;
+  }
 
   applyLanguage();
   syncCoalitionUI();
