@@ -642,7 +642,7 @@
     <h2 id="profile-title">PLAYER PROFILE</h2>
     <label for="profile-name">Player name</label>
     <input id="profile-name" maxlength="18" autocomplete="nickname" placeholder="Enter your player name">
-    <div id="profile-hint">Your name is saved on this device and used in online rooms.</div>
+    <div id="profile-hint">Your name is saved to your Firebase player profile and used in online rooms.</div>
     <button id="profile-save" type="button">SAVE PROFILE</button>
     <button id="profile-close" type="button">CLOSE</button>
   </div>
@@ -702,7 +702,20 @@
   if($('profile-name')) $('profile-name').value=initial;
   $('profile-open')?.addEventListener('click',()=>{ $('profile-name').value=readName(); $('profile-panel').style.display='flex'; });
   $('profile-close')?.addEventListener('click',()=>{ $('profile-panel').style.display='none'; });
-  $('profile-save')?.addEventListener('click',()=>{ writeName($('profile-name').value); $('profile-panel').style.display='none'; });
+  $('profile-save')?.addEventListener('click',async()=>{
+    const name=writeName($('profile-name').value);
+    const hint=$('profile-hint');
+    if(hint) hint.textContent='Saving profile to Firebase…';
+    try {
+      if(typeof window.shaheenSaveProfile==='function') await window.shaheenSaveProfile(name);
+      else throw new Error('Firebase is not ready yet. Please try again.');
+      if(hint) hint.textContent='Profile saved to your online account.';
+    } catch(err) {
+      if(hint) hint.textContent='Could not save online: '+(err.message||err);
+      return;
+    }
+    $('profile-panel').style.display='none';
+  });
   $('profile-name')?.addEventListener('keydown',e=>{ if(e.key==='Enter') $('profile-save').click(); });
   $('profile-panel')?.addEventListener('click',e=>{ if(e.target===$('profile-panel')) $('profile-panel').style.display='none'; });
   window.shaheenGetPlayerName=readName;
@@ -1020,7 +1033,7 @@ window.addEventListener('DOMContentLoaded', () => {
     document.documentElement.lang = pack.lang;
     document.getElementById('btn-lang-switch').textContent = pack.langBtn;
     document.getElementById('btn-start-game').textContent = pack.startBtn;
-    const profileLabels={en:['PLAYER PROFILE','Player name','Your name is saved on this device and used in online rooms.','SAVE PROFILE','CLOSE'],ar:['صفحة الشخصية','اسم اللاعب','يتم حفظ اسمك على هذا الجهاز واستخدامه في الغرف.','حفظ الشخصية','إغلاق'],tr:['OYUNCU PROFİLİ','Oyuncu adı','Adınız bu cihazda kaydedilir ve çevrimiçi odalarda kullanılır.','PROFİLİ KAYDET','KAPAT']}[LANG_ORDER[langIdx]];
+    const profileLabels={en:['PLAYER PROFILE','Player name','Your name is saved on this device and used in online rooms.','SAVE PROFILE','CLOSE'],ar:['صفحة الشخصية','اسم اللاعب','يتم حفظ اسمك في حسابك واستخدامه في الغرف.','حفظ الشخصية','إغلاق'],tr:['OYUNCU PROFİLİ','Oyuncu adı','Adınız Firebase hesabınıza kaydedilir ve çevrimiçi odalarda kullanılır.','PROFİLİ KAYDET','KAPAT']}[LANG_ORDER[langIdx]];
     if(profileLabels){document.getElementById('profile-title').textContent=profileLabels[0];document.querySelector('#profile-card label').textContent=profileLabels[1];document.getElementById('profile-hint').textContent=profileLabels[2];document.getElementById('profile-save').textContent=profileLabels[3];document.getElementById('profile-close').textContent=profileLabels[4];document.getElementById('profile-open').textContent=profileLabels[0];}
     document.getElementById('btn-guard-area').textContent = pack.guardBtn;
     document.getElementById('btn-guard-area').title = pack.guardTitle;
@@ -3493,7 +3506,26 @@ window.addEventListener('DOMContentLoaded', () => {
     if (window.firebase) {
       netDb = firebase.database();
       netAuthReady = firebase.auth().signInAnonymously().then(cred => { netUid=cred.user.uid; return cred.user; });
-      netAuthReady.then(()=>netStatus('Connected. Create a room or join an open room.')).catch(e=>netStatus('Firebase sign-in failed: '+e.message,true));
+      window.shaheenSaveProfile = async function(displayName) {
+        const user = await netAuthReady;
+        const clean = String(displayName||'').trim().replace(/\s+/g,' ').slice(0,18);
+        if (!clean) throw new Error('Enter a player name first.');
+        await netDb.ref('players/'+user.uid+'/profile').update({displayName:clean,updatedAt:firebase.database.ServerValue.TIMESTAMP});
+        const mpName=document.getElementById('mp-name'); if(mpName) mpName.value=clean;
+        return clean;
+      };
+      netAuthReady.then(async user=>{
+        try {
+          const profileSnap=await netDb.ref('players/'+user.uid+'/profile/displayName').once('value');
+          const saved=profileSnap.val();
+          if(saved && typeof saved==='string') {
+            try { localStorage.setItem('shaheen_player_name',saved); } catch(e) {}
+            const pn=document.getElementById('profile-name'); if(pn) pn.value=saved;
+            const mn=document.getElementById('mp-name'); if(mn) mn.value=saved;
+          }
+        } catch(e) { console.warn('Profile load failed:',e); }
+        netStatus('Connected. Create a room or join an open room.');
+      }).catch(e=>netStatus('Firebase sign-in failed: '+e.message,true));
     } else netStatus('Firebase SDK could not load. Check internet connection.',true);
   } catch(e) { netStatus('Firebase error: '+e.message,true); }
 
@@ -3513,8 +3545,15 @@ window.addEventListener('DOMContentLoaded', () => {
       for (const d of snap.buildings) {
         seen.add(d._netId);
         let b = netEntityMap.get(d._netId);
+        if (b && buildings.includes(b) && (b.type !== d.type || b.team !== d.team)) {
+          if (b.root) scene.remove(b.root);
+          const oldIndex=buildings.indexOf(b); if(oldIndex>=0) buildings.splice(oldIndex,1);
+          netEntityMap.delete(d._netId); b=null;
+        }
         if (!b || !buildings.includes(b)) {
-          b = createBuilding(d.type,d.team,d.x,d.z,!!d.constructing,d.rotY||0); const generatedId=b._netId; if(generatedId!==d._netId) netEntityMap.delete(generatedId); b._netId=d._netId; netEntityMap.set(d._netId,b);
+          b = createBuilding(d.type,d.team,d.x,d.z,!!d.constructing,d.rotY||0);
+          const generatedId=b._netId; if(generatedId!==d._netId) netEntityMap.delete(generatedId);
+          b._netId=d._netId; netEntityMap.set(d._netId,b);
         }
         Object.assign(b,{x:d.x,z:d.z,hp:d.hp,maxHp:d.maxHp,alive:d.alive,constructing:d.constructing,buildProgress:d.buildProgress,buildDuration:d.buildDuration,queue:d.queue||[],rallyX:d.rallyX,rallyZ:d.rallyZ});
         b.root.position.set(d.x,0,d.z); b.root.visible=!!d.alive; b.root.rotation.y=d.rotY||0;
@@ -3527,7 +3566,20 @@ window.addEventListener('DOMContentLoaded', () => {
       for (const d of snap.units) {
         seen.add(d._netId);
         let u=netEntityMap.get(d._netId);
-        if (!u || !units.includes(u)) { u=createUnit(d.type,d.team,d.x,d.z); const generatedId=u._netId; if(generatedId!==d._netId) netEntityMap.delete(generatedId); u._netId=d._netId; netEntityMap.set(d._netId,u); }
+        // A network ID must never be allowed to retain a stale local model type/team.
+        if (u && units.includes(u) && (u.type !== d.type || u.team !== d.team)) {
+          if (u.root) scene.remove(u.root);
+          const oldIndex=units.indexOf(u); if(oldIndex>=0) units.splice(oldIndex,1);
+          netEntityMap.delete(d._netId);
+          u=null;
+        }
+        if (!u || !units.includes(u)) {
+          u=createUnit(d.type,d.team,d.x,d.z);
+          const generatedId=u._netId;
+          if(generatedId!==d._netId) netEntityMap.delete(generatedId);
+          u._netId=d._netId;
+          netEntityMap.set(d._netId,u);
+        }
         Object.assign(u,{x:d.x,z:d.z,hp:d.hp,maxHp:d.maxHp,alive:d.alive,destX:d.destX,destZ:d.destZ,hasMove:d.hasMove,curHeight:d.curHeight,airState:d.airState,ammo:d.ammo,guardX:d.guardX,guardZ:d.guardZ,shotsInClip:d.shotsInClip});
         u.root.position.set(d.x,d.curHeight||0,d.z); u.root.rotation.y=d.rotation||0; u.root.visible=!!d.alive;
         if (u.ring) u.ring.visible=false;
