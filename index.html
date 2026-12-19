@@ -769,6 +769,24 @@
   #unit-hp-bar, #unit-hp-fill, .unit-hp-bar, .unit-hp-fill { display: none !important; }
   #unit-info-header .selected-unit-chip, #unit-info-header .render-3d-mini,
   #unit-badge-wrap .selected-unit-chip { display: none !important; }
+
+  /* Lightweight faction selection screen: faction data is loaded on demand. */
+  #faction-picker { position:fixed; inset:0; z-index:110; display:none; align-items:center; justify-content:center; padding:18px; background:rgba(5,8,10,.88); backdrop-filter:blur(5px); }
+  #faction-card { width:min(420px,94vw); padding:20px; border:1px solid rgba(217,155,86,.7); border-radius:15px; background:linear-gradient(145deg,#26302b,#111916); box-shadow:0 18px 55px #000b; text-align:center; }
+  #faction-card h2 { color:#f5c879; font-size:20px; margin-bottom:6px; }
+  #faction-card p { color:#c7d0c8; font-size:12px; margin-bottom:16px; }
+  #faction-list { display:grid; grid-template-columns:1fr; gap:10px; margin:12px 0 16px; }
+  .faction-option { display:flex; align-items:center; gap:13px; width:100%; padding:11px; border:1px solid #637267; border-radius:10px; background:#17221d; color:#fff; text-align:left; cursor:pointer; }
+  .faction-option.selected { border:2px solid #e5b85d; background:#253b2c; box-shadow:0 0 15px #d9a44144; }
+  .faction-flag { width:76px; height:48px; flex:0 0 76px; border:1px solid #ffffff55; border-radius:4px; overflow:hidden; background:#222; }
+  .faction-flag svg { display:block; width:100%; height:100%; }
+  .faction-name { font-weight:900; font-size:16px; }
+  .faction-sub { color:#a9b8aa; font-size:11px; margin-top:3px; }
+  #faction-actions { display:flex; gap:9px; }
+  #faction-actions button { flex:1; min-height:40px; border-radius:8px; border:1px solid #a77b3c; background:#342719; color:#fff; font-weight:800; cursor:pointer; }
+  #faction-confirm { background:linear-gradient(90deg,#247a3c,#15552b)!important; border-color:#71bd79!important; }
+  #faction-status { min-height:16px; color:#f5c879; font-size:11px; margin-top:8px; }
+
 </style>
 </head>
 <body>
@@ -784,6 +802,18 @@
     <button id="btn-start-game">START GAME</button>
     <button id="mp-open">ONLINE MULTIPLAYER</button>
     <button id="profile-open" type="button">PLAYER PROFILE</button>
+  </div>
+</div>
+<div id="faction-picker" role="dialog" aria-modal="true" aria-labelledby="faction-title">
+  <div id="faction-card">
+    <h2 id="faction-title">CHOOSE YOUR FACTION</h2>
+    <p>Select a country before entering the battlefield.</p>
+    <div id="faction-list"></div>
+    <div id="faction-actions">
+      <button type="button" id="faction-back">BACK</button>
+      <button type="button" id="faction-confirm">START BATTLE</button>
+    </div>
+    <div id="faction-status" aria-live="polite"></div>
   </div>
 </div>
 <div id="profile-panel" role="dialog" aria-modal="true" aria-labelledby="profile-title">
@@ -1710,6 +1740,7 @@ window.addEventListener('DOMContentLoaded', () => {
 
   const state = {
     gameStarted: false,
+    playerFaction: null,
     cash: 5000,
     powerGen: 0,
     powerUse: 0,
@@ -4142,14 +4173,76 @@ window.addEventListener('DOMContentLoaded', () => {
     window.location.reload();
   };
 
-  document.getElementById('btn-start-game').onclick = () => {
-    stateAudioGameStarted = true;
-    playMusic(gameMusic);
-    goFullscreen();
-    state.gameStarted = true;
-    document.body.classList.add('match-active');
-    document.getElementById('start-screen').style.display = 'none';
-    initRealMatchWorld();
+  // Load the chosen faction file only when the offline-vs-bot flow is opened.
+  let factionFileLoading = null;
+  let selectedFactionId = 'syria';
+  function loadFactionFile(id) {
+    if (window.GAME_FACTIONS && window.GAME_FACTIONS[id]) return Promise.resolve(window.GAME_FACTIONS[id]);
+    if (factionFileLoading) return factionFileLoading;
+    factionFileLoading = new Promise((resolve, reject) => {
+      const script = document.createElement('script');
+      script.src = './factions/' + encodeURIComponent(id) + '.js';
+      script.onload = () => {
+        const faction = window.GAME_FACTIONS && window.GAME_FACTIONS[id];
+        if (faction) resolve(faction); else reject(new Error('Faction data was not found.'));
+      };
+      script.onerror = () => reject(new Error('Could not load ./factions/' + id + '.js'));
+      document.head.appendChild(script);
+    }).finally(() => { factionFileLoading = null; });
+    return factionFileLoading;
+  }
+  function renderFactionChoice(faction) {
+    const list = document.getElementById('faction-list');
+    list.innerHTML = '';
+    const option = document.createElement('button');
+    option.type = 'button';
+    option.className = 'faction-option selected';
+    option.setAttribute('aria-pressed','true');
+    const flag = document.createElement('span');
+    flag.className = 'faction-flag';
+    flag.innerHTML = faction.flagSvg;
+    const info = document.createElement('span');
+    const name = document.createElement('span'); name.className = 'faction-name'; name.textContent = faction.name;
+    const sub = document.createElement('div'); sub.className = 'faction-sub'; sub.textContent = 'Independent faction file · ' + faction.id;
+    info.append(name, sub); option.append(flag, info);
+    option.onclick = () => { selectedFactionId = faction.id; option.classList.add('selected'); };
+    list.appendChild(option);
+  }
+  document.getElementById('btn-start-game').onclick = async () => {
+    const picker = document.getElementById('faction-picker');
+    const status = document.getElementById('faction-status');
+    picker.style.display = 'flex';
+    status.textContent = 'Loading faction…';
+    document.getElementById('faction-confirm').disabled = true;
+    try {
+      const faction = await loadFactionFile('syria');
+      selectedFactionId = faction.id;
+      renderFactionChoice(faction);
+      status.textContent = 'Faction ready.';
+      document.getElementById('faction-confirm').disabled = false;
+    } catch (error) {
+      status.textContent = 'Faction loading failed: ' + error.message;
+    }
+  };
+  document.getElementById('faction-back').onclick = () => {
+    document.getElementById('faction-picker').style.display = 'none';
+  };
+  document.getElementById('faction-confirm').onclick = async () => {
+    const status = document.getElementById('faction-status');
+    try {
+      const faction = await loadFactionFile(selectedFactionId);
+      state.playerFaction = faction;
+      stateAudioGameStarted = true;
+      playMusic(gameMusic);
+      goFullscreen();
+      state.gameStarted = true;
+      document.getElementById('faction-picker').style.display = 'none';
+      document.body.classList.add('match-active');
+      document.getElementById('start-screen').style.display = 'none';
+      initRealMatchWorld();
+    } catch (error) {
+      status.textContent = 'Cannot start: ' + error.message;
+    }
   };
 
   const coalitionMenu = document.getElementById('coalition-menu');
