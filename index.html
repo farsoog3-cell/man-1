@@ -1737,9 +1737,7 @@ window.addEventListener('DOMContentLoaded', () => {
     const cloth = new THREE.Mesh(clothGeo, clothMaterial);
     cloth.position.set(0.06, poleHeight - clothHeight * 0.53, 0);
     flagGroup.add(pole, cloth);
-    // Keep the pole-side of the cloth almost fixed and use a restrained,
-    // slow wind so the national emblem remains readable while the flag moves.
-    return { flagGroup, cloth, phase: Math.random() * Math.PI * 2, waveStrength: standalone ? 0.24 : 0.055, windPhase: Math.random() * 6.28, clothWidth };
+    return { flagGroup, cloth, phase: Math.random() * Math.PI * 2, waveStrength: standalone ? 0.72 : 0.14, windPhase: Math.random() * 6.28 };
   }
 
   const flutteringFlags = [];
@@ -3537,7 +3535,7 @@ window.addEventListener('DOMContentLoaded', () => {
     const m = new THREE.Mesh(geo.proj, mat.proj); m.visible = false; scene.add(m);
     projectiles.push({
       mesh: m, active: false, x: 0, y: 2, z: 0, vx: 0, vy: 0, vz: 0,
-      life: 0, team: 'player', dmg: 20, kind: 'shell', targetUnit: null, targetEntity: null, smokeTimer: 0, curveSign: 1, visualGroup: null
+      life: 0, team: 'player', dmg: 20, kind: 'shell', targetUnit: null, smokeTimer: 0, curveSign: 1, visualGroup: null
     });
   }
 
@@ -3630,10 +3628,10 @@ window.addEventListener('DOMContentLoaded', () => {
     return group;
   }
 
-  function fireProj(x, y, z, tx, ty, tz, team, dmg, kind = 'shell', targetUnit = null, soundKey = null, targetBuilding = null) {
+  function fireProj(x, y, z, tx, ty, tz, team, dmg, kind = 'shell', targetUnit = null, soundKey = null) {
     const p = projectiles.find(item => !item.active);
     if (!p) return;
-    p.active = true; p.team = team; p.dmg = dmg; p.kind = kind; p.targetUnit = targetUnit; p.targetEntity = targetUnit || targetBuilding || null; p.smokeTimer = 0;
+    p.active = true; p.team = team; p.dmg = dmg; p.kind = kind; p.targetUnit = targetUnit; p.smokeTimer = 0;
     if (window.playArmySound) window.playArmySound(soundKey || ({ bullet: 'rifle', rocket: 'rocket', aa: 'aa', drone: 'drone', mortar_shell: 'mortar', shell: 'tank' }[kind] || 'ui'), kind === 'bullet' ? 0.28 : 0.58);
     p.curveSign = Math.random() < 0.5 ? -1 : 1;
     p.x = x; p.y = y; p.z = z;
@@ -5359,9 +5357,8 @@ window.addEventListener('DOMContentLoaded', () => {
 
       if (!builtSomething && state.enemyHasPower) {
         // Faction-specific defensive doctrine:
-        // Egypt may build cannon, anti-air and wire, but never watchtowers.
-        // Syria may build watchtowers only; the other defensive structures
-        // are hidden/blocked by its faction definition.
+        // Egypt: cannon, anti-air and wire only (no watchtower).
+        // Syria: watchtower only. Keep each faction's other unit abilities intact.
         const defensivePlan = [
           { type: 'cannon', cap: 5 },
           { type: 'aa', cap: 4 },
@@ -5456,14 +5453,9 @@ window.addEventListener('DOMContentLoaded', () => {
       u.type !== 'dozer' && u.type !== 'harvester' && !u.enteringTransport && u.airState !== 'crashing');
     const enemyBase = buildings.find(b => b.alive && b.team === 'enemy' && b.type === 'command') ||
       buildings.find(b => b.alive && b.team === 'enemy');
-    const isUsableAttackTarget = t => t && t.alive && t.team === 'player' &&
-      Number.isFinite(t.x) && Number.isFinite(t.z) &&
-      Math.abs(t.x) <= HALF_MAP - 5 && Math.abs(t.z) <= HALF_MAP - 5 &&
-      (t.kind !== 'building' || !t.constructing) &&
-      (t.kind !== 'unit' || (!t.enteringTransport && t.airState !== 'crashing'));
     const targets = [
-      ...buildings.filter(isUsableAttackTarget),
-      ...units.filter(isUsableAttackTarget)
+      ...buildings.filter(b => b.alive && b.team === 'player' && !b.constructing),
+      ...units.filter(u => u.alive && u.team === 'player' && !u.enteringTransport && u.airState !== 'crashing')
     ];
     if (targets.length && combatUnits.length) {
       const targetValue = t => {
@@ -5484,7 +5476,7 @@ window.addEventListener('DOMContentLoaded', () => {
       });
       combatUnits.forEach((u, idx) => {
         // Preserve a live engagement unless the unit is idle or its target is gone.
-        const current = isUsableAttackTarget(u.target) ? u.target : null;
+        const current = u.target && u.target.alive && u.target.team === 'player' ? u.target : null;
         let chosen = current;
         if (!chosen || (idx % 4 === 0 && orderedTargets.length > 1)) {
           chosen = orderedTargets.reduce((best,t) => {
@@ -5494,11 +5486,7 @@ window.addEventListener('DOMContentLoaded', () => {
             return !best || score > best.score ? {target:t,score} : best;
           }, null).target;
         }
-        if (!isUsableAttackTarget(chosen)) {
-          u.target = null;
-          u.hasMove = false;
-          return;
-        }
+        if (!chosen || !chosen.alive) return;
         if (current !== chosen) {
           if (current) assigned.set(current, Math.max(0,(assigned.get(current)||1)-1));
           assigned.set(chosen,(assigned.get(chosen)||0)+1);
@@ -5616,15 +5604,13 @@ window.addEventListener('DOMContentLoaded', () => {
       for (let v = 0; v < posAttr.count; v++) {
         const vx = posAttr.getX(v);
         const vy = posAttr.getY(v);
-        const normalizedX = Math.max(0, Math.min(1, vx / Math.max(0.001, fl.clothWidth || 2.05)));
-        // Smoothly blend the fixed pole edge into a gentle wave at the free edge.
-        const edge = normalizedX * normalizedX * (3 - 2 * normalizedX);
-        const travel = normalizedX * 3.0 - nowSec * 1.75 + fl.phase;
-        const broad = Math.sin(travel + vy * 0.75) * 0.48;
-        const ripple = Math.sin(travel * 1.35 - vy * 1.25 + fl.windPhase) * 0.12;
-        const flutter = Math.sin(nowSec * 1.15 + normalizedX * 4.2 + fl.phase) * 0.035;
-        const sag = -0.025 * edge * (1 - Math.abs(vy) * 1.4);
-        const wave = (broad + ripple + flutter) * (fl.waveStrength || 0.055) * edge + sag;
+        const edge = Math.max(0, Math.min(1, vx));
+        const travel = vx * 5.2 - nowSec * 5.8 + fl.phase;
+        const broad = Math.sin(travel + vy * 1.25) * 0.62;
+        const ripple = Math.sin(travel * 1.85 - vy * 2.1 + fl.windPhase) * 0.24;
+        const flutter = Math.sin(nowSec * 2.1 + vx * 8.0 + fl.phase) * 0.14;
+        const sag = -0.07 * edge * (1 - Math.abs(vy) * 1.4);
+        const wave = (broad + ripple + flutter) * (fl.waveStrength || 0.14) * edge + sag;
         posAttr.setZ(v, wave);
       }
       posAttr.needsUpdate = true;
@@ -6347,7 +6333,7 @@ window.addEventListener('DOMContentLoaded', () => {
                 muzzleZ = u.z + Math.cos(worldGunYaw) * 1.9 - 1.15;
                 muzzleY = u.type === 'apc' ? 3.05 : 2.55;
               }
-              fireProj(muzzleX, muzzleY, muzzleZ, u.target.x, u.target.isAir ? u.target.curHeight : 0.6, u.target.z, u.team, u.dmg, pKind, u.type === 'mortar_soldier' ? null : (u.target.kind === 'unit' ? u.target : null), u.type === 'apc' ? 'apcFire' : null, u.type === 'drone_soldier' && u.target.kind === 'building' ? u.target : null);
+              fireProj(muzzleX, muzzleY, muzzleZ, u.target.x, u.target.isAir ? u.target.curHeight : 0.6, u.target.z, u.team, u.dmg, pKind, u.type === 'mortar_soldier' ? null : (u.target.kind === 'unit' ? u.target : null), u.type === 'apc' ? 'apcFire' : null);
             }
           }
         }
@@ -6507,17 +6493,11 @@ window.addEventListener('DOMContentLoaded', () => {
       const p = projectiles[i];
       if (!p.active) continue;
       p.life -= dt;
-      if (p.kind === 'drone') {
-        const target = p.targetEntity;
-        if (!target || !target.alive || target.team === p.team || !Number.isFinite(target.x) || !Number.isFinite(target.z)) {
-          p.active = false;
-          if (p.visualGroup) { scene.remove(p.visualGroup); p.visualGroup = null; }
-          continue;
-        }
-        const tx = target.x, ty = target.isAir ? target.curHeight : (target.kind === 'building' ? 2.2 : 3.2), tz = target.z;
+      if (p.kind === 'drone' && p.targetUnit && p.targetUnit.alive) {
+        const tx = p.targetUnit.x, ty = p.targetUnit.isAir ? p.targetUnit.curHeight : 3.2, tz = p.targetUnit.z;
         const dx = tx - p.x, dy = ty - p.y, dz = tz - p.z;
         const d = Math.max(0.1, Math.hypot(dx,dy,dz));
-        const speed = 25, steer = Math.min(1, 5.2 * dt);
+        const speed = 25, steer = Math.min(1, 3.8 * dt);
         p.vx = THREE.MathUtils.lerp(p.vx, dx/d*speed, steer);
         p.vy = THREE.MathUtils.lerp(p.vy, dy/d*speed, steer);
         p.vz = THREE.MathUtils.lerp(p.vz, dz/d*speed, steer);
