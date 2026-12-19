@@ -1,4 +1,4 @@
-/* Egypt: shared army, without Syria's drone, watchtower and suicide vehicle. */
+/* Egypt: shared army and conventional defenses; no watchtower. */
 (function (root) {
   root.GAME_FACTIONS = root.GAME_FACTIONS || Object.create(null);
   root.GAME_FACTIONS.egypt = Object.freeze({
