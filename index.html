@@ -620,6 +620,153 @@
   #mp-status { color:#b9d9a2; min-height:22px; margin:8px 0; font-size:13px; }
   #mp-live-badge { display:none; position:fixed; z-index:80; top:8px; left:50%; transform:translateX(-50%); padding:7px 12px; border:1px solid rgba(224,177,105,.8); border-radius:7px; background:rgba(19,25,29,.9); color:#ffe2ad; font:700 11px/1.2 Segoe UI,sans-serif; letter-spacing:.6px; cursor:pointer; box-shadow:0 3px 12px #0008; }
 
+
+  /* Command deck organization: stable panels, readable cards, contained scrolling. */
+  #zh-dock {
+    box-sizing: border-box;
+    align-items: stretch;
+    gap: 7px;
+    min-width: 0;
+  }
+  #left-panel, #center-panel, #right-panel { box-sizing: border-box; min-width: 0; }
+  #left-panel { flex: 0 0 auto; }
+  #center-panel {
+    flex: 1 1 0;
+    min-width: 0;
+    overflow: hidden;
+    gap: 5px;
+  }
+  #unit-info-header {
+    min-width: 0;
+    flex: 0 0 auto;
+    justify-content: flex-start;
+  }
+  #unit-badge-wrap {
+    flex: 1 1 auto;
+    min-width: 0;
+    max-width: none;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: thin;
+    padding: 1px 2px 4px;
+  }
+  .selected-unit-chip { flex: 0 0 auto; }
+  #unit-hp-bar { flex: 0 1 92px; min-width: 34px; }
+  #queue-area {
+    width: 100%;
+    min-width: 0;
+    min-height: 42px;
+    max-height: 48px;
+    flex: 0 0 auto;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: thin;
+    padding: 2px 1px 4px;
+  }
+  .queue-card-single { flex: 0 0 92px; }
+  #quick-actions {
+    min-width: 0;
+    flex: 1 1 auto;
+    align-content: center;
+    overflow-x: auto;
+    overflow-y: hidden;
+    flex-wrap: nowrap;
+    scrollbar-width: thin;
+    padding: 2px 1px;
+  }
+  #quick-actions .modern-btn { flex: 0 0 auto; white-space: nowrap; }
+  #right-panel {
+    flex: 0 0 344px;
+    width: 344px;
+    max-width: 38vw;
+    min-width: 0;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-auto-rows: 72px;
+    grid-template-rows: none;
+    align-content: start;
+    gap: 5px;
+    max-height: 144px;
+    overflow-x: hidden;
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+  .modern-cmd-card {
+    min-width: 0;
+    height: 72px;
+    box-sizing: border-box;
+    padding: 3px 4px;
+    gap: 1px;
+  }
+  .render-3d-thumb { width: 38px; height: 25px; flex: 0 0 auto; }
+  .cmd-name {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    text-align: center;
+    color: #f3e4cc;
+    font-size: 9px;
+    line-height: 1.1;
+    font-weight: 700;
+  }
+  .cmd-meta-row { flex: 0 0 auto; font-size: 9px; }
+
+  @media (max-width: 768px) {
+    #zh-dock {
+      height: 148px;
+      padding: 4px;
+      gap: 4px;
+    }
+    #left-panel { padding: 4px; gap: 4px; }
+    #center-panel { min-width: 0; padding: 4px; }
+    #right-panel {
+      flex: 0 0 31vw;
+      width: 31vw;
+      max-width: 31vw;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      grid-auto-rows: 62px;
+      max-height: 136px;
+      gap: 3px;
+      padding: 4px;
+    }
+    .modern-cmd-card { height: 62px; padding: 2px; }
+    .render-3d-thumb { width: 30px; height: 20px; }
+    .cmd-name { font-size: 8px; }
+    .cmd-meta-row { font-size: 8px; }
+    .cmd-count, .cmd-cost { font-size: 8px; }
+    #unit-info-header { gap: 4px; }
+    #unit-badge-wrap { gap: 4px; }
+    .selected-unit-chip { min-height: 32px; padding: 2px 4px; gap: 3px; }
+    .render-3d-mini { width: 32px; height: 24px; }
+    #quick-actions { gap: 3px; }
+    #quick-actions .modern-btn { padding: 5px 6px; font-size: 9px; }
+    #queue-area { min-height: 38px; max-height: 42px; }
+    .queue-card-single { height: 34px; min-width: 82px; flex-basis: 82px; }
+  }
+  @media (max-width: 430px) {
+    #left-panel { padding: 3px; }
+    #minimap, #minimap-stars-row, #mini-generals-light { width: 78px; }
+    #minimap { height: 68px; }
+    #power-bar-wrap { height: 92px; }
+    #right-panel {
+      flex-basis: 29vw;
+      width: 29vw;
+      max-width: 29vw;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-auto-rows: 60px;
+    }
+    .modern-cmd-card { height: 60px; }
+    #unit-hp-bar { max-width: 52px; }
+  }
+
+
+  /* User request: remove health strip and the small selection sticker from the command deck. */
+  #unit-hp-bar, #unit-hp-fill, .unit-hp-bar, .unit-hp-fill { display: none !important; }
+  #unit-info-header .selected-unit-chip, #unit-info-header .render-3d-mini,
+  #unit-badge-wrap .selected-unit-chip { display: none !important; }
 </style>
 </head>
 <body>
@@ -2659,6 +2806,7 @@ window.addEventListener('DOMContentLoaded', () => {
       constructing: !!isConstructing,
       buildProgress: 0,
       buildDuration: spec.buildTime || 3.5,
+      selling: false, sellProgress: 0, sellRefunded: false,
       alive: true, damageSmokeTimer: 0, chimneySmokeTimer: Math.random() * 0.2,
       leanSeedX: (Math.random() - 0.5) * 0.09,
       leanSeedZ: (Math.random() - 0.5) * 0.09
@@ -3012,7 +3160,7 @@ window.addEventListener('DOMContentLoaded', () => {
       animTime: Math.random() * 4.0,
       proneDropProgress: 0,
       reloadTimer: 0,
-      shotsInClip: type === 'technical' ? 60 : (type === 'rpg_soldier' ? 1 : (type === 'sniper_soldier' ? 5 : (type === 'mortar_soldier' ? 1 : 8))),
+      shotsInClip: (type === 'technical' || type === 'heli') ? 60 : (type === 'rpg_soldier' ? 1 : (type === 'sniper_soldier' ? 5 : (type === 'mortar_soldier' ? 1 : 8))),
       trackTimer: 0, exhaustTimer: 0, wireDamageTimer: 0,
       soldierRig: built.soldierRig,
       missileMeshes: built.missileMeshes, afterburnerFlame: built.afterburnerFlame,
@@ -3533,7 +3681,7 @@ window.addEventListener('DOMContentLoaded', () => {
   function netSnapshot() {
     const pack = { worldReady:true, schemaVersion:2, updatedAt: firebase.database.ServerValue.TIMESTAMP, host: netUid,
       economy:{cash:state.cash,enemyCash:state.enemyCash,powerGen:state.powerGen,powerUse:state.powerUse,enemyPowerGen:state.enemyPowerGen,enemyPowerUse:state.enemyPowerUse,hasPower:state.hasPower,enemyHasPower:state.enemyHasPower},
-      buildings: buildings.map(b=>({_netId:b._netId,type:b.type,team:b.team,x:b.x,z:b.z,rotY:b.rotY,hp:b.hp,maxHp:b.maxHp,alive:b.alive,constructing:b.constructing,buildProgress:b.buildProgress,buildDuration:b.buildDuration,queue:(b.queue||[]).map(q=>({unitType:q.unitType,progress:q.progress,totalTime:q.totalTime})),rallyX:b.rallyX,rallyZ:b.rallyZ})),
+      buildings: buildings.map(b=>({_netId:b._netId,type:b.type,team:b.team,x:b.x,z:b.z,rotY:b.rotY,hp:b.hp,maxHp:b.maxHp,alive:b.alive,constructing:b.constructing,buildProgress:b.buildProgress,buildDuration:b.buildDuration,queue:(b.queue||[]).map(q=>({unitType:q.unitType,progress:q.progress,totalTime:q.totalTime})),rallyX:b.rallyX,rallyZ:b.rallyZ,selling:!!b.selling,sellProgress:b.sellProgress||0})),
       units: units.map(u=>({_netId:u._netId,type:u.type,team:u.team,x:u.x,z:u.z,hp:u.hp,maxHp:u.maxHp,alive:u.alive,destX:u.destX,destZ:u.destZ,hasMove:u.hasMove,curHeight:u.curHeight,airState:u.airState,ammo:u.ammo,guardX:u.guardX,guardZ:u.guardZ,shotsInClip:u.shotsInClip,rotation:u.root.rotation.y,buildTask:u.buildTask?{bType:u.buildTask.bType,x:u.buildTask.x,z:u.buildTask.z,rotY:u.buildTask.rotY,cost:u.buildTask.cost,buildingId:u.buildTask.building?u.buildTask.building._netId:null}:null}))
     };
     return pack;
@@ -3556,8 +3704,8 @@ window.addEventListener('DOMContentLoaded', () => {
           const generatedId=b._netId; if(generatedId!==d._netId) netEntityMap.delete(generatedId);
           b._netId=d._netId; netEntityMap.set(d._netId,b);
         }
-        Object.assign(b,{x:d.x,z:d.z,hp:d.hp,maxHp:d.maxHp,alive:d.alive,constructing:d.constructing,buildProgress:d.buildProgress,buildDuration:d.buildDuration,queue:d.queue||[],rallyX:d.rallyX,rallyZ:d.rallyZ});
-        b.root.position.set(d.x,0,d.z); b.root.visible=!!d.alive; b.root.rotation.y=d.rotY||0;
+        Object.assign(b,{x:d.x,z:d.z,hp:d.hp,maxHp:d.maxHp,alive:d.alive,constructing:d.constructing,buildProgress:d.buildProgress,buildDuration:d.buildDuration,queue:d.queue||[],rallyX:d.rallyX,rallyZ:d.rallyZ,selling:!!d.selling,sellProgress:d.sellProgress||0});
+        b.root.position.set(d.x,d.selling?-(d.sellProgress||0)*7.5:0,d.z); b.root.visible=!!d.alive; b.root.rotation.y=d.rotY||0;
         const buildRatio = d.constructing ? Math.max(0.15, Math.min(1, Number(d.buildProgress||0) / Math.max(0.001, Number(d.buildDuration||1)))) : 1;
         b.root.scale.y = 0.15 + buildRatio * 0.85;
         if (b.buildRigGroup) b.buildRigGroup.visible=!!d.constructing;
@@ -3628,6 +3776,10 @@ window.addEventListener('DOMContentLoaded', () => {
     if (cmd.type === 'build') {
       const dozer = units.find(u=>u.alive && u.team===team && u.type==='dozer' && !u.buildTask);
       if (dozer) startBuildForTeam(team, cmd.buildingType, Number(cmd.x), Number(cmd.z), Number(cmd.rotY)||0, dozer);
+    } else if (cmd.type === 'resume-build') {
+      const worker = selected.find(u=>u.type==='dozer');
+      const building = netEntityMap.get(cmd.buildingId);
+      if (worker && building && building.team===team) resumeUnfinishedBuilding(worker,building);
     } else if (cmd.type === 'move') {
       selected.forEach(u=>{ if(u.type==='dozer'){u.buildTask=null;u.repairTarget=null;} u.destX=Number(cmd.x);u.destZ=Number(cmd.z);u.hasMove=true;u.target=null; });
     } else if (cmd.type === 'attack') {
@@ -4074,6 +4226,61 @@ window.addEventListener('DOMContentLoaded', () => {
     refreshRightPanel();
   }
 
+  function resumeUnfinishedBuilding(dozer, building) {
+    if (!dozer || !building || !dozer.alive || dozer.type !== 'dozer' ||
+        building.team !== dozer.team || !building.alive || !building.constructing) return false;
+    // Detach this worker from any previous task, then bind it to the existing structure.
+    for (const u of units) {
+      if (u !== dozer && u.alive && u.type === 'dozer' && u.buildTask && u.buildTask.building === building) {
+        u.buildTask = null;
+      }
+    }
+    dozer.repairTarget = null;
+    dozer.target = null;
+    dozer.buildTask = {
+      bType: building.type, x: building.x, z: building.z,
+      rotY: building.rotY || 0, cost: 0, building
+    };
+    dozer.destX = building.x;
+    dozer.destZ = building.z + building.radius + 2.5;
+    dozer.hasMove = true;
+    if (dozer.team === localTeam()) {
+      setSelection([dozer]);
+      refreshHUD();
+      refreshRightPanel();
+    }
+    return true;
+  }
+
+  function cancelOrSellBuilding(b) {
+    if (!b || !b.alive || b.team !== localTeam() || b.selling) return;
+    if (netRole === 'guest') {
+      // Guest clients cannot authoritatively refund/sell; keep the command disabled there.
+      return;
+    }
+    const spec = BUILDING_SPECS[b.type];
+    if (!spec) return;
+    const refund = Math.floor(spec.cost * 0.5);
+    if (b.team === 'player') state.cash += refund;
+    else state.enemyCash += refund;
+    // Stop any dozer assigned to this unfinished structure.
+    for (const u of units) {
+      if (u.alive && u.type === 'dozer' && u.buildTask && u.buildTask.building === b) {
+        u.buildTask = null;
+        u.hasMove = false;
+        u.target = null;
+      }
+    }
+    b.queue = [];
+    b.selling = true;
+    b.sellProgress = 0;
+    b.buildRigGroup.visible = false;
+    b.buildBarGroup.visible = false;
+    if (b.ring) b.ring.visible = false;
+    recalcAllPower();
+    refreshHUD();
+  }
+
   function refreshRightPanel() {
     rightPanel.innerHTML = '';
     const team = localTeam();
@@ -4086,7 +4293,7 @@ window.addEventListener('DOMContentLoaded', () => {
 
     const buttons = [];
     if (hasDozerSelected || state.placementType) {
-      ['supply', 'power', 'barracks', 'factory', 'airfield', 'cannon', 'aa', 'watchtower', 'wire'].forEach(t => {
+      ['command', 'supply', 'power', 'barracks', 'factory', 'airfield', 'cannon', 'aa', 'watchtower', 'wire'].forEach(t => {
         const sp = BUILDING_SPECS[t];
         const unlocked = isBuildingUnlockedForTeam(team,t);
         const bCnt = countTeamBuildings(team, t);
@@ -4101,6 +4308,19 @@ window.addEventListener('DOMContentLoaded', () => {
         });
       });
     } else if (selBuilding) {
+      if (selBuilding.constructing) {
+        buttons.push({
+          key: 'cancel-build', title: 'Cancel Unfinished Building', isBuilding: false, countText: 'CANCEL',
+          cost: '50% back', disabled: false,
+          onClick: () => cancelOrSellBuilding(selBuilding)
+        });
+      } else {
+        buttons.push({
+          key: 'sell-building', title: 'Sell Building', isBuilding: false, countText: 'SELL',
+          cost: '50% back', disabled: false,
+          onClick: () => cancelOrSellBuilding(selBuilding)
+        });
+      }
       if (selBuilding.type === 'command') {
         buttons.push({
           key: 'dozer', title: getUnitName('dozer'), isBuilding: false, countText: `×${countTeamUnits(team, 'dozer')}`,
@@ -4152,7 +4372,7 @@ window.addEventListener('DOMContentLoaded', () => {
       el.className = 'modern-cmd-card' + (b.active ? ' selected-build' : '');
       el.disabled = !!b.disabled;
       el.title = `${b.title} (${b.cost})`;
-      el.innerHTML = `${b.locked ? '<span class="lock-badge">🔒</span>' : ''}${render3DImg(b.key, b.isBuilding, 'render-3d-thumb')}<div class="cmd-meta-row"><span class="cmd-count">${b.countText}</span><span class="cmd-cost">${b.cost}</span></div>`;
+      el.innerHTML = `${b.locked ? '<span class="lock-badge">🔒</span>' : ''}${render3DImg(b.key, b.isBuilding, 'render-3d-thumb')}<span class="cmd-name">${b.title}</span><div class="cmd-meta-row"><span class="cmd-count">${b.countText}</span><span class="cmd-cost">${b.cost}</span></div>`;
       el.onclick = b.onClick;
       rightPanel.appendChild(el);
     });
@@ -4205,7 +4425,7 @@ window.addEventListener('DOMContentLoaded', () => {
       hpFill.style.width = '0%';
     } else if (state.selected.length === 1) {
       const s = state.selected[0];
-      const ammoIcons = s.type === 'mig' ? `<span class="cmd-cost">${'▲'.repeat(s.ammo)}</span>` : (s.type === 'technical' ? `<span class="cmd-cost">${s.reloadTimer > 0 ? 'RELOAD' : `${s.shotsInClip}/60`}</span>` : '');
+      const ammoIcons = s.type === 'mig' ? `<span class="cmd-cost">${'▲'.repeat(s.ammo)}</span>` : ((s.type === 'technical' || s.type === 'heli') ? `<span class="cmd-cost">${s.reloadTimer > 0 ? 'RELOAD' : `${s.shotsInClip}/60`}</span>` : '');
       const teamDot = s.team === 'enemy' ? '🔴' : '🟢';
       badgeWrap.innerHTML = `${render3DImg(s.type, s.kind === 'building', 'render-3d-mini')}<span>${teamDot}</span><span class="cmd-count">×1</span>${ammoIcons}`;
       hpFill.style.width = Math.max(0, (s.hp / s.maxHp) * 100) + '%';
@@ -4482,6 +4702,12 @@ window.addEventListener('DOMContentLoaded', () => {
     const playerUnits = state.selected.filter(s => s.kind === 'unit' && s.team === localTeam());
     const selectedDozer = playerUnits.find(u => u.type === 'dozer');
 
+    if (selectedDozer && clicked && clicked.kind === 'building' && clicked.team === localTeam() && clicked.constructing) {
+      if (netRole === 'guest') netSendCommand({type:'resume-build',unitIds:[selectedDozer._netId],buildingId:clicked._netId});
+      else resumeUnfinishedBuilding(selectedDozer, clicked);
+      return;
+    }
+
     if (selectedDozer && clicked && clicked.kind === 'building' && clicked.team === localTeam() && !clicked.constructing && clicked.hp < clicked.maxHp) {
       if(netRole==='guest') netSendCommand({type:'repair',unitIds:[selectedDozer._netId],buildingId:clicked._netId}); else orderDozerRepairBuilding(selectedDozer, clicked);
       return;
@@ -4505,7 +4731,10 @@ window.addEventListener('DOMContentLoaded', () => {
     const clicked = pickEntityAt(e.clientX, e.clientY);
     const playerUnits = state.selected.filter(s => s.kind === 'unit' && s.team === localTeam());
     const selectedDozer = playerUnits.find(u => u.type === 'dozer');
-    if (selectedDozer && clicked && clicked.kind === 'building' && clicked.team === localTeam() && clicked.hp < clicked.maxHp) {
+    if (selectedDozer && clicked && clicked.kind === 'building' && clicked.team === localTeam() && clicked.constructing) {
+      if (netRole === 'guest') netSendCommand({type:'resume-build',unitIds:[selectedDozer._netId],buildingId:clicked._netId});
+      else resumeUnfinishedBuilding(selectedDozer, clicked);
+    } else if (selectedDozer && clicked && clicked.kind === 'building' && clicked.team === localTeam() && clicked.hp < clicked.maxHp) {
       if(netRole==='guest') netSendCommand({type:'repair',unitIds:[selectedDozer._netId],buildingId:clicked._netId}); else orderDozerRepairBuilding(selectedDozer, clicked);
     } else if (clicked && clicked.team !== localTeam() && playerUnits.length > 0) {
       if(netRole==='guest') netSendCommand({type:'attack',unitIds:playerUnits.map(u=>u._netId),targetId:clicked._netId}); else triggerAttackOrder(playerUnits, clicked);
@@ -4892,6 +5121,21 @@ window.addEventListener('DOMContentLoaded', () => {
       const b = buildings[i];
       if (!b.alive) continue;
 
+      if (b.selling) {
+        b.sellProgress = Math.min(1, b.sellProgress + dt / 1.35);
+        b.root.position.y = -b.sellProgress * 7.5;
+        b.root.scale.y = Math.max(0.001, 1 - b.sellProgress);
+        if (b.buildRigGroup) b.buildRigGroup.visible = false;
+        if (b.buildBarGroup) b.buildBarGroup.visible = false;
+        if (b.sellProgress >= 1) {
+          b.alive = false;
+          scene.remove(b.root);
+          if (b.team === 'player') state.selected = state.selected.filter(x => x !== b);
+          recalcAllPower();
+          refreshHUD();
+        }
+        continue;
+      }
       if (b.shutterDoor) {
         if (b.doorOpenTimer > 0) b.doorOpenTimer -= dt;
         const targetLift = b.doorOpenTimer > 0 ? 2.5 : 0;
@@ -5418,8 +5662,8 @@ window.addEventListener('DOMContentLoaded', () => {
               }
               u.shotsInClip--;
               if (u.shotsInClip <= 0) {
-                u.reloadTimer = u.type === 'technical' ? 2.8 : (u.type === 'rpg_soldier' ? 1.55 : (u.type === 'sniper_soldier' ? 2.0 : (u.type === 'mortar_soldier' ? 2.7 : 1.35)));
-                u.shotsInClip = u.type === 'technical' ? 60 : (u.type === 'rpg_soldier' || u.type === 'mortar_soldier' ? 1 : (u.type === 'sniper_soldier' ? 5 : 8));
+                u.reloadTimer = (u.type === 'technical' || u.type === 'heli') ? 30 : (u.type === 'rpg_soldier' ? 1.55 : (u.type === 'sniper_soldier' ? 2.0 : (u.type === 'mortar_soldier' ? 2.7 : 1.35)));
+                u.shotsInClip = (u.type === 'technical' || u.type === 'heli') ? 60 : (u.type === 'rpg_soldier' || u.type === 'mortar_soldier' ? 1 : (u.type === 'sniper_soldier' ? 5 : 8));
               }
             }
 
@@ -5429,7 +5673,7 @@ window.addEventListener('DOMContentLoaded', () => {
             const fireY = u.isAir ? u.curHeight - 0.5 : (u.type === 'mortar_soldier' ? 0.92 : (u.type === 'rpg_soldier' ? 1.25 : 1.55));
             if (u.type === 'rocket') {
               // راجمة الصواريخ تطلق رشقة كاملة؛ الصواريخ غير موجهة ولا تتبع الهدف، وتتوزع عشوائياً فوق منطقة القصف.
-              const volley = 7;
+              const volley = 4;
               for (let shot = 0; shot < volley; shot++) {
                 const spreadX = (Math.random() - 0.5) * 17;
                 const spreadZ = (Math.random() - 0.5) * 17;
