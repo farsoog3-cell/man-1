@@ -1699,16 +1699,36 @@ window.addEventListener('DOMContentLoaded', () => {
     const flagGroup = new THREE.Group();
     // Building-mounted faction flags are disabled: the nation is represented by one ground-mounted base flag.
     flagGroup.visible = !!standalone;
-    const poleRadius = standalone ? 0.12 : 0.055;
-    const pole = new THREE.Mesh(new THREE.CylinderGeometry(poleRadius, poleRadius * 1.25, poleHeight, 10), mat.steel);
+    const poleRadius = standalone ? 0.14 : 0.055;
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(poleRadius, poleRadius * 1.35, poleHeight, 14), mat.steel);
     pole.position.y = poleHeight * 0.5;
-    const clothGeo = new THREE.PlaneGeometry(1.65 * flagScale, 0.9 * flagScale, 14, 6);
-    clothGeo.translate(0.82 * flagScale, 0, 0);
+    if (standalone) {
+      // Large natural stone footing with a smaller capstone; the pole visibly enters the upper stone.
+      const stoneMat = new THREE.MeshStandardMaterial({ color: 0x77766f, roughness: 0.96, metalness: 0.0 });
+      const lowerStone = new THREE.Mesh(new THREE.DodecahedronGeometry(2.15, 1), stoneMat);
+      lowerStone.scale.set(1.42, 0.52, 1.12);
+      lowerStone.position.set(0, 0.62, 0);
+      lowerStone.rotation.set(0.12, 0.28, -0.08);
+      const upperStone = new THREE.Mesh(new THREE.DodecahedronGeometry(1.12, 1), stoneMat);
+      upperStone.scale.set(1.05, 0.48, 0.92);
+      upperStone.position.set(0.08, 1.05, -0.02);
+      upperStone.rotation.set(-0.08, 0.55, 0.12);
+      const socket = new THREE.Mesh(new THREE.CylinderGeometry(0.29, 0.36, 0.42, 12), mat.steel);
+      socket.position.set(0, 1.25, 0);
+      const finial = new THREE.Mesh(new THREE.SphereGeometry(0.2, 12, 8), mat.steel);
+      finial.position.y = poleHeight + 0.12;
+      flagGroup.add(lowerStone, upperStone, socket, finial);
+    }
+    // A wider, properly proportioned cloth with a finer grid for a smoother wind ripple.
+    const clothWidth = 2.05 * flagScale;
+    const clothHeight = 1.28 * flagScale;
+    const clothGeo = new THREE.PlaneGeometry(clothWidth, clothHeight, 24, 10);
+    clothGeo.translate(clothWidth * 0.5, 0, 0);
     const clothMaterial = isPlayerFlag ? getSelectedFactionFlagMaterial() : mat.neutralTeamTrim;
     const cloth = new THREE.Mesh(clothGeo, clothMaterial);
-    cloth.position.set(0.05, poleHeight - 0.48 * flagScale, 0);
+    cloth.position.set(0.06, poleHeight - clothHeight * 0.53, 0);
     flagGroup.add(pole, cloth);
-    return { flagGroup, cloth, phase: Math.random() * Math.PI * 2, waveStrength: standalone ? 0.34 : 0.14 };
+    return { flagGroup, cloth, phase: Math.random() * Math.PI * 2, waveStrength: standalone ? 0.48 : 0.14 };
   }
 
   const flutteringFlags = [];
@@ -3848,7 +3868,7 @@ window.addEventListener('DOMContentLoaded', () => {
 
     createBuilding('command', 'player', -120, 120, false);
     // One large, independent national flag beside the player's HQ, planted directly into the ground.
-    const nationalFlag = createFlutteringTeamFlag(mat.neutralTeamTrim, 12.5, 2.65, true, true);
+    const nationalFlag = createFlutteringTeamFlag(mat.neutralTeamTrim, 13.5, 2.35, true, true);
     nationalFlag.flagGroup.position.set(-120 + 15.5, 0, 120 + 8.5);
     scene.add(nationalFlag.flagGroup);
     flutteringFlags.push(nationalFlag);
@@ -5514,7 +5534,7 @@ window.addEventListener('DOMContentLoaded', () => {
       for (let v = 0; v < posAttr.count; v++) {
         const vx = posAttr.getX(v);
         const vy = posAttr.getY(v);
-        const wave = Math.sin(vx * 3.8 - nowSec * 7.5 + fl.phase + vy * 1.4) * (fl.waveStrength || 0.14) * Math.min(1, vx);
+        const wave = Math.sin(vx * 4.4 - nowSec * 8.2 + fl.phase + vy * 1.8) * (fl.waveStrength || 0.14) * Math.min(1, vx);
         posAttr.setZ(v, wave);
       }
       posAttr.needsUpdate = true;
