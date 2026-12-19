@@ -592,7 +592,9 @@
   }
 
 
-  #profile-open { display:block; width:100%; min-height:38px; margin-top:7px; border:1px solid #8fa2a7; border-radius:7px; background:linear-gradient(#34464c,#18252b); color:#f2f5f3; font-weight:800; letter-spacing:.7px; cursor:pointer; }
+  #profile-open { position:relative; z-index:3; pointer-events:auto; touch-action:manipulation; display:block; width:100%; min-height:38px; margin-top:7px; border:1px solid #8fa2a7; border-radius:7px; background:linear-gradient(#34464c,#18252b); color:#f2f5f3; font-weight:800; letter-spacing:.7px; cursor:pointer; }
+  #profile-panel { pointer-events:auto; }
+  #profile-card { pointer-events:auto; }
   #profile-panel { display:none; position:fixed; inset:0; z-index:140; align-items:center; justify-content:center; padding:16px; background:rgba(3,7,10,.9); backdrop-filter:blur(6px); }
   #profile-card { width:min(390px,94vw); padding:20px; border:1px solid #b98a4d; border-radius:12px; background:linear-gradient(145deg,#382819,#121820); color:#fff; box-shadow:0 18px 60px #000; }
   #profile-card h2 { color:#f5c879; margin:0 0 14px; }
@@ -850,18 +852,29 @@
   $('profile-open')?.addEventListener('click',()=>{ $('profile-name').value=readName(); $('profile-panel').style.display='flex'; });
   $('profile-close')?.addEventListener('click',()=>{ $('profile-panel').style.display='none'; });
   $('profile-save')?.addEventListener('click',async()=>{
-    const name=writeName($('profile-name').value);
+    const input=$('profile-name');
     const hint=$('profile-hint');
-    if(hint) hint.textContent='Saving profile to Firebase…';
-    try {
-      if(typeof window.shaheenSaveProfile==='function') await window.shaheenSaveProfile(name);
-      else throw new Error('Firebase is not ready yet. Please try again.');
-      if(hint) hint.textContent='Profile saved to your online account.';
-    } catch(err) {
-      if(hint) hint.textContent='Could not save online: '+(err.message||err);
+    const raw=(input?.value||'').trim().replace(/\\s+/g,' ').slice(0,18);
+    if(!raw) {
+      if(hint) hint.textContent='يرجى كتابة اسم اللاعب أولاً.';
+      input?.focus();
       return;
     }
+    // Save locally first so the profile always works, even while Firebase is offline.
+    const name=writeName(raw);
+    if(hint) hint.textContent='تم حفظ الاسم على هذا الجهاز.';
     $('profile-panel').style.display='none';
+    try {
+      if(typeof window.shaheenSaveProfile==='function') {
+        await window.shaheenSaveProfile(name);
+        if(hint) hint.textContent='تم حفظ الاسم محلياً وعلى الحساب الإلكتروني.';
+      } else if(hint) {
+        hint.textContent='تم حفظ الاسم محلياً. سيُزامن عند اتصال اللعبة بالإنترنت.';
+      }
+    } catch(err) {
+      console.warn('Online profile sync failed:',err);
+      if(hint) hint.textContent='تم حفظ الاسم على الجهاز، وتعذرت المزامنة حالياً.';
+    }
   });
   $('profile-name')?.addEventListener('keydown',e=>{ if(e.key==='Enter') $('profile-save').click(); });
   $('profile-panel')?.addEventListener('click',e=>{ if(e.target===$('profile-panel')) $('profile-panel').style.display='none'; });
