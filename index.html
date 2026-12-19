@@ -770,15 +770,29 @@
   #unit-info-header .selected-unit-chip, #unit-info-header .render-3d-mini,
   #unit-badge-wrap .selected-unit-chip { display: none !important; }
 
-  #faction-setup{position:fixed;inset:0;z-index:120;display:none;align-items:center;justify-content:center;padding:16px;background:#050807eF;backdrop-filter:blur(5px)}
-  #faction-setup-card{width:min(440px,94vw);padding:20px;border:1px solid #b88b4a;border-radius:14px;background:linear-gradient(145deg,#26332b,#101713);box-shadow:0 18px 60px #000c;text-align:center}
-  #faction-setup-card h2{color:#f2ca82;font-size:20px;margin-bottom:14px}
-  #faction-setup-card label{display:block;text-align:right;color:#d5dfd5;font-size:13px;margin:12px 0 5px}
-  #faction-setup-card select{width:100%;height:42px;border-radius:8px;background:#111c16;color:#fff;border:1px solid #718071;padding:0 10px;font-size:15px}
-  #faction-setup-actions{display:flex;gap:10px;margin-top:18px}
-  #faction-setup-actions button{flex:1;height:42px;border-radius:8px;border:1px solid #b88b4a;background:#302416;color:white;font-weight:800}
-  #faction-go{background:#176333!important;border-color:#64b879!important}
-  #faction-summary{font-size:11px;color:#bdcbbb;line-height:1.7;margin-top:12px;min-height:42px}
+  /* Lightweight faction selection screen: faction data is loaded on demand. */
+  #faction-picker { position:fixed; inset:0; z-index:110; display:none; align-items:center; justify-content:center; padding:18px; background:rgba(5,8,10,.88); backdrop-filter:blur(5px); }
+  #faction-card { width:min(420px,94vw); padding:20px; border:1px solid rgba(217,155,86,.7); border-radius:15px; background:linear-gradient(145deg,#26302b,#111916); box-shadow:0 18px 55px #000b; text-align:center; }
+  #faction-card h2 { color:#f5c879; font-size:20px; margin-bottom:6px; }
+  #faction-card p { color:#c7d0c8; font-size:12px; margin-bottom:16px; }
+  #faction-list { display:grid; grid-template-columns:1fr; gap:10px; margin:12px 0 16px; }
+  .faction-option { display:flex; align-items:center; gap:13px; width:100%; padding:11px; border:1px solid #637267; border-radius:10px; background:#17221d; color:#fff; text-align:left; cursor:pointer; }
+  .faction-option.selected { border:2px solid #e5b85d; background:#253b2c; box-shadow:0 0 15px #d9a44144; }
+  .faction-flag { width:76px; height:48px; flex:0 0 76px; border:1px solid #ffffff55; border-radius:4px; overflow:hidden; background:#222; }
+  .faction-flag svg { display:block; width:100%; height:100%; }
+  .faction-name { font-weight:900; font-size:16px; }
+  .faction-sub { color:#a9b8aa; font-size:11px; margin-top:3px; }
+
+  #faction-list { display:grid; grid-template-columns:1fr; gap:14px; max-height:60vh; overflow:auto; }
+  .faction-choice-heading { color:#f5c879; font-size:12px; font-weight:900; letter-spacing:1px; text-align:left; margin:2px 0 7px; }
+  .faction-choice-options { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .faction-option { min-width:0; padding:8px; gap:8px; }
+  .faction-flag { width:62px; height:40px; flex-basis:62px; }
+
+  #faction-actions { display:flex; gap:9px; }
+  #faction-actions button { flex:1; min-height:40px; border-radius:8px; border:1px solid #a77b3c; background:#342719; color:#fff; font-weight:800; cursor:pointer; }
+  #faction-confirm { background:linear-gradient(90deg,#247a3c,#15552b)!important; border-color:#71bd79!important; }
+  #faction-status { min-height:16px; color:#f5c879; font-size:11px; margin-top:8px; }
 
 </style>
 </head>
@@ -797,16 +811,17 @@
     <button id="profile-open" type="button">PLAYER PROFILE</button>
   </div>
 </div>
-<div id="faction-setup" role="dialog" aria-modal="true" aria-labelledby="faction-setup-title">
- <div id="faction-setup-card">
-  <h2 id="faction-setup-title">CHOOSE ARMIES</h2>
-  <label for="player-faction-select">Your country</label>
-  <select id="player-faction-select"><option value="syria">Syria</option><option value="egypt">Egypt</option></select>
-  <label for="enemy-faction-select">Bot country</label>
-  <select id="enemy-faction-select"><option value="egypt">Egypt</option><option value="syria">Syria</option></select>
-  <div id="faction-summary">Each country has its own available units and buildings.</div>
-  <div id="faction-setup-actions"><button type="button" id="faction-cancel">BACK</button><button type="button" id="faction-go">START BATTLE</button></div>
- </div>
+<div id="faction-picker" role="dialog" aria-modal="true" aria-labelledby="faction-title">
+  <div id="faction-card">
+    <h2 id="faction-title">CHOOSE YOUR FACTION</h2>
+    <p>Choose your country and the bot country by their national flags.</p>
+    <div id="faction-list"></div>
+    <div id="faction-actions">
+      <button type="button" id="faction-back">BACK</button>
+      <button type="button" id="faction-confirm">START BATTLE</button>
+    </div>
+    <div id="faction-status" aria-live="polite"></div>
+  </div>
 </div>
 <div id="profile-panel" role="dialog" aria-modal="true" aria-labelledby="profile-title">
   <div id="profile-card">
@@ -1545,6 +1560,9 @@ window.addEventListener('DOMContentLoaded', () => {
     crateDarkSilver: glossMat(0x9a6b48, 0.55, 0.54, silverPlateTex),
     playerTrim: glossMat(0x00e676, 0.55, 0.35),
     enemyTrim: glossMat(0xff5252, 0.55, 0.35),
+    // Neutral equipment finish: national identity is shown by building flags, not team paint.
+    neutralTeamTrim: glossMat(0x5b6062, 0.62, 0.48),
+    neutralTeamGlow: new THREE.MeshBasicMaterial({ color: 0x9aa1a5 }),
     skin: glossMat(0xd9a077, 0.12, 0.6),
     camoUniform: new THREE.MeshStandardMaterial({ map: soldierCamoTex, roughness: 0.75 }),
     tacticalVest: new THREE.MeshStandardMaterial({ color: 0x2f3b2c, roughness: 0.65 }),
@@ -1656,17 +1674,70 @@ window.addEventListener('DOMContentLoaded', () => {
     return pGroup;
   }
 
-  function createFlutteringTeamFlag(trimMat, poleHeight = 3.4, flagScale = 1.0) {
+  const factionFlagMaterials = Object.create(null);
+  function getSelectedFactionFlagMaterial(factionOverride = null) {
+    const faction = factionOverride || state.playerFaction || { id:'syria' };
+    const countryId = faction.id || 'syria';
+    if (factionFlagMaterials[countryId]) return factionFlagMaterials[countryId];
+    const canvas = document.createElement('canvas');
+    canvas.width = 300; canvas.height = 200;
+    const ctx = canvas.getContext('2d');
+    if (countryId === 'egypt') {
+      ctx.fillStyle = '#CE1126'; ctx.fillRect(0, 0, 300, 66.67);
+      ctx.fillStyle = '#FFFFFF'; ctx.fillRect(0, 66.67, 300, 66.67);
+      ctx.fillStyle = '#000000'; ctx.fillRect(0, 133.34, 300, 66.66);
+      ctx.fillStyle = '#C09300'; ctx.beginPath(); ctx.moveTo(150,78); ctx.lineTo(130,94); ctx.lineTo(112,90); ctx.lineTo(126,111); ctx.lineTo(137,108); ctx.lineTo(140,128); ctx.lineTo(150,121); ctx.lineTo(160,128); ctx.lineTo(163,108); ctx.lineTo(174,111); ctx.lineTo(188,90); ctx.lineTo(170,94); ctx.closePath(); ctx.fill();
+    } else {
+      ctx.fillStyle = '#007A3D'; ctx.fillRect(0, 0, 300, 66.67);
+      ctx.fillStyle = '#FFFFFF'; ctx.fillRect(0, 66.67, 300, 66.67);
+      ctx.fillStyle = '#000000'; ctx.fillRect(0, 133.34, 300, 66.66);
+      ctx.fillStyle = '#CE1126';
+      [75,150,225].forEach(cx => {
+        ctx.beginPath();
+        for (let i=0;i<10;i++) { const a=-Math.PI/2+i*Math.PI/5, r=i%2?8:18, x=cx+Math.cos(a)*r, y=100+Math.sin(a)*r; if(!i)ctx.moveTo(x,y);else ctx.lineTo(x,y); }
+        ctx.closePath(); ctx.fill();
+      });
+    }
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    factionFlagMaterials[countryId] = new THREE.MeshStandardMaterial({ map:texture, roughness:0.82, metalness:0.02, side:THREE.DoubleSide });
+    return factionFlagMaterials[countryId];
+  }
+
+  function createFlutteringTeamFlag(trimMat, poleHeight = 3.4, flagScale = 1.0, isPlayerFlag = false, standalone = false, factionOverride = null) {
     const flagGroup = new THREE.Group();
-    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.075, poleHeight, 8), mat.steel);
+    // Building-mounted faction flags are disabled: the nation is represented by one ground-mounted base flag.
+    flagGroup.visible = !!standalone;
+    const poleRadius = standalone ? 0.14 : 0.055;
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(poleRadius, poleRadius * 1.35, poleHeight, 14), mat.steel);
     pole.position.y = poleHeight * 0.5;
-    const clothGeo = new THREE.PlaneGeometry(1.65 * flagScale, 0.9 * flagScale, 10, 4);
-    clothGeo.translate(0.82 * flagScale, 0, 0);
-    const cloth = new THREE.Mesh(clothGeo, trimMat);
-    cloth.material.side = THREE.DoubleSide;
-    cloth.position.set(0.05, poleHeight - 0.4, 0);
+    if (standalone) {
+      // Large natural stone footing with a smaller capstone; the pole visibly enters the upper stone.
+      const stoneMat = new THREE.MeshStandardMaterial({ color: 0x77766f, roughness: 0.96, metalness: 0.0 });
+      const lowerStone = new THREE.Mesh(new THREE.DodecahedronGeometry(2.15, 1), stoneMat);
+      lowerStone.scale.set(1.42, 0.52, 1.12);
+      lowerStone.position.set(0, 0.62, 0);
+      lowerStone.rotation.set(0.12, 0.28, -0.08);
+      const upperStone = new THREE.Mesh(new THREE.DodecahedronGeometry(1.12, 1), stoneMat);
+      upperStone.scale.set(1.05, 0.48, 0.92);
+      upperStone.position.set(0.08, 1.05, -0.02);
+      upperStone.rotation.set(-0.08, 0.55, 0.12);
+      const socket = new THREE.Mesh(new THREE.CylinderGeometry(0.29, 0.36, 0.42, 12), mat.steel);
+      socket.position.set(0, 1.25, 0);
+      const finial = new THREE.Mesh(new THREE.SphereGeometry(0.2, 12, 8), mat.steel);
+      finial.position.y = poleHeight + 0.12;
+      flagGroup.add(lowerStone, upperStone, socket, finial);
+    }
+    // A wider, properly proportioned cloth with a finer grid for a smoother wind ripple.
+    const clothWidth = 2.05 * flagScale;
+    const clothHeight = 1.28 * flagScale;
+    const clothGeo = new THREE.PlaneGeometry(clothWidth, clothHeight, standalone ? 36 : 24, standalone ? 18 : 10);
+    clothGeo.translate(clothWidth * 0.5, 0, 0);
+    const clothMaterial = standalone ? getSelectedFactionFlagMaterial(factionOverride || (isPlayerFlag ? state.playerFaction : state.enemyFaction)) : mat.neutralTeamTrim;
+    const cloth = new THREE.Mesh(clothGeo, clothMaterial);
+    cloth.position.set(0.06, poleHeight - clothHeight * 0.53, 0);
     flagGroup.add(pole, cloth);
-    return { flagGroup, cloth, phase: Math.random() * Math.PI * 2 };
+    return { flagGroup, cloth, phase: Math.random() * Math.PI * 2, waveStrength: standalone ? 0.72 : 0.14, windPhase: Math.random() * 6.28 };
   }
 
   const flutteringFlags = [];
@@ -1755,22 +1826,6 @@ window.addEventListener('DOMContentLoaded', () => {
     formationIdx: 0,
     gameOver: false
   };
-
-  const FACTION_RULES = {
-    syria: { id:'syria', name:'Syria', file:'./factions/syria.js', units:['drone_soldier','suicide_car'], buildings:['watchtower'] },
-    egypt: { id:'egypt', name:'Egypt', file:'./factions/egypt.js', units:[], buildings:[] }
-  };
-  function factionForTeam(team) { return team === 'enemy' ? (state.enemyFaction || FACTION_RULES.egypt) : (state.playerFaction || FACTION_RULES.syria); }
-  function factionAllows(team, kind, type) {
-    const rules = factionForTeam(team);
-    const optional = kind === 'unit' ? ['drone_soldier','suicide_car'] : ['watchtower'];
-    return !optional.includes(type) || (rules[kind === 'unit' ? 'units' : 'buildings'] || []).includes(type);
-  }
-  function loadFactionModule(id) {
-    const def = FACTION_RULES[id]; if (!def) return Promise.reject(new Error('Unknown faction: '+id));
-    if (window.GAME_FACTIONS && window.GAME_FACTIONS[id]) return Promise.resolve(window.GAME_FACTIONS[id]);
-    return new Promise((resolve,reject)=>{ const script=document.createElement('script'); script.src=def.file; script.onload=()=>{ const data=window.GAME_FACTIONS && window.GAME_FACTIONS[id]; data ? resolve(data) : reject(new Error('Faction module missing data')); }; script.onerror=()=>reject(new Error('Cannot load '+def.file)); document.head.appendChild(script); });
-  }
 
   const buildings = [], units = [], supplyNodes = [], projectiles = [], explosions = [], particles = [], trackMarks = [], coalitionStrikes = [], guardZones = [];
   var VFX = null; // visual-upgrade layer (render-only), assigned near the end of this script
@@ -1934,8 +1989,22 @@ window.addEventListener('DOMContentLoaded', () => {
     return activeMigs + queuedMigs;
   }
 
+  function getFactionForTeam(team) {
+    return team === 'enemy' ? (state.enemyFaction || null) : (state.playerFaction || null);
+  }
+  function factionAllows(faction, kind, itemId) {
+    if (!faction) return true;
+    const denied = kind === 'unit' ? (faction.deniedUnits || []) : (faction.deniedBuildings || []);
+    return !denied.includes(itemId);
+  }
+  function isUnitAllowedForTeam(team, unitType) {
+    return factionAllows(getFactionForTeam(team), 'unit', unitType);
+  }
+  function isBuildingAllowedForTeam(team, buildingType) {
+    return factionAllows(getFactionForTeam(team), 'building', buildingType);
+  }
   function isBuildingUnlockedForTeam(team, bType) {
-    if (!factionAllows(team, 'building', bType)) return false;
+    if (!isBuildingAllowedForTeam(team, bType)) return false;
     const sp = BUILDING_SPECS[bType];
     if (!sp || !sp.prereq) return true;
     return countCompletedTeamBuildings(team, sp.prereq) >= 1;
@@ -2558,8 +2627,8 @@ window.addEventListener('DOMContentLoaded', () => {
 
   function buildBuildingModelGroup(type, team, registerAnimations = false) {
     const meshGroup = new THREE.Group();
-    const tTrim = team === 'player' ? mat.playerTrim : mat.enemyTrim;
-    const tGlow = team === 'player' ? mat.glowGreen : mat.glowRed;
+    const tTrim = mat.neutralTeamTrim;
+    const tGlow = mat.neutralTeamGlow;
     let gunHead = null;
     let bays = [];
     let runwayPath = null;
@@ -2584,7 +2653,7 @@ window.addEventListener('DOMContentLoaded', () => {
       if (registerAnimations) animatedParts.push({ mesh: radarDish, axis: 'y', speed: 2.0 });
 
       const gate = new THREE.Mesh(new THREE.BoxGeometry(4.4, 2.2, 1.1), mat.darkMetal); gate.position.set(0, 2.0, 3.55);
-      const flagObj = createFlutteringTeamFlag(tTrim, 3.2, 0.85);
+      const flagObj = createFlutteringTeamFlag(tTrim, 3.2, 0.85, team === 'player');
       flagObj.flagGroup.position.set(4.5, 1.0, 2.6);
       meshGroup.add(flagObj.flagGroup);
       if (registerAnimations) flutteringFlags.push(flagObj);
@@ -2619,7 +2688,7 @@ window.addEventListener('DOMContentLoaded', () => {
       hall.rotation.y = Math.PI / 2;
       hall.position.set(0, 0.5, -0.5);
       const door = new THREE.Mesh(new THREE.BoxGeometry(3.2, 2.6, 1.5), mat.darkMetal); door.position.set(0, 1.5, 3.2);
-      const bFlag = createFlutteringTeamFlag(tTrim, 3.2, 0.85);
+      const bFlag = createFlutteringTeamFlag(tTrim, 3.2, 0.85, team === 'player');
       bFlag.flagGroup.position.set(4.2, 2.5, 3.2);
       meshGroup.add(bFlag.flagGroup);
       if (registerAnimations) flutteringFlags.push(bFlag);
@@ -2637,7 +2706,7 @@ window.addEventListener('DOMContentLoaded', () => {
       const shutterPanel = new THREE.Mesh(new THREE.BoxGeometry(5.0, 3.0, 0.22), mat.shutterMetal);
       shutterDoor.add(shutterPanel);
 
-      const fFlag = createFlutteringTeamFlag(tTrim, 3.4, 0.88);
+      const fFlag = createFlutteringTeamFlag(tTrim, 3.4, 0.88, team === 'player');
       fFlag.flagGroup.position.set(4.8, 6.3, 3.6);
       meshGroup.add(fFlag.flagGroup);
       if (registerAnimations) flutteringFlags.push(fFlag);
@@ -2673,7 +2742,7 @@ window.addEventListener('DOMContentLoaded', () => {
       afRadar.add(rBar);
       if (registerAnimations) animatedParts.push({ mesh: afRadar, axis: 'y', speed: 2.5 });
 
-      const airFlag = createFlutteringTeamFlag(tTrim, 3.2, 0.85);
+      const airFlag = createFlutteringTeamFlag(tTrim, 3.2, 0.85, team === 'player');
       airFlag.flagGroup.position.set(2.4, 4.8, -3.6);
       meshGroup.add(airFlag.flagGroup);
       if (registerAnimations) flutteringFlags.push(airFlag);
@@ -2700,7 +2769,7 @@ window.addEventListener('DOMContentLoaded', () => {
         tube.position.set(bx, by, 0.35);
         gunHead.add(tube);
       });
-      const cFlag = createFlutteringTeamFlag(tTrim, 2.6, 0.75);
+      const cFlag = createFlutteringTeamFlag(tTrim, 2.6, 0.75, team === 'player');
       cFlag.flagGroup.position.set(-1.35, 0.4, -0.8);
       gunHead.add(turret, podBox, cFlag.flagGroup);
       if (registerAnimations) flutteringFlags.push(cFlag);
@@ -2717,7 +2786,7 @@ window.addEventListener('DOMContentLoaded', () => {
         longRail.position.set(bx, by + 0.7, 1.6);
         gunHead.add(longRail);
       });
-      const aaFlag = createFlutteringTeamFlag(tTrim, 2.5, 0.72);
+      const aaFlag = createFlutteringTeamFlag(tTrim, 2.5, 0.72, team === 'player');
       aaFlag.flagGroup.position.set(1.3, 0.5, -0.7);
       gunHead.add(mount, radar, aaFlag.flagGroup);
       if (registerAnimations) flutteringFlags.push(aaFlag);
@@ -2754,7 +2823,7 @@ window.addEventListener('DOMContentLoaded', () => {
         topR.position.set(2.15, 5.75, k * 1.15);
         meshGroup.add(topF, topB, topL, topR);
       }
-      const wtFlag = createFlutteringTeamFlag(tTrim, 2.2, 0.72);
+      const wtFlag = createFlutteringTeamFlag(tTrim, 2.2, 0.72, team === 'player');
       wtFlag.flagGroup.position.set(-2.0, 5.6, -2.0);
       meshGroup.add(wtFlag.flagGroup);
       if (registerAnimations) flutteringFlags.push(wtFlag);
@@ -2912,7 +2981,7 @@ window.addEventListener('DOMContentLoaded', () => {
 
   function buildUnitModelGroup(type, team, registerAnimations = false) {
     const bodyGroup = new THREE.Group();
-    const tTrim = team === 'player' ? mat.playerTrim : mat.enemyTrim;
+    const tTrim = mat.neutralTeamTrim;
     const hullMeshes = [];
     let turret = null, barrelGroup = null, missileMeshes = [], afterburnerFlame = null, soldierRig = null;
     const trackMesh = (m) => { hullMeshes.push(m); return m; };
@@ -2926,10 +2995,8 @@ window.addEventListener('DOMContentLoaded', () => {
       const chassis = trackMesh(new THREE.Mesh(new THREE.BoxGeometry(2.1, 1.1, 3.2), mat.brightSilver)); chassis.position.set(0, 0.95, -0.2);
       const cab = trackMesh(new THREE.Mesh(new THREE.BoxGeometry(1.7, 1.1, 1.5), mat.glass)); cab.position.set(0, 1.9, -0.6);
       const blade = trackMesh(new THREE.Mesh(new THREE.BoxGeometry(3.4, 1.4, 0.45), mat.brightSilver)); blade.position.set(0, 0.8, 2.2);
-      const dFlag = createFlutteringTeamFlag(tTrim, 2.0, 0.6);
-      dFlag.flagGroup.position.set(-0.8, 2.0, -1.3);
-      if (registerAnimations) flutteringFlags.push(dFlag);
-      bodyGroup.add(chassis, cab, blade, dFlag.flagGroup);
+      // Dozer keeps its natural military finish; national flags are displayed on buildings.
+      bodyGroup.add(chassis, cab, blade);
 
     } else if (type === 'technical') {
       const chassis = trackMesh(new THREE.Mesh(new THREE.BoxGeometry(2.05, 0.72, 4.35), mat.brightSilver)); chassis.position.set(0, 0.75, 0);
@@ -3305,14 +3372,14 @@ window.addEventListener('DOMContentLoaded', () => {
     ring.visible = false;
     root.add(ring);
 
-    const tTrim = team === 'player' ? mat.playerTrim : mat.enemyTrim;
+    const tTrim = mat.neutralTeamTrim;
     let built;
     try {
       built = buildUnitModelGroup(type, team, true);
     } catch (err) {
       console.error('تعذر بناء مجسم الوحدة، سيتم استخدام مجسم احتياطي:', type, err);
       const fallbackBody = new THREE.Group();
-      const fallbackMat = team === 'player' ? mat.playerTrim : mat.enemyTrim;
+      const fallbackMat = mat.neutralTeamTrim;
       const fallbackHull = new THREE.Mesh(new THREE.BoxGeometry(2.1, 1.05, 3.7), fallbackMat);
       fallbackHull.position.y = 0.85;
       fallbackBody.add(fallbackHull);
@@ -3825,11 +3892,20 @@ window.addEventListener('DOMContentLoaded', () => {
     powerChimneys.length = 0;
 
     createBuilding('command', 'player', -120, 120, false);
+    // One large, independent national flag beside the player's HQ, planted directly into the ground.
+    const nationalFlag = createFlutteringTeamFlag(mat.neutralTeamTrim, 13.5, 2.35, true, true);
+    nationalFlag.flagGroup.position.set(-120 + 15.5, 0, 120 + 8.5);
+    scene.add(nationalFlag.flagGroup);
+    flutteringFlags.push(nationalFlag);
     const playerDozer = createUnit('dozer', 'player', -110, 128);
     playerDozer.ring.visible = true;
     state.selected = [playerDozer];
 
     createBuilding('command', 'enemy', 120, -120, false);
+    const enemyNationalFlag = createFlutteringTeamFlag(mat.neutralTeamTrim, 13.5, 2.35, false, true, state.enemyFaction);
+    enemyNationalFlag.flagGroup.position.set(120 - 15.5, 0, -120 - 8.5);
+    scene.add(enemyNationalFlag.flagGroup);
+    flutteringFlags.push(enemyNationalFlag);
     createUnit('dozer', 'enemy', 112, -112);
 
     camTarget.set(-120, 0, 120);
@@ -4183,23 +4259,99 @@ window.addEventListener('DOMContentLoaded', () => {
     window.location.reload();
   };
 
-  document.getElementById('btn-start-game').onclick = () => { document.getElementById('faction-setup').style.display = 'flex'; };
-  document.getElementById('faction-cancel').onclick = () => { document.getElementById('faction-setup').style.display = 'none'; };
-  document.getElementById('faction-go').onclick = async () => {
-    const go = document.getElementById('faction-go'); const summary = document.getElementById('faction-summary');
-    go.disabled = true; summary.textContent = 'Loading selected army files…';
+  // Country selection: the player and bot choose independently by national flag.
+  let factionFileLoading = null;
+  let selectedPlayerFactionId = 'syria';
+  let selectedBotFactionId = 'egypt';
+  function loadFactionFile(id) {
+    if (window.GAME_FACTIONS && window.GAME_FACTIONS[id]) return Promise.resolve(window.GAME_FACTIONS[id]);
+    if (factionFileLoading) return factionFileLoading.then(() => loadFactionFile(id));
+    factionFileLoading = new Promise((resolve, reject) => {
+      const script = document.createElement('script');
+      script.src = './factions/' + encodeURIComponent(id) + '.js';
+      script.onload = () => {
+        const faction = window.GAME_FACTIONS && window.GAME_FACTIONS[id];
+        if (faction) resolve(faction); else reject(new Error('Faction data was not found.'));
+      };
+      script.onerror = () => reject(new Error('Could not load ./factions/' + id + '.js'));
+      document.head.appendChild(script);
+    }).finally(() => { factionFileLoading = null; });
+    return factionFileLoading;
+  }
+  const AVAILABLE_FACTIONS = ['syria','egypt'];
+  function renderFactionChoices(factions) {
+    const list = document.getElementById('faction-list');
+    list.innerHTML = '';
+    const groups = [
+      { key:'player', title:'YOUR COUNTRY', selected:selectedPlayerFactionId, set:id=>{selectedPlayerFactionId=id;} },
+      { key:'bot', title:'BOT COUNTRY', selected:selectedBotFactionId, set:id=>{selectedBotFactionId=id;} }
+    ];
+    groups.forEach(group => {
+      const section = document.createElement('section');
+      section.className = 'faction-choice-group';
+      const heading = document.createElement('div');
+      heading.className = 'faction-choice-heading';
+      heading.textContent = group.title;
+      section.appendChild(heading);
+      const options = document.createElement('div');
+      options.className = 'faction-choice-options';
+      factions.forEach(faction => {
+        const option = document.createElement('button');
+        option.type = 'button';
+        option.className = 'faction-option' + (group.selected === faction.id ? ' selected' : '');
+        option.setAttribute('aria-pressed', String(group.selected === faction.id));
+        const flag = document.createElement('span');
+        flag.className = 'faction-flag';
+        flag.innerHTML = faction.flagSvg;
+        const info = document.createElement('span');
+        const name = document.createElement('span'); name.className = 'faction-name'; name.textContent = faction.name;
+        const sub = document.createElement('div'); sub.className = 'faction-sub'; sub.textContent = faction.id.toUpperCase();
+        info.append(name, sub); option.append(flag, info);
+        option.onclick = () => {
+          group.set(faction.id);
+          renderFactionChoices(factions);
+        };
+        options.appendChild(option);
+      });
+      section.appendChild(options);
+      list.appendChild(section);
+    });
+  }
+  document.getElementById('btn-start-game').onclick = async () => {
+    const picker = document.getElementById('faction-picker');
+    const status = document.getElementById('faction-status');
+    picker.style.display = 'flex';
+    status.textContent = 'Loading country flags…';
+    document.getElementById('faction-confirm').disabled = true;
     try {
-      const playerId = document.getElementById('player-faction-select').value;
-      const enemyId = document.getElementById('enemy-faction-select').value;
-      const loaded = await Promise.all([loadFactionModule(playerId), loadFactionModule(enemyId)]);
-      state.playerFaction = { ...FACTION_RULES[playerId], ...loaded[0] };
-      state.enemyFaction = { ...FACTION_RULES[enemyId], ...loaded[1] };
-      stateAudioGameStarted = true; playMusic(gameMusic); goFullscreen(); state.gameStarted = true;
-      document.getElementById('faction-setup').style.display = 'none';
-      document.body.classList.add('match-active'); document.getElementById('start-screen').style.display = 'none';
+      const factions = [];
+      for (const id of AVAILABLE_FACTIONS) factions.push(await loadFactionFile(id));
+      renderFactionChoices(factions);
+      status.textContent = 'Choose your country and the bot country.';
+      document.getElementById('faction-confirm').disabled = false;
+    } catch (error) {
+      status.textContent = 'Country loading failed: ' + error.message;
+    }
+  };
+  document.getElementById('faction-back').onclick = () => {
+    document.getElementById('faction-picker').style.display = 'none';
+  };
+  document.getElementById('faction-confirm').onclick = async () => {
+    const status = document.getElementById('faction-status');
+    try {
+      state.playerFaction = await loadFactionFile(selectedPlayerFactionId);
+      state.enemyFaction = await loadFactionFile(selectedBotFactionId);
+      stateAudioGameStarted = true;
+      playMusic(gameMusic);
+      goFullscreen();
+      state.gameStarted = true;
+      document.getElementById('faction-picker').style.display = 'none';
+      document.body.classList.add('match-active');
+      document.getElementById('start-screen').style.display = 'none';
       initRealMatchWorld();
-    } catch (e) { summary.textContent = 'Could not load army: '+e.message; }
-    finally { go.disabled = false; }
+    } catch (error) {
+      status.textContent = 'Cannot start: ' + error.message;
+    }
   };
 
   const coalitionMenu = document.getElementById('coalition-menu');
@@ -4344,7 +4496,7 @@ window.addEventListener('DOMContentLoaded', () => {
   }
 
   function enqueueUnitForTeam(team, unitType) {
-    if (!factionAllows(team, 'unit', unitType)) return false;
+    if (!isUnitAllowedForTeam(team, unitType)) return false;
     const hasPow = team === 'player' ? state.hasPower : state.enemyHasPower;
     if (!hasPow) return false;
     const spec = UNIT_SPECS[unitType];
@@ -4381,7 +4533,7 @@ window.addEventListener('DOMContentLoaded', () => {
   }
 
   function startBuildForTeam(team, bType, x, z, rotY = 0, dozerUnit = null) {
-    if (!factionAllows(team, 'building', bType) || !isBuildingUnlockedForTeam(team, bType)) return false;
+    if (!isBuildingAllowedForTeam(team, bType) || !isBuildingUnlockedForTeam(team, bType)) return false;
     const sp = BUILDING_SPECS[bType];
     const pool = team === 'player' ? state.cash : state.enemyCash;
     if (pool < sp.cost || !canPlaceBuildingAt(bType, x, z, 3.0)) return false;
@@ -4508,7 +4660,7 @@ window.addEventListener('DOMContentLoaded', () => {
 
     const buttons = [];
     if (hasDozerSelected || state.placementType) {
-      ['command', 'supply', 'power', 'barracks', 'factory', 'airfield', 'cannon', 'aa', 'watchtower', 'wire'].filter(t => factionAllows(team, 'building', t)).forEach(t => {
+      ['command', 'supply', 'power', 'barracks', 'factory', 'airfield', 'cannon', 'aa', 'watchtower', 'wire'].filter(t => isBuildingAllowedForTeam(team,t)).forEach(t => {
         const sp = BUILDING_SPECS[t];
         const unlocked = isBuildingUnlockedForTeam(team,t);
         const bCnt = countTeamBuildings(team, t);
@@ -4550,7 +4702,7 @@ window.addEventListener('DOMContentLoaded', () => {
           key: 'rpg_soldier', title: getUnitName('rpg_soldier'), isBuilding: false, countText: `×${countTeamUnits(team, 'rpg_soldier')}`,
           cost: '$300', disabled: !(team==='enemy'?state.enemyHasPower:state.hasPower) || localCash() < 300, onClick: () => enqueueUnit('rpg_soldier')
         });
-        ['sniper_soldier','mortar_soldier','drone_soldier'].filter(key => factionAllows(team, 'unit', key)).forEach(key => {
+        ['sniper_soldier','mortar_soldier','drone_soldier'].filter(key => isUnitAllowedForTeam(team,key)).forEach(key => {
           const sp = UNIT_SPECS[key];
           buttons.push({ key, title: getUnitName(key), isBuilding: false,
             countText: `×${countTeamUnits(team, key)}`, cost: '$' + sp.cost,
@@ -4569,7 +4721,7 @@ window.addEventListener('DOMContentLoaded', () => {
           key: 'rocket', title: getUnitName('rocket'), isBuilding: false, countText: `×${countTeamUnits(team, 'rocket')}`,
           cost: '$950', disabled: !(team==='enemy'?state.enemyHasPower:state.hasPower) || localCash() < 950, onClick: () => enqueueUnit('rocket')
         });
-        ['apc','suicide_car'].filter(key => factionAllows(team, 'unit', key)).forEach(key => {
+        ['apc','suicide_car'].filter(key => isUnitAllowedForTeam(team,key)).forEach(key => {
           const sp = UNIT_SPECS[key];
           buttons.push({ key, title: getUnitName(key), isBuilding: false,
             countText: `×${countTeamUnits(team,key)}`, cost: '$'+sp.cost,
@@ -5204,7 +5356,7 @@ window.addEventListener('DOMContentLoaded', () => {
       if (!builtSomething && state.enemyHasPower) {
         // Build a real defensive perimeter around the command/base, not just
         // scattered structures beside supply nodes.
-        const defPlan = ['cannon', 'aa', 'watchtower', 'wire'].filter(t => factionAllows('enemy','building',t));
+        const defPlan = ['cannon', 'aa', 'watchtower', 'wire'];
         const base = buildings.find(b => b.alive && b.team === 'enemy' && b.type === 'command') || anchor;
         for (const dType of defPlan) {
           const cnt = countTeamBuildings('enemy', dType);
@@ -5236,7 +5388,7 @@ window.addEventListener('DOMContentLoaded', () => {
             enqueueUnitForTeam('enemy', 'sniper_soldier');
           } else if (countTeamUnits('enemy', 'mortar_soldier') < 2 && state.enemyCash >= 500) {
             enqueueUnitForTeam('enemy', 'mortar_soldier');
-          } else if (factionAllows('enemy','unit','drone_soldier') && countTeamUnits('enemy', 'drone_soldier') < 2 && state.enemyCash >= 550) {
+          } else if (isUnitAllowedForTeam('enemy','drone_soldier') && countTeamUnits('enemy', 'drone_soldier') < 2 && state.enemyCash >= 550) {
             enqueueUnitForTeam('enemy', 'drone_soldier');
           } else if (countTeamUnits('enemy', 'soldier') < 8) {
             enqueueUnitForTeam('enemy', 'soldier');
@@ -5253,7 +5405,7 @@ window.addEventListener('DOMContentLoaded', () => {
             + units.filter(u=>u.alive && u.team==='enemy' && u.type==='apc').reduce((sum,c)=>sum+(c.passengers||[]).length,0);
           const roll = Math.random();
           const uChoice = apcCount < 2 && infantryCount >= 5 && roll < 0.22 ? 'apc'
-            : (factionAllows('enemy','unit','suicide_car') && suicideCount < 3 && roll < 0.38 ? 'suicide_car'
+            : (isUnitAllowedForTeam('enemy','suicide_car') && suicideCount < 3 && roll < 0.38 ? 'suicide_car'
             : (roll < 0.62 ? 'tank' : (roll < 0.82 ? 'rocket' : 'technical')));
           enqueueUnitForTeam('enemy', uChoice);
         }
@@ -5435,10 +5587,17 @@ window.addEventListener('DOMContentLoaded', () => {
       for (let v = 0; v < posAttr.count; v++) {
         const vx = posAttr.getX(v);
         const vy = posAttr.getY(v);
-        const wave = Math.sin(vx * 3.8 - nowSec * 7.5 + fl.phase + vy * 1.4) * (0.14 * Math.min(1, vx));
+        const edge = Math.max(0, Math.min(1, vx));
+        const travel = vx * 5.2 - nowSec * 5.8 + fl.phase;
+        const broad = Math.sin(travel + vy * 1.25) * 0.62;
+        const ripple = Math.sin(travel * 1.85 - vy * 2.1 + fl.windPhase) * 0.24;
+        const flutter = Math.sin(nowSec * 2.1 + vx * 8.0 + fl.phase) * 0.14;
+        const sag = -0.07 * edge * (1 - Math.abs(vy) * 1.4);
+        const wave = (broad + ripple + flutter) * (fl.waveStrength || 0.14) * edge + sag;
         posAttr.setZ(v, wave);
       }
       posAttr.needsUpdate = true;
+      fl.cloth.geometry.computeVertexNormals();
     }
 
     for (let i = powerChimneys.length - 1; i >= 0; i--) {
