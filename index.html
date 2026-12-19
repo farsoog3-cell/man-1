@@ -5354,21 +5354,27 @@ window.addEventListener('DOMContentLoaded', () => {
       }
 
       if (!builtSomething && state.enemyHasPower) {
-        // Build a real defensive perimeter around the command/base, not just
-        // scattered structures beside supply nodes.
-        const defPlan = ['cannon', 'aa', 'watchtower', 'wire'];
+        // Faction-specific defensive doctrine:
+        // Egypt may build cannon, anti-air and wire, but never watchtowers.
+        // Syria may build watchtowers only; the other defensive structures
+        // are hidden/blocked by its faction definition.
+        const defensivePlan = [
+          { type: 'cannon', cap: 5 },
+          { type: 'aa', cap: 4 },
+          { type: 'wire', cap: 8 },
+          { type: 'watchtower', cap: 4 }
+        ].filter(item => isBuildingAllowedForTeam('enemy', item.type));
         const base = buildings.find(b => b.alive && b.team === 'enemy' && b.type === 'command') || anchor;
-        for (const dType of defPlan) {
-          const cnt = countTeamBuildings('enemy', dType);
-          const maxCap = dType === 'wire' ? 12 : (dType === 'aa' ? 6 : 5);
-          if (cnt >= maxCap || state.enemyCash < BUILDING_SPECS[dType].cost) continue;
+        for (const item of defensivePlan) {
+          const cnt = countTeamBuildings('enemy', item.type);
+          if (cnt >= item.cap || state.enemyCash < BUILDING_SPECS[item.type].cost) continue;
           for (let attempt = 0; attempt < 14; attempt++) {
-            const slot = cnt * 2 + attempt;
+            const slot = cnt * 3 + attempt;
             const ang = slot * 2.399963229728653;
-            const rad = dType === 'wire' ? 31 + (attempt % 2) * 4 : 39 + (attempt % 3) * 5;
+            const rad = item.type === 'wire' ? 31 + (attempt % 3) * 3 : 39 + (attempt % 3) * 5;
             const spotX = THREE.MathUtils.clamp(base.x + Math.cos(ang) * rad, -HALF_MAP + 26, HALF_MAP - 26);
             const spotZ = THREE.MathUtils.clamp(base.z + Math.sin(ang) * rad, -HALF_MAP + 26, HALF_MAP - 26);
-            if (startBuildForTeam('enemy', dType, spotX, spotZ, ang, aiDozer)) {
+            if (startBuildForTeam('enemy', item.type, spotX, spotZ, ang, aiDozer)) {
               builtSomething = true;
               break;
             }
@@ -5404,9 +5410,17 @@ window.addEventListener('DOMContentLoaded', () => {
           const infantryCount = units.filter(u=>u.alive && u.team==='enemy' && isInfantryUnit(u.type)).length
             + units.filter(u=>u.alive && u.team==='enemy' && u.type==='apc').reduce((sum,c)=>sum+(c.passengers||[]).length,0);
           const roll = Math.random();
-          const uChoice = apcCount < 2 && infantryCount >= 5 && roll < 0.22 ? 'apc'
-            : (isUnitAllowedForTeam('enemy','suicide_car') && suicideCount < 3 && roll < 0.38 ? 'suicide_car'
-            : (roll < 0.62 ? 'tank' : (roll < 0.82 ? 'rocket' : 'technical')));
+          const playerArmour = units.filter(u => u.alive && u.team === 'player' && ['tank','rocket','apc','technical'].includes(u.type)).length;
+          const playerInfantry = units.filter(u => u.alive && u.team === 'player' && isInfantryUnit(u.type)).length;
+          const enemyRocketCount = countTeamUnits('enemy', 'rocket');
+          const enemyTankCount = countTeamUnits('enemy', 'tank');
+          // Counter the army the player is actually fielding instead of using
+          // the same fixed random mix in every match.
+          const uChoice = apcCount < 2 && infantryCount >= 5 && roll < 0.18 ? 'apc'
+            : (isUnitAllowedForTeam('enemy','suicide_car') && playerArmour >= 3 && suicideCount < 3 && roll < 0.34 ? 'suicide_car'
+            : (playerArmour >= 3 && enemyRocketCount < Math.max(2, Math.ceil(playerArmour * 0.55)) ? 'rocket'
+            : (playerInfantry >= 6 && enemyTankCount < 5 ? 'tank'
+            : (roll < 0.48 ? 'tank' : (roll < 0.76 ? 'rocket' : 'technical')))));
           enqueueUnitForTeam('enemy', uChoice);
         }
       });
@@ -5414,7 +5428,9 @@ window.addEventListener('DOMContentLoaded', () => {
       const enemyAirfields = buildings.filter(b => b.alive && !b.constructing && b.team === 'enemy' && b.type === 'airfield');
       enemyAirfields.forEach(af => {
         if (af.queue.length < 2) {
-          if (getAirfieldMigCount(af) < 2 && state.enemyCash >= 1400 && Math.random() < 0.5) {
+          const playerAirCount = units.filter(u => u.alive && u.team === 'player' && u.isAir && u.airState !== 'crashing').length;
+          const preferMig = playerAirCount > 0 ? Math.random() < 0.82 : Math.random() < 0.38;
+          if (getAirfieldMigCount(af) < 2 && state.enemyCash >= 1400 && preferMig) {
             enqueueUnitForTeam('enemy', 'mig');
           } else if (countTeamUnits('enemy', 'heli') < 4 && state.enemyCash >= 1100) {
             enqueueUnitForTeam('enemy', 'heli');
