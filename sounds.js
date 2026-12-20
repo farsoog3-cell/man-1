@@ -37,7 +37,8 @@ window.GAME_SOUNDS = {
     tank:            'tank_fire.wav',         // [مفعّل] إطلاق قذيفة الدبابة
     tankHit:         'tank_impact.wav',       // [مفعّل] إصابة قذيفة الدبابة
     tankIdle:        'tank_idle.wav',         // [مفعّل] (تتكرر) الدبابة واقفة (محرك دائر)
-    tankMove:        'tank_move.wav',         // [مفعّل] (تتكرر) الدبابة تمشي
+    tankMove:        'tank_move.wav',         // [مفعّل] (تتكرر) محرك الدبابة وهي تمشي
+    tankTracks:      'tank_tracks.wav',       // [مفعّل] (تتكرر) صوت جنازير الدبابة وهي تمشي (مع tank_move)
 
     /* --- المركبات --- */
     engine:          'engine_idle.wav',       // [مفعّل] (تتكرر) محرك مركبة واقفة
