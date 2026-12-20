@@ -2793,60 +2793,49 @@ window.addEventListener('DOMContentLoaded', () => {
       meshGroup.add(base, gunHead);
 
     } else if (type === 'watchtower') {
+      // Open-top observation tower: four defensive walls, no roof or ceiling.
       const pad = new THREE.Mesh(new THREE.BoxGeometry(5.8, 0.45, 5.8), mat.concreteDark); pad.position.y = 0.22;
-      for (let i = -2; i <= 2; i++) {
-        const fBag = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.46, 0.62), mat.sandbag);
-        fBag.position.set(i * 1.12, 0.23, 3.05);
-        const bBag = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.46, 0.62), mat.sandbag);
-        bBag.position.set(i * 1.12, 0.23, -3.05);
-        const lBag = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.46, 1.05), mat.sandbag);
-        lBag.position.set(-3.05, 0.23, i * 1.12);
-        const rBag = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.46, 1.05), mat.sandbag);
-        rBag.position.set(3.05, 0.23, i * 1.12);
-        meshGroup.add(fBag, bBag, lBag, rBag);
-      }
-      [[-1.6, -1.6], [1.6, -1.6], [-1.6, 1.6], [1.6, 1.6]].forEach(([lx, lz]) => {
-        const leg = new THREE.Mesh(new THREE.BoxGeometry(0.45, 5.2, 0.45), mat.steel);
-        leg.position.set(lx, 2.8, lz);
-        meshGroup.add(leg);
-      });
-      const deck = new THREE.Mesh(new THREE.BoxGeometry(4.8, 0.4, 4.8), mat.brightSilver); deck.position.y = 5.4;
-      const parapet = new THREE.Mesh(new THREE.BoxGeometry(4.6, 1.05, 4.6), mat.silver); parapet.position.y = 6.08;
+      meshGroup.add(pad);
+      const wallMat = mat.concreteDark || mat.steel;
+      const wallH = 4.8, wallY = 2.75, wallT = 0.42, wallW = 5.35;
+      const frontWall = new THREE.Mesh(new THREE.BoxGeometry(wallW, wallH, wallT), wallMat);
+      frontWall.position.set(0, wallY, 2.68);
+      const backWall = new THREE.Mesh(new THREE.BoxGeometry(wallW, wallH, wallT), wallMat);
+      backWall.position.set(0, wallY, -2.68);
+      const leftWall = new THREE.Mesh(new THREE.BoxGeometry(wallT, wallH, wallW), wallMat);
+      leftWall.position.set(-2.68, wallY, 0);
+      const rightWall = new THREE.Mesh(new THREE.BoxGeometry(wallT, wallH, wallW), wallMat);
+      rightWall.position.set(2.68, wallY, 0);
+      meshGroup.add(frontWall, backWall, leftWall, rightWall);
+      // Sandbags sit on the wall edges; the center remains completely open to the sky.
       for (let k = -1; k <= 1; k++) {
-        const topF = new THREE.Mesh(new THREE.BoxGeometry(1.02, 0.38, 0.52), mat.sandbag);
-        topF.position.set(k * 1.15, 5.75, 2.15);
-        const topB = new THREE.Mesh(new THREE.BoxGeometry(1.02, 0.38, 0.52), mat.sandbag);
-        topB.position.set(k * 1.15, 5.75, -2.15);
-        const topL = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.38, 1.02), mat.sandbag);
-        topL.position.set(-2.15, 5.75, k * 1.15);
-        const topR = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.38, 1.02), mat.sandbag);
-        topR.position.set(2.15, 5.75, k * 1.15);
-        meshGroup.add(topF, topB, topL, topR);
+        const bags = [
+          [new THREE.BoxGeometry(1.15,0.42,0.58), [k*1.55,5.35,2.68]],
+          [new THREE.BoxGeometry(1.15,0.42,0.58), [k*1.55,5.35,-2.68]],
+          [new THREE.BoxGeometry(0.58,0.42,1.15), [-2.68,5.35,k*1.55]],
+          [new THREE.BoxGeometry(0.58,0.42,1.15), [2.68,5.35,k*1.55]]
+        ];
+        for (const [geoBag,pos] of bags) { const bag=new THREE.Mesh(geoBag,mat.sandbag); bag.position.set(...pos); meshGroup.add(bag); }
       }
-      const wtFlag = createFlutteringTeamFlag(tTrim, 2.2, 0.72, team === 'player');
-      wtFlag.flagGroup.position.set(-2.0, 5.6, -2.0);
-      meshGroup.add(wtFlag.flagGroup);
-      if (registerAnimations) flutteringFlags.push(wtFlag);
-
-      gunHead = new THREE.Group();
-      gunHead.position.y = 5.6;
-      [-1.05, 1.05].forEach((gx) => {
-        const guardRig = buildSoldierRig(tTrim, (m) => m, 'rifle');
-        guardRig.soldierRoot.scale.setScalar(0.85);
-        guardRig.soldierRoot.position.set(gx, 0, 0.35);
-        gunHead.add(guardRig.soldierRoot);
+      [[-2.55,-2.55],[2.55,-2.55],[-2.55,2.55],[2.55,2.55]].forEach(([lx,lz]) => {
+        const post = new THREE.Mesh(new THREE.BoxGeometry(0.38,5.5,0.38),mat.steel);
+        post.position.set(lx,2.9,lz); meshGroup.add(post);
       });
-      meshGroup.add(pad, deck, parapet, gunHead);
-
     } else if (type === 'wire') {
-      const baseBar = new THREE.Mesh(new THREE.BoxGeometry(6.8, 0.25, 1.6), mat.darkMetal); baseBar.position.y = 0.12;
-      meshGroup.add(baseBar);
-      for (let c = 0; c < 4; c++) {
-        const coil = new THREE.Mesh(new THREE.TorusGeometry(0.68, 0.045, 8, 18), mat.steel);
-        coil.rotation.y = Math.PI / 2;
-        coil.position.set(-2.2 + c * 1.45, 0.75, 0);
-        coil.scale.set(1.2, 0.95, 1);
-        meshGroup.add(coil);
+      // A wall-like chain-link fence panel: visible mesh, sturdy posts, open sight lines.
+      const railMat = mat.darkMetal || mat.steel;
+      const postGeo = new THREE.BoxGeometry(0.22, 4.5, 0.22);
+      [-3.25,3.25].forEach(x => { const post=new THREE.Mesh(postGeo,mat.brightSilver||railMat); post.position.set(x,2.25,0); meshGroup.add(post); });
+      const topRail=new THREE.Mesh(new THREE.BoxGeometry(6.65,0.16,0.16),railMat); topRail.position.y=4.35;
+      const bottomRail=new THREE.Mesh(new THREE.BoxGeometry(6.65,0.16,0.16),railMat); bottomRail.position.y=0.18;
+      meshGroup.add(topRail,bottomRail);
+      const gridMat = new THREE.MeshBasicMaterial({color:0x9aa7ad,transparent:true,opacity:0.72});
+      for (let x=-2.9; x<=2.91; x+=0.42) { const bar=new THREE.Mesh(new THREE.BoxGeometry(0.045,4.1,0.045),gridMat); bar.position.set(x,2.25,0); meshGroup.add(bar); }
+      for (let y=0.35; y<=4.2; y+=0.42) { const bar=new THREE.Mesh(new THREE.BoxGeometry(6.35,0.045,0.045),gridMat); bar.position.set(0,y,0); meshGroup.add(bar); }
+      // Diagonal strands create the characteristic chain-link appearance.
+      for (let x=-3.0; x<2.9; x+=0.42) {
+        const d1=new THREE.Mesh(new THREE.BoxGeometry(0.035,4.0,0.035),gridMat); d1.position.set(x+0.2,2.25,0); d1.rotation.z=0.48; meshGroup.add(d1);
+        const d2=new THREE.Mesh(new THREE.BoxGeometry(0.035,4.0,0.035),gridMat); d2.position.set(x+0.2,2.25,0); d2.rotation.z=-0.48; meshGroup.add(d2);
       }
     }
 
@@ -2880,33 +2869,6 @@ window.addEventListener('DOMContentLoaded', () => {
     e.stopPropagation();
     rotateGhost();
   };
-
-  function distanceToWireSpan(wire, px, pz) {
-    if (!wire || !wire.isTowerLink || !wire.linkStart || !wire.linkEnd) return Math.hypot(px-wire.x,pz-wire.z);
-    const ax=wire.linkStart.x, az=wire.linkStart.z, dx=wire.linkEnd.x-ax, dz=wire.linkEnd.z-az;
-    const t=THREE.MathUtils.clamp(((px-ax)*dx+(pz-az)*dz)/Math.max(0.001,dx*dx+dz*dz),0,1);
-    return Math.hypot(px-(ax+dx*t),pz-(az+dz*t));
-  }
-
-  function connectCompletedWatchtower(tower) {
-    if (!tower || !tower.alive || tower.type !== 'watchtower' || tower.constructing || tower._wireLinkCreated) return;
-    const peer = buildings.filter(other => other !== tower && other.alive && !other.constructing &&
-      other.type === 'watchtower' && other.team === tower.team &&
-      !(other._wireLinkedTo && other._wireLinkedTo.has(tower._netId)))
-      .map(other => ({other, d:Math.hypot(other.x-tower.x,other.z-tower.z)}))
-      .filter(item => item.d >= 7 && item.d <= 58)
-      .sort((a,b) => a.d-b.d)[0];
-    if (!peer) return;
-    const other=peer.other, dx=tower.x-other.x, dz=tower.z-other.z, span=peer.d;
-    const wire=createBuilding('wire',tower.team,(tower.x+other.x)*0.5,(tower.z+other.z)*0.5,false,-Math.atan2(dz,dx));
-    wire.isTowerLink=true;
-    wire.linkStart={x:other.x,z:other.z}; wire.linkEnd={x:tower.x,z:tower.z};
-    wire.meshGroup.scale.x=span/6.8;
-    wire.radius=span*0.5+1.2;
-    other._wireLinkedTo=other._wireLinkedTo||new Set(); tower._wireLinkedTo=tower._wireLinkedTo||new Set();
-    other._wireLinkedTo.add(tower._netId); tower._wireLinkedTo.add(other._netId);
-    tower._wireLinkCreated=true;
-  }
 
   function createBuilding(type, team, x, z, isConstructing = false, rotY = 0) {
     const spec = BUILDING_SPECS[type];
@@ -2989,7 +2951,6 @@ window.addEventListener('DOMContentLoaded', () => {
     };
     buildings.push(bObj);
     if (typeof netEntityMap !== 'undefined') netEntityMap.set(bObj._netId,bObj);
-    if (type === 'watchtower' && !isConstructing && !netApplying) connectCompletedWatchtower(bObj);
     if (type === 'power' && built.chimneyTipLocal) {
       const cosR = Math.cos(rotY), sinR = Math.sin(rotY);
       const lx = built.chimneyTipLocal.x, ly = built.chimneyTipLocal.y, lz = built.chimneyTipLocal.z;
@@ -5728,11 +5689,7 @@ window.addEventListener('DOMContentLoaded', () => {
       }
 
       if (b.constructing) {
-        let builder = b._builderRef;
-        if (!builder || !builder.alive || !builder.buildTask || builder.buildTask.building !== b) {
-          builder = units.find(u => u.alive && u.type === 'dozer' && u.team === b.team && u.buildTask && u.buildTask.building === b) || null;
-          b._builderRef = builder;
-        }
+        const builder = units.find(u => u.alive && u.type === 'dozer' && u.team === b.team && u.buildTask && u.buildTask.building === b);
         if (builder && Math.hypot(builder.x - b.x, builder.z - b.z) <= b.radius + 5.8) {
           b.buildProgress += dt;
           const ratio = Math.min(1, b.buildProgress / b.buildDuration);
@@ -5740,16 +5697,8 @@ window.addEventListener('DOMContentLoaded', () => {
           b.hp = b.maxHp * (0.25 + ratio * 0.75);
           b.barFill.scale.x = Math.max(0.01, ratio);
           b.barFill.position.x = -3.0 * (1 - ratio);
-          b.buildSmokeTimer = (b.buildSmokeTimer || 0) - dt;
-          if (b.buildSmokeTimer <= 0) {
-            b.buildSmokeTimer = 0.85;
-            spawnTrail(b.x + (Math.random() - 0.5) * b.radius, 2.2, b.z + (Math.random() - 0.5) * b.radius, 'smoke', 0, 1.0, 0, 0.65);
-          }
-          b.buildHudTimer = (b.buildHudTimer || 0) - dt;
-          if (b.buildHudTimer <= 0 && (state.selected.includes(b) || state.selected.includes(builder))) {
-            b.buildHudTimer = 0.25;
-            refreshHUD();
-          }
+          if (Math.random() < 0.25) spawnTrail(b.x + (Math.random() - 0.5) * b.radius, 2.2, b.z + (Math.random() - 0.5) * b.radius, 'smoke', 0, 1.5, 0, 0.9);
+          if (state.selected.includes(b) || state.selected.includes(builder)) refreshHUD();
 
           if (ratio >= 1) {
             b.constructing = false;
@@ -5758,8 +5707,6 @@ window.addEventListener('DOMContentLoaded', () => {
             b.buildRigGroup.visible = false;
             b.buildBarGroup.visible = false;
             builder.buildTask = null;
-            b._builderRef = null;
-            if (b.type === 'watchtower') connectCompletedWatchtower(b);
             if (b.type === 'supply') spawnUnit('harvester', b.team, b.x, b.z + b.radius + 5, b);
             recalcAllPower();
             if (b.team === 'player') refreshHUD();
@@ -5812,11 +5759,21 @@ window.addEventListener('DOMContentLoaded', () => {
         b.wireHitTimer -= dt;
         for (const u of units) {
           if (!u.alive || u.isAir || u.team === b.team) continue;
-          const d = distanceToWireSpan(b,u.x,u.z);
-          if (d < (b.isTowerLink ? 2.7 + u.radius : b.radius + u.radius)) {
-            const ang = Math.atan2(u.z - b.z, u.x - b.x);
-            u.x = b.x + Math.cos(ang) * (b.radius + u.radius + 0.15);
-            u.z = b.z + Math.sin(ang) * (b.radius + u.radius + 0.15);
+          const d = Math.hypot(u.x - b.x, u.z - b.z);
+          if (d < b.radius + u.radius) {
+            if (b.isTowerLink && b.linkStart && b.linkEnd) {
+              const dx=b.linkEnd.x-b.linkStart.x, dz=b.linkEnd.z-b.linkStart.z;
+              const len=Math.max(0.001,Math.hypot(dx,dz)), nx=-dz/len, nz=dx/len;
+              const side=((u.x-b.linkStart.x)*nx+(u.z-b.linkStart.z)*nz)>=0?1:-1;
+              const t=THREE.MathUtils.clamp(((u.x-b.linkStart.x)*dx+(u.z-b.linkStart.z)*dz)/(len*len),0,1);
+              const nearestX=b.linkStart.x+dx*t, nearestZ=b.linkStart.z+dz*t;
+              u.x=nearestX+nx*side*(2.7+u.radius+0.12);
+              u.z=nearestZ+nz*side*(2.7+u.radius+0.12);
+            } else {
+              const ang=Math.atan2(u.z-b.z,u.x-b.x);
+              u.x=b.x+Math.cos(ang)*(b.radius+u.radius+0.15);
+              u.z=b.z+Math.sin(ang)*(b.radius+u.radius+0.15);
+            }
             if (isInfantryUnit(u.type) && u.wireDamageTimer <= 0) {
               u.hp -= 14;
               u.wireDamageTimer = 0.65;
@@ -6631,7 +6588,7 @@ window.addEventListener('DOMContentLoaded', () => {
       if (!hit && p.y <= 3.8) {
         for (const b of buildings) {
           if (!b.alive || b.team === p.team) continue;
-          if (distanceToWireSpan(b,p.x,p.z) < (b.isTowerLink ? 2.8 : b.radius + 1.0)) {
+          if (Math.hypot(b.x - p.x, b.z - p.z) < b.radius + 1.0) {
             b.hp -= p.dmg;
             if (b.hp <= 0) {
               b.alive = false;
