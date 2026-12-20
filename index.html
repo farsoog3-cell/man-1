@@ -4981,17 +4981,9 @@ window.addEventListener('DOMContentLoaded', () => {
     if (!state.placementType) { buildGridGroup.visible = false; return; }
     buildGridGroup.visible = true;
     buildGridGroup.position.set(pt.x, 0, pt.z);
-
-    // Keep the placement ghost responsive, but avoid scanning every building
-    // and supply node for every high-frequency pointer event.
-    const now = performance.now();
-    const last = updateGridPreview._lastCheck;
-    if (!last || last.type !== state.placementType || now - last.time >= 50) {
-      const valid = canPlaceBuildingAt(state.placementType, pt.x, pt.z, 3.0);
-      gridPlane.material = valid ? mat.gridValid : mat.gridInvalid;
-      ghostWire.material.color.setHex(valid ? 0x4ade80 : 0xef4444);
-      updateGridPreview._lastCheck = { x: pt.x, z: pt.z, time: now, type: state.placementType };
-    }
+    const valid = canPlaceBuildingAt(state.placementType, pt.x, pt.z, 3.0);
+    gridPlane.material = valid ? mat.gridValid : mat.gridInvalid;
+    ghostWire.material.color.setHex(valid ? 0x4ade80 : 0xef4444);
   }
 
   function pickEntityAt(cx, cy) {
@@ -5179,11 +5171,7 @@ window.addEventListener('DOMContentLoaded', () => {
 
   window.addEventListener('pointermove', e => {
     if (!state.gameStarted) return;
-    // Raycast only while a placement/target preview is active. Normal camera
-    // drags and ordinary pointer movement do not need a ground intersection.
-    if (state.placementType || state.coalitionTargetType || state.guardTargetMode) {
-      updateGridPreview(e.clientX, e.clientY);
-    }
+    updateGridPreview(e.clientX, e.clientY);
     if (!dragging) return;
     const dx = e.clientX - dragStart.x, dy = e.clientY - dragStart.y;
     if (state.panMode || e.buttons === 4) {
@@ -5610,6 +5598,36 @@ window.addEventListener('DOMContentLoaded', () => {
 
   }
 
+  // Spatial broad-phase for unit separation. Exact collision rules remain below;
+  // the grid only skips pairs that are too far apart to collide.
+  const UNIT_GRID_CELL_SIZE = 16;
+  const unitSpatialGrid = new Map();
+  function unitGridKey(cx, cz) { return cx + ',' + cz; }
+  function rebuildUnitSpatialGrid() {
+    unitSpatialGrid.clear();
+    for (let i = 0; i < units.length; i++) {
+      const u = units[i];
+      if (!u || !u.alive) continue;
+      const cx = Math.floor(u.x / UNIT_GRID_CELL_SIZE);
+      const cz = Math.floor(u.z / UNIT_GRID_CELL_SIZE);
+      const key = unitGridKey(cx, cz);
+      let cell = unitSpatialGrid.get(key);
+      if (!cell) unitSpatialGrid.set(key, cell = []);
+      cell.push(i);
+    }
+  }
+  function forEachNearbyUnitIndex(x, z, callback) {
+    const cx = Math.floor(x / UNIT_GRID_CELL_SIZE);
+    const cz = Math.floor(z / UNIT_GRID_CELL_SIZE);
+    for (let oz = -1; oz <= 1; oz++) {
+      for (let ox = -1; ox <= 1; ox++) {
+        const cell = unitSpatialGrid.get(unitGridKey(cx + ox, cz + oz));
+        if (!cell) continue;
+        for (let k = 0; k < cell.length; k++) callback(cell[k]);
+      }
+    }
+  }
+
   let lastTime = performance.now();
   let fpsFrames = 0, fpsTimer = 0;
 
@@ -5985,6 +6003,10 @@ window.addEventListener('DOMContentLoaded', () => {
       }
     }
 
+    // Build once per simulation frame. A 16-unit cell is much larger than
+    // any ground-unit collision diameter, while fast units move only a small
+    // fraction of a cell per frame at the game's capped timestep.
+    rebuildUnitSpatialGrid();
     for (let i = 0; i < units.length; i++) {
       const u = units[i];
       if (!u || !u.alive) continue;
@@ -6613,15 +6635,19 @@ window.addEventListener('DOMContentLoaded', () => {
         updateSoldierRigAnimation(u.soldierRig, chosenAnim, u.animTime, 1.0, recoilAmount, u.proneDropProgress);
       }
 
-      for (let j = i + 1; j < units.length; j++) {
-        const v = units[j];
-        if (!v.alive || u.isAir !== v.isAir || u.airState === 'crashing' || v.airState === 'crashing') continue;
-        const dx = v.x - u.x, dz = v.z - u.z, dist = Math.hypot(dx, dz), minD = u.radius + v.radius + 0.5;
-        if (dist > 0.01 && dist < minD) {
-          const push = (minD - dist) * 0.45;
-          u.x -= (dx / dist) * push; u.z -= (dz / dist) * push;
-          v.x += (dx / dist) * push; v.z += (dz / dist) * push;
-        }
+      if (u.airState !== 'crashing') {
+        forEachNearbyUnitIndex(u.x, u.z, j => {
+          if (j <= i) return;
+          const v = units[j];
+          if (!v || !v.alive || u.isAir !== v.isAir || v.airState === 'crashing') return;
+          const dx = v.x - u.x, dz = v.z - u.z;
+          const dist = Math.hypot(dx, dz), minD = u.radius + v.radius + 0.5;
+          if (dist > 0.01 && dist < minD) {
+            const push = (minD - dist) * 0.45;
+            u.x -= (dx / dist) * push; u.z -= (dz / dist) * push;
+            v.x += (dx / dist) * push; v.z += (dz / dist) * push;
+          }
+        });
       }
 
       u.x = THREE.MathUtils.clamp(u.x, -HALF_MAP + 5, HALF_MAP - 5);
@@ -6890,14 +6916,7 @@ window.addEventListener('DOMContentLoaded', () => {
       vis = state.visibleCount;
     }
 
-    // The minimap is a secondary display; refresh it at 10 Hz instead of
-    // repainting and rescanning every unit/building on every rendered frame.
-    if (step._minimapTimer === undefined) step._minimapTimer = 0.10;
-    step._minimapTimer += dt;
-    if (step._minimapTimer >= 0.10) {
-      step._minimapTimer = 0;
-      drawMinimap();
-    }
+    drawMinimap();
     if (VFX) VFX.beforeRender(); renderer.render(scene, camera);
   }
 
