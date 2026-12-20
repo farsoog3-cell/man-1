@@ -1104,15 +1104,18 @@
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
+<script src="./sounds.js"></script>
 <script>
 window.addEventListener('DOMContentLoaded', () => {
+  // File names live in sounds.js (window.GAME_SOUNDS); the values below are only fallbacks.
+  const GS = window.GAME_SOUNDS || {};
   const audioFiles = {
-    menu: 'assets/audio/menu-music.wav',
-    game: 'assets/audio/game-music.wav',
-    click: 'assets/audio/button-click.wav'
+    menu: 'assets/audio/' + ((GS.music && GS.music.menu) || 'menu-music.wav'),
+    game: 'assets/audio/' + ((GS.music && GS.music.game) || 'game-music.wav'),
+    click: 'assets/audio/' + ((GS.music && GS.music.click) || 'button-click.wav')
   };
   // Replace the silent WAV files in assets/audio with your own recordings; keep the filenames.
-  const armySoundFiles = {
+  const armySoundFiles = Object.assign({
     rifle: 'rifle_shot.wav', sniper: 'sniper_shot.wav', rpg: 'rpg_launch.wav',
     mortar: 'mortar_fire.wav', mortarHit: 'mortar_impact.wav', tank: 'tank_fire.wav',
     tankHit: 'tank_impact.wav', rocket: 'rocket_launch.wav', drone: 'drone_launch.wav',
@@ -1122,7 +1125,7 @@ window.addEventListener('DOMContentLoaded', () => {
     smallBoom: 'explosion_small.wav', largeBoom: 'explosion_large.wav',
     building: 'building_destroy.wav', ui: 'ui_click.wav', apcEngine: 'apc_engine.wav', apcFire: 'apc_machinegun.wav',
     suicideEngine: 'suicide_engine.wav', suicideBlast: 'suicide_blast.wav', transportLoad: 'transport_load.wav', transportUnload: 'transport_unload.wav'
-  };
+  }, GS.army || {});
   const armySoundPool = {};
   Object.entries(armySoundFiles).forEach(([key, file]) => {
     const a = new Audio('assets/audio/' + file); a.preload = 'auto'; a.volume = 0.62;
@@ -1138,15 +1141,81 @@ window.addEventListener('DOMContentLoaded', () => {
   const menuMusic = new Audio(audioFiles.menu);
   const gameMusic = new Audio(audioFiles.game);
   const buttonSound = new Audio(audioFiles.click);
+  // One battle track per country (file names in sounds.js). Falls back to the shared game track.
+  const countryMusic = {};
+  ['egypt', 'syria'].forEach(id => {
+    const file = GS.music && GS.music['game_' + id];
+    if (!file) return;
+    const a = new Audio('assets/audio/' + file); a.loop = true; a.volume = 0.48; countryMusic[id] = a;
+  });
   menuMusic.loop = true; gameMusic.loop = true;
   menuMusic.volume = 0.42; gameMusic.volume = 0.48; buttonSound.volume = 0.65;
   let activeMusic = null;
+
+  /* ---- Battle music through a "field radio": band-limited, slightly crunchy, faint static, low volume.
+         Louder while fighting (combatPing), quieter again in calm. Levels are set in sounds.js (radio). ---- */
+  const RADIO = Object.assign({ calm: 0.10, battle: 0.22, fadeSeconds: 6 }, GS.radio || {});
+  let radioCtx = null, radioGain = null, radioNoiseGain = null, radioCombat = 0, radioTimer = null;
+  const radioSources = new WeakMap();
+  window.combatPing = function (w) { radioCombat = Math.min(1, radioCombat + (w || 0.05)); };
+  function ensureRadio() {
+    if (radioCtx) return radioCtx;
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return null;
+      const ctx = new AC();
+      const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 360; hp.Q.value = 0.7;
+      const mid = ctx.createBiquadFilter(); mid.type = 'peaking'; mid.frequency.value = 1500; mid.gain.value = 5; mid.Q.value = 0.9;
+      const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 3200; lp.Q.value = 0.7;
+      const shaper = ctx.createWaveShaper();
+      const curve = new Float32Array(1024);
+      for (let i = 0; i < 1024; i++) { const x = i / 512 - 1; curve[i] = Math.tanh(x * 2.6) / Math.tanh(2.6); }
+      shaper.curve = curve;
+      const master = ctx.createGain(); master.gain.value = 0;
+      hp.connect(mid); mid.connect(lp); lp.connect(shaper); shaper.connect(master); master.connect(ctx.destination);
+      // faint radio static that rises and falls with the music level
+      const nb = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate), nd = nb.getChannelData(0);
+      for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
+      const ns = ctx.createBufferSource(); ns.buffer = nb; ns.loop = true;
+      const nf = ctx.createBiquadFilter(); nf.type = 'bandpass'; nf.frequency.value = 2400; nf.Q.value = 0.8;
+      const ng = ctx.createGain(); ng.gain.value = 0.035;
+      ns.connect(nf); nf.connect(ng); ng.connect(master); ns.start();
+      radioCtx = ctx; radioGain = master; radioNoiseGain = ng; radioSources.set(ctx, hp);
+      radioTimer = setInterval(() => {
+        radioCombat *= Math.exp(-0.1 / Math.max(1, RADIO.fadeSeconds));
+        if (!activeMusic || activeMusic === menuMusic) return;
+        const lvl = RADIO.calm + (RADIO.battle - RADIO.calm) * Math.min(1, radioCombat * 1.4);
+        radioGain.gain.setTargetAtTime(lvl, ctx.currentTime, 0.9);
+      }, 100);
+    } catch (e) { radioCtx = null; }
+    return radioCtx;
+  }
+  function routeThroughRadio(track) {
+    const ctx = ensureRadio(); if (!ctx) return false;
+    try {
+      if (!radioSources.has(track)) {
+        const src = ctx.createMediaElementSource(track);
+        src.connect(radioSources.get(ctx));
+        radioSources.set(track, src);
+      }
+      track.volume = 1;
+      if (ctx.state === 'suspended') ctx.resume();
+      // short "key-up" burst of static when the radio starts
+      if (radioNoiseGain) { const t = ctx.currentTime; radioNoiseGain.gain.cancelScheduledValues(t); radioNoiseGain.gain.setValueAtTime(0.35, t); radioNoiseGain.gain.exponentialRampToValueAtTime(0.035, t + 0.35); }
+      return true;
+    } catch (e) { track.volume = Math.min(1, RADIO.calm * 2); return false; }
+  }
   function playMusic(track) {
     if (activeMusic === track && !track.paused) return;
-    [menuMusic, gameMusic].forEach(a => { if (a !== track) { a.pause(); a.currentTime = 0; } });
+    [menuMusic, gameMusic, ...Object.values(countryMusic)].forEach(a => { if (a !== track) { a.pause(); a.currentTime = 0; } });
     activeMusic = track;
+    if (track !== menuMusic) { radioCombat = 0; routeThroughRadio(track); }
     const attempt = track.play();
     if (attempt && typeof attempt.catch === 'function') attempt.catch(() => {});
+  }
+  // Battle music of the country the local player commands (host = player side, guest = enemy side).
+  function playGameMusic() {
+    const f = (netRole === 'guest') ? state.enemyFaction : state.playerFaction;
+    playMusic((f && countryMusic[f.id]) || gameMusic);
   }
   function startMenuMusic() {
     if (!document.getElementById('start-screen').style.display || document.getElementById('start-screen').style.display !== 'none') {
@@ -3736,6 +3805,7 @@ window.addEventListener('DOMContentLoaded', () => {
     const p = projectiles.find(item => !item.active);
     if (!p) return;
     p.active = true; p.team = team; p.dmg = dmg; p.kind = kind; p.targetUnit = targetUnit; p.targetProjectile = null; p.isFalling = false; p.smokeTimer = 0;
+    if (window.combatPing) window.combatPing(0.025);
     p.cosmetic = (netRole === 'guest');   // guest copies are visual only; the host owns all damage
     if (netRole === 'host' && kind !== 'bullet' && kind !== 'net') netFxPush({ k: 'f', x: fxR(x), y: fxR(y), z: fxR(z), tx: fxR(tx), ty: fxR(ty), tz: fxR(tz), kd: kind, tm: team });
     if (window.playArmySound) window.playArmySound(soundKey || ({ bullet: 'rifle', rocket: 'rocket', aa: 'aa', drone: 'drone', mortar_shell: 'mortar', shell: 'tank' }[kind] || 'ui'), kind === 'bullet' ? 0.28 : 0.58);
@@ -3806,6 +3876,7 @@ window.addEventListener('DOMContentLoaded', () => {
     explosions.push({ mesh: m, active: false, t: 0, dur: 0.46, scale: 1, rotZ: 0 });
   }
   function boom(x, y, z, scale = 1) {
+    if (window.combatPing) window.combatPing(Math.min(0.2, 0.025 + 0.05 * scale));
     if (netRole === 'host' && (scale > 0.4 || netFxBuf.length < 40)) netFxPush({ k: 'b', x: fxR(x), y: fxR(y), z: fxR(z), s: fxR(scale) });   // tiny bullet puffs are dropped when the buffer is busy
     if (Math.hypot(x - camTarget.x, z - camTarget.z) > 210) return;
     const e = explosions.find(item => !item.active);
@@ -4474,7 +4545,7 @@ window.addEventListener('DOMContentLoaded', () => {
       state.enemyFaction=await loadFactionFile(pair.guest);   // guest side = 'enemy'
     }
     document.getElementById('mp-panel').style.display='none';
-    stateAudioGameStarted=true; playMusic(gameMusic); goFullscreen(); state.gameStarted=true;
+    stateAudioGameStarted=true; playGameMusic(); goFullscreen(); state.gameStarted=true;
     document.body.classList.add('match-active'); document.getElementById('start-screen').style.display='none';
     initRealMatchWorld();
     if(role==='guest') resetGuestWorldForAuthoritativeSync();
@@ -4797,7 +4868,7 @@ window.addEventListener('DOMContentLoaded', () => {
       state.playerFaction = await loadFactionFile(selectedPlayerFactionId);
       state.enemyFaction = await loadFactionFile(selectedBotFactionId);
       stateAudioGameStarted = true;
-      playMusic(gameMusic);
+      playGameMusic();
       goFullscreen();
       state.gameStarted = true;
       document.getElementById('faction-picker').style.display = 'none';
@@ -6970,7 +7041,7 @@ window.addEventListener('DOMContentLoaded', () => {
                 muzzleZ = u.z + Math.cos(worldGunYaw) * 1.9 - 1.15;
                 muzzleY = u.type === 'apc' ? 3.05 : 2.55;
               }
-              fireProj(muzzleX, muzzleY, muzzleZ, u.target.x, u.target.isAir ? u.target.curHeight : 0.6, u.target.z, u.team, u.dmg, pKind, u.type === 'mortar_soldier' ? null : (u.target.kind === 'unit' ? u.target : null), u.type === 'apc' ? 'apcFire' : null);
+              fireProj(muzzleX, muzzleY, muzzleZ, u.target.x, u.target.isAir ? u.target.curHeight : 0.6, u.target.z, u.team, u.dmg, pKind, u.type === 'mortar_soldier' ? null : (u.target.kind === 'unit' ? u.target : null), u.type === 'apc' ? 'apcFire' : (u.type === 'sniper_soldier' ? 'sniper' : (u.type === 'rpg_soldier' ? 'rpg' : null)));
             }
           }
         }
