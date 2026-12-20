@@ -3,8 +3,8 @@
    غيّر اسم أي ملف هنا، أو استبدل الملف نفسه في assets/audio/ بنفس الاسم.
    ضع كل ملفات الصوت داخل المجلد: assets/audio/
    الصيغة: مفتاح_داخل_الكود : 'اسم_الملف.wav'   // الوصف
-   [مفعّل]  = يعمل الآن في اللعبة
-   [محجوز]  = الاسم جاهز لكن اللعبة لا تشغّله بعد
+   [مفعّل]  = يعمل الآن في اللعبة (كل الأصوات مفعّلة)
+   (تتكرر) = صوت مستمر يعلو كلما اقتربت الوحدات من الكاميرا
    ============================================================ */
 window.GAME_SOUNDS = {
 
@@ -29,21 +29,21 @@ window.GAME_SOUNDS = {
     rifle:           'rifle_shot.wav',        // [مفعّل] رصاص البندقية والرشاش
     sniper:          'sniper_shot.wav',       // [مفعّل] طلقة القناص
     rpg:             'rpg_launch.wav',        // [مفعّل] إطلاق القاذف RPG
-    rpgImpact:       'rpg_impact.wav',        // [محجوز] انفجار صاروخ القاذف
+    rpgImpact:       'rpg_impact.wav',        // [مفعّل] انفجار صاروخ القاذف
     mortar:          'mortar_fire.wav',       // [مفعّل] إطلاق الهاون
-    mortarHit:       'mortar_impact.wav',     // [محجوز] سقوط قذيفة الهاون
+    mortarHit:       'mortar_impact.wav',     // [مفعّل] سقوط قذيفة الهاون
 
     /* --- الدبابة --- */
     tank:            'tank_fire.wav',         // [مفعّل] إطلاق قذيفة الدبابة
-    tankHit:         'tank_impact.wav',       // [محجوز] إصابة قذيفة الدبابة
-    tankIdle:        'tank_idle.wav',         // [محجوز] الدبابة واقفة (محرك دائر)
-    tankMove:        'tank_move.wav',         // [محجوز] الدبابة تمشي
+    tankHit:         'tank_impact.wav',       // [مفعّل] إصابة قذيفة الدبابة
+    tankIdle:        'tank_idle.wav',         // [مفعّل] (تتكرر) الدبابة واقفة (محرك دائر)
+    tankMove:        'tank_move.wav',         // [مفعّل] (تتكرر) الدبابة تمشي
 
     /* --- المركبات --- */
-    engine:          'engine_idle.wav',       // [محجوز] محرك مركبة واقفة
-    move:            'engine_move.wav',       // [محجوز] محرك مركبة تتحرك
+    engine:          'engine_idle.wav',       // [مفعّل] (تتكرر) محرك مركبة واقفة
+    move:            'engine_move.wav',       // [مفعّل] (تتكرر) محرك مركبة تتحرك
     rocket:          'rocket_launch.wav',     // [مفعّل] إطلاق صاروخ الراجمة
-    rocketImpact:    'rocket_impact.wav',     // [محجوز] سقوط صاروخ الراجمة
+    rocketImpact:    'rocket_impact.wav',     // [مفعّل] سقوط صاروخ الراجمة
     apcEngine:       'apc_engine.wav',        // [مفعّل] محرك ناقلة الجنود
     apcFire:         'apc_machinegun.wav',    // [مفعّل] رشاش الناقلة
     transportLoad:   'transport_load.wav',    // [مفعّل] صعود الجنود للناقلة
@@ -53,26 +53,26 @@ window.GAME_SOUNDS = {
 
     /* --- المسيّرة والمضاد --- */
     drone:           'drone_launch.wav',      // [مفعّل] إطلاق المسيّرة
-    droneHit:        'drone_explosion.wav',   // [محجوز] انفجار المسيّرة
+    droneHit:        'drone_explosion.wav',   // [مفعّل] انفجار المسيّرة
     aa:              'anti_air_fire.wav',     // [مفعّل] صاروخ المضاد للطيران
 
     /* --- الطيران --- */
-    heliGun:         'heli_machinegun.wav',   // [محجوز] رشاش المروحية
-    heliRotor:       'heli_rotor.wav',        // [محجوز] مروحة المروحية
+    heliGun:         'heli_machinegun.wav',   // [مفعّل] رشاش المروحية
+    heliRotor:       'heli_rotor.wav',        // [مفعّل] (تتكرر) مروحة المروحية
     migMissile:      'mig_missile.wav',       // [مفعّل] صاروخ الميغ
-    migEngine:       'mig_engine.wav',        // [محجوز] محرك الميغ
+    migEngine:       'mig_engine.wav',        // [مفعّل] (تتكرر) محرك الميغ
     migAfterburner:  'mig_afterburner.wav',   // [مفعّل] محرك الميغ أثناء الطيران
 
     /* --- الانفجارات --- */
     smallBoom:       'explosion_small.wav',   // [مفعّل] انفجار صغير (جندي، رصاص)
     largeBoom:       'explosion_large.wav',   // [مفعّل] انفجار كبير (مبنى، دبابة، قصف)
-    building:        'building_destroy.wav',  // [محجوز] هدم مبنى
+    building:        'building_destroy.wav',  // [مفعّل] هدم مبنى
 
     /* --- التحالف والبناء --- */
-    parachuteOpen:   'parachute_open.wav',    // [محجوز] فتح المظلة
-    coalitionMissile:'coalition_missile.wav', // [محجوز] صاروخ التحالف أثناء السقوط
-    buildingComplete:'building_complete.wav', // [محجوز] اكتمال بناء مبنى
-    unitReady:       'unit_ready.wav',        // [محجوز] وحدة جاهزة
-    ui:              'ui_click.wav'           // [محجوز] نقر الواجهة داخل المعركة
+    parachuteOpen:   'parachute_open.wav',    // [مفعّل] فتح المظلة
+    coalitionMissile:'coalition_missile.wav', // [مفعّل] صاروخ التحالف أثناء السقوط
+    buildingComplete:'building_complete.wav', // [مفعّل] اكتمال بناء مبنى
+    unitReady:       'unit_ready.wav',        // [مفعّل] وحدة جاهزة
+    ui:              'ui_click.wav'           // [مفعّل] نقر الواجهة داخل المعركة
   }
 };

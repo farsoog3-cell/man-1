@@ -1131,12 +1131,34 @@ window.addEventListener('DOMContentLoaded', () => {
     const a = new Audio('assets/audio/' + file); a.preload = 'auto'; a.volume = 0.62;
     armySoundPool[key] = a;
   });
+  // Army sounds belong to the real match only. The animated battle behind the start menu stays silent.
+  window.armySoundsOn = false;
   window.playArmySound = function(key, volume = 0.62) {
+    if (!window.armySoundsOn) return;
     const base = armySoundPool[key]; if (!base) return;
     try {
       const a = base.cloneNode(); a.volume = Math.max(0, Math.min(1, volume));
       const p = a.play(); if (p && p.catch) p.catch(() => {});
     } catch (_) {}
+  };
+  const _thr = {};
+  window.playArmySoundOnce = function (key, volume, ms) {
+    const t = performance.now(); if (_thr[key] && t - _thr[key] < (ms || 250)) return;
+    _thr[key] = t; window.playArmySound(key, volume);
+  };
+  // Looping engine / rotor sounds. Volume follows how many such units are near the camera (computed in the game loop).
+  const loopAudio = {};
+  ['tankMove', 'tankIdle', 'engine', 'move', 'heliRotor', 'migEngine'].forEach(k => {
+    if (!armySoundFiles[k]) return;
+    const a = new Audio('assets/audio/' + armySoundFiles[k]); a.loop = true; a.preload = 'auto'; a.volume = 0; loopAudio[k] = a;
+  });
+  window.armyLoopUpdate = function (levels) {
+    for (const k in loopAudio) {
+      const a = loopAudio[k];
+      const v = window.armySoundsOn ? Math.max(0, Math.min(0.6, (levels && levels[k]) || 0)) : 0;
+      if (v > 0.015) { a.volume = v; if (a.paused) { const p = a.play(); if (p && p.catch) p.catch(() => {}); } }
+      else if (!a.paused) a.pause();
+    }
   };
   const menuMusic = new Audio(audioFiles.menu);
   const gameMusic = new Audio(audioFiles.game);
@@ -1228,7 +1250,7 @@ window.addEventListener('DOMContentLoaded', () => {
   document.addEventListener('click', (event) => {
     const control = event.target.closest('button, [role="button"], .modern-btn, .build-card, .unit-card');
     if (!control) return;
-    playButtonSound();
+    if (window.armySoundsOn && window.playArmySound) window.playArmySound('ui', 0.5); else playButtonSound();
     if (!stateAudioGameStarted && !control.closest('#btn-start-game')) startMenuMusic();
   }, true);
   let stateAudioGameStarted = false;
@@ -1946,7 +1968,7 @@ window.addEventListener('DOMContentLoaded', () => {
   function setCoalitionStarsOf(team, v) { if (team === 'enemy') state.enemyCoalitionStars = v; else state.coalitionStars = v; }
   function localStars() { return coalitionStarsOf(localTeam()); }
   // Host-recorded visual events (explosions, shots, coalition missiles) that are replayed on the guest screen.
-  let netFxSeq = 0, netFxLast = -1, enemyStarTimer = 0;
+  let netFxSeq = 0, netFxLast = -1, enemyStarTimer = 0, netSnapCount = 0, engineAudioTimer = 0;
   const netFxBuf = [];
   function netFxPush(ev) {
     if (netRole !== 'host') return;
@@ -3533,6 +3555,7 @@ window.addEventListener('DOMContentLoaded', () => {
     const isAir = (type === 'heli' || type === 'mig');
     const baseHeight = type === 'heli' ? 9.5 : (type === 'mig' ? 14.5 : 0);
     const startY = dropHeight > 0 ? dropHeight : baseHeight;
+    if (dropHeight > 0 && window.playArmySoundOnce) window.playArmySoundOnce('parachuteOpen', 0.5, 700);
 
     const root = new THREE.Group();
     root.position.set(x, startY, z);
@@ -3638,6 +3661,7 @@ window.addEventListener('DOMContentLoaded', () => {
       u.destZ = homeBuilding.rallyZ + (Math.random() - 0.5) * 6;
       u.hasMove = true;
     }
+    if (homeBuilding && team === localTeam() && window.playArmySoundOnce) window.playArmySoundOnce('unitReady', 0.5, 400);
     if (team === 'player') refreshHUD();
     return u;
   }
@@ -3807,7 +3831,12 @@ window.addEventListener('DOMContentLoaded', () => {
     p.active = true; p.team = team; p.dmg = dmg; p.kind = kind; p.targetUnit = targetUnit; p.targetProjectile = null; p.isFalling = false; p.smokeTimer = 0;
     if (window.combatPing) window.combatPing(0.025);
     p.cosmetic = (netRole === 'guest');   // guest copies are visual only; the host owns all damage
-    if (netRole === 'host' && kind !== 'bullet' && kind !== 'net') netFxPush({ k: 'f', x: fxR(x), y: fxR(y), z: fxR(z), tx: fxR(tx), ty: fxR(ty), tz: fxR(tz), kd: kind, tm: team });
+    p.impact = kind === 'shell' ? 'tankHit' : (kind === 'mortar_shell' ? 'mortarHit' : (kind === 'drone' ? 'droneHit' : (kind === 'rocket' ? (soundKey === 'rpg' ? 'rpgImpact' : (soundKey === 'migMissile' ? null : 'rocketImpact')) : null)));
+    if (netRole === 'host' && kind !== 'net' && (kind !== 'bullet' || (soundKey && netFxBuf.length < 60))) {
+      const fe = { k: 'f', x: fxR(x), y: fxR(y), z: fxR(z), tx: fxR(tx), ty: fxR(ty), tz: fxR(tz), kd: kind, tm: team };
+      if (soundKey) fe.sk = soundKey;
+      netFxPush(fe);
+    }
     if (window.playArmySound) window.playArmySound(soundKey || ({ bullet: 'rifle', rocket: 'rocket', aa: 'aa', drone: 'drone', mortar_shell: 'mortar', shell: 'tank' }[kind] || 'ui'), kind === 'bullet' ? 0.28 : 0.58);
     p.curveSign = Math.random() < 0.5 ? -1 : 1;
     p.x = x; p.y = y; p.z = z;
@@ -3875,9 +3904,9 @@ window.addEventListener('DOMContentLoaded', () => {
     m.visible = false; scene.add(m);
     explosions.push({ mesh: m, active: false, t: 0, dur: 0.46, scale: 1, rotZ: 0 });
   }
-  function boom(x, y, z, scale = 1) {
+  function boom(x, y, z, scale = 1, snd = null) {
     if (window.combatPing) window.combatPing(Math.min(0.2, 0.025 + 0.05 * scale));
-    if (netRole === 'host' && (scale > 0.4 || netFxBuf.length < 40)) netFxPush({ k: 'b', x: fxR(x), y: fxR(y), z: fxR(z), s: fxR(scale) });   // tiny bullet puffs are dropped when the buffer is busy
+    if (netRole === 'host' && (scale > 0.4 || netFxBuf.length < 40)) netFxPush(snd ? { k: 'b', x: fxR(x), y: fxR(y), z: fxR(z), s: fxR(scale), sn: snd } : { k: 'b', x: fxR(x), y: fxR(y), z: fxR(z), s: fxR(scale) });   // tiny bullet puffs are dropped when the buffer is busy
     if (Math.hypot(x - camTarget.x, z - camTarget.z) > 210) return;
     const e = explosions.find(item => !item.active);
     if (!e) return;
@@ -3888,7 +3917,7 @@ window.addEventListener('DOMContentLoaded', () => {
     e.mesh.scale.setScalar(0.45 * scale);
     e.mesh.material.opacity = 0.98;
     e.mesh.visible = true;
-    if (window.playArmySound) window.playArmySound(scale >= 1.7 ? 'largeBoom' : 'smallBoom', Math.min(0.75, 0.24 + scale * 0.16));
+    if (window.playArmySound) window.playArmySound(snd || (scale >= 1.7 ? 'largeBoom' : 'smallBoom'), Math.min(0.8, 0.24 + scale * 0.16));
     if (scale >= 0.75) spawnTrail(x, y + 0.5, z, 'dark_smoke', 0, 2.6, 0, scale * 1.7);
   }
 
@@ -3896,6 +3925,7 @@ window.addEventListener('DOMContentLoaded', () => {
     const mesh = new THREE.Mesh(geo.coalitionWarhead, mat.coalitionMissileMat);
     mesh.visible = false;
     scene.add(mesh);
+    setTimeout(() => { if (window.playArmySoundOnce) window.playArmySoundOnce('coalitionMissile', 0.55, 300); }, Math.max(0, delaySec * 1000));
     if (!cosmetic) netFxPush({ k: 'cs', tx: fxR(tx), tz: fxR(tz), d: fxR(delaySec), tm: team });
     coalitionStrikes.push({
       team, cosmetic,
@@ -4230,6 +4260,7 @@ window.addEventListener('DOMContentLoaded', () => {
         }
         if (!b) continue;
         if (b.constructing !== !!d.constructing) structureChanged = true;
+        if (b.constructing && !d.constructing && netSnapCount > 0 && b.team === localTeam() && window.playArmySoundOnce) window.playArmySoundOnce('buildingComplete', 0.55, 400);
         Object.assign(b, { hp: d.hp, maxHp: d.maxHp, alive: true, constructing: !!d.constructing, buildProgress: d.buildProgress, buildDuration: d.buildDuration,
           queue: d.queue ? Object.values(d.queue) : [], rallyX: d.rallyX, rallyZ: d.rallyZ, selling: !!d.selling, sellProgress: d.sellProgress || 0 });
         b._nGh = d.gh || 0;
@@ -4255,6 +4286,7 @@ window.addEventListener('DOMContentLoaded', () => {
           netForcedId = d._netId;
           try { u = createUnit(d.type, d.team, d.x, d.z); } finally { netForcedId = null; }
           fresh = true;
+          if (netSnapCount > 0 && d.team === localTeam() && !d.ch && window.playArmySoundOnce) window.playArmySoundOnce('unitReady', 0.5, 400);
         }
         if (!u) continue;
         u._nx = d.x; u._nz = d.z; u._nrot = d.rot || 0; u._ntrot = d.trot || 0; u._nh = d.curHeight || 0;
@@ -4272,6 +4304,7 @@ window.addEventListener('DOMContentLoaded', () => {
           u.chuteMesh = createParachuteMesh(mat.neutralTeamTrim, u.type === 'tank' ? 1.05 : 0.58);
           u.chuteMesh.position.y = u.type === 'tank' ? 1.9 : 1.75;
           u.root.add(u.chuteMesh);
+          if (window.playArmySoundOnce) window.playArmySoundOnce('parachuteOpen', 0.5, 700);
         } else if (!d.ch && u.chuteMesh) {
           u.root.remove(u.chuteMesh); u.chuteMesh = null;
           spawnTrail(u.x, 0.3, u.z, 'smoke', 0, 1.1, 0, 1.1);
@@ -4310,6 +4343,7 @@ window.addEventListener('DOMContentLoaded', () => {
         const evs = Object.values(snap.fx).filter(e => e && typeof e.i === 'number' && e.i > netFxLast).sort((a, b) => a.i - b.i);
         for (const ev of evs) { netFxLast = ev.i; netPlayFx(ev); }
       }
+      netSnapCount++;
       if (structureChanged) recalcAllPower();
 
       // Rebuilding the command deck every snapshot swallowed button presses; only refresh when something shown changed.
@@ -4329,8 +4363,8 @@ window.addEventListener('DOMContentLoaded', () => {
   // Guest: replay one visual event recorded by the host.
   function netPlayFx(ev) {
     try {
-      if (ev.k === 'b') boom(ev.x, ev.y, ev.z, ev.s || 1);
-      else if (ev.k === 'f') fireProj(ev.x, ev.y, ev.z, ev.tx, ev.ty, ev.tz, ev.tm || 'player', 0, ev.kd || 'shell', null);
+      if (ev.k === 'b') boom(ev.x, ev.y, ev.z, ev.s || 1, ev.sn || null);
+      else if (ev.k === 'f') fireProj(ev.x, ev.y, ev.z, ev.tx, ev.ty, ev.tz, ev.tm || 'player', 0, ev.kd || 'shell', null, ev.sk || null);
       else if (ev.k === 'cs') queueCoalitionMissile(ev.tx, ev.tz, ev.d || 0, ev.tm || 'player', true);
     } catch (e) { console.warn('fx replay failed:', e); }
   }
@@ -4532,7 +4566,7 @@ window.addEventListener('DOMContentLoaded', () => {
       const reserved = await netDb.ref('rooms/' + roomId + '/meta/guestUid').once('value');
       if (reserved.val() && reserved.val() !== netUid) throw new Error('This room is reserved for another player.');
     }
-    netSeq = 0; netLastSeq = -1; netHudSig = ''; netFxLast = -1; netFxSeq = 0; netFxBuf.length = 0;
+    netSeq = 0; netLastSeq = -1; netHudSig = ''; netFxLast = -1; netFxSeq = 0; netFxBuf.length = 0; netSnapCount = 0;
     netRole=role; netRoomId=roomId; netRoomRef=netDb.ref('rooms/'+roomId); netStateRef=netRoomRef.child('world'); netCommandRef=netRoomRef.child('commands');
     const playerName=(window.shaheenGetPlayerName ? window.shaheenGetPlayerName() : document.getElementById('mp-name').value||'Commander').trim().slice(0,18);
     const member={uid:netUid,name:playerName,role,joinedAt:firebase.database.ServerValue.TIMESTAMP,online:true};
@@ -4545,7 +4579,7 @@ window.addEventListener('DOMContentLoaded', () => {
       state.enemyFaction=await loadFactionFile(pair.guest);   // guest side = 'enemy'
     }
     document.getElementById('mp-panel').style.display='none';
-    stateAudioGameStarted=true; playGameMusic(); goFullscreen(); state.gameStarted=true;
+    stateAudioGameStarted=true; window.armySoundsOn=true; playGameMusic(); goFullscreen(); state.gameStarted=true;
     document.body.classList.add('match-active'); document.getElementById('start-screen').style.display='none';
     initRealMatchWorld();
     if(role==='guest') resetGuestWorldForAuthoritativeSync();
@@ -4870,7 +4904,7 @@ window.addEventListener('DOMContentLoaded', () => {
       stateAudioGameStarted = true;
       playGameMusic();
       goFullscreen();
-      state.gameStarted = true;
+      state.gameStarted = true; window.armySoundsOn = true;
       document.getElementById('faction-picker').style.display = 'none';
       document.body.classList.add('match-active');
       document.getElementById('start-screen').style.display = 'none';
@@ -5544,7 +5578,7 @@ window.addEventListener('DOMContentLoaded', () => {
         b.hp -= 720 * Math.max(0.16,1-d/(blastRadius+b.radius*0.25));
         if (b.hp <= 0) {
           b.alive=false; scene.remove(b.root); state.selected=state.selected.filter(item=>item!==b);
-          boom(b.x,2,b.z,2.2); recalcAllPower();
+          boom(b.x,2,b.z,2.2,'building'); recalcAllPower();
         }
       }
     }
@@ -6252,6 +6286,25 @@ window.addEventListener('DOMContentLoaded', () => {
       }
     }
 
+    engineAudioTimer -= dt;
+    if (engineAudioTimer <= 0 && window.armyLoopUpdate) {
+      engineAudioTimer = 0.3;
+      const lv = {}, near = {};
+      if (state.gameStarted && !state.gameOver) {
+        const add = (k, d, w) => { lv[k] = (lv[k] || 0) + w; near[k] = Math.min(near[k] === undefined ? 1e9 : near[k], d); };
+        for (const u of units) {
+          if (!u.alive || u.parachuting || u.chuteMesh) continue;
+          const d = Math.hypot(u.x - camTarget.x, u.z - camTarget.z); if (d > 120) continue;
+          if (u.type === 'heli') add('heliRotor', d, 1);
+          else if (u.type === 'mig') add('migEngine', d, 1);
+          else if (u.isAir || isInfantryUnit(u.type)) continue;
+          else if (u.type === 'tank') add(u.hasMove ? 'tankMove' : 'tankIdle', d, u.hasMove ? 1 : 0.5);
+          else add(u.hasMove ? 'move' : 'engine', d, u.hasMove ? 1 : 0.5);
+        }
+        for (const k in lv) lv[k] = Math.min(0.6, (0.12 + 0.1 * Math.sqrt(lv[k])) * Math.max(0.25, 1 - near[k] / 130));
+      }
+      window.armyLoopUpdate(lv);
+    }
     if (netRole !== 'guest') {   // the guest receives its star count from the host snapshot
       if (state.coalitionStars < 3) {
         starGainTimer += dt;
@@ -6357,6 +6410,7 @@ window.addEventListener('DOMContentLoaded', () => {
 
           if (ratio >= 1) {
             b.constructing = false;
+            if (b.team === localTeam() && window.playArmySoundOnce) window.playArmySoundOnce('buildingComplete', 0.55, 400);
             b.root.scale.y = 1.0;
             b.hp = b.maxHp;
             b.buildRigGroup.visible = false;
@@ -6521,7 +6575,7 @@ window.addEventListener('DOMContentLoaded', () => {
         for (const ob of buildings) {
           if (ob.alive && ob.team !== cs.team && Math.hypot(ob.x - cs.tx, ob.z - cs.tz) < 16) {
             ob.hp -= 280;
-            if (ob.hp <= 0) { ob.alive = false; boom(ob.x, 2, ob.z, 2.4); scene.remove(ob.root); recalcAllPower(); }
+            if (ob.hp <= 0) { ob.alive = false; boom(ob.x, 2, ob.z, 2.4, 'building'); scene.remove(ob.root); recalcAllPower(); }
           }
         }
         refreshHUD(); checkEndGameCondition();
@@ -7019,7 +7073,6 @@ window.addEventListener('DOMContentLoaded', () => {
             const pKind = u.type === 'mortar_soldier' ? 'mortar_shell' : ((u.type === 'rocket' || u.type === 'mig' || u.type === 'rpg_soldier')
               ? 'rocket'
               : (u.type === 'drone_soldier' ? 'drone' : (u.type === 'tank' ? 'shell' : 'bullet')));
-            if (window.playArmySound) { const sk = u.type === 'sniper_soldier' ? 'sniper' : (u.type === 'rpg_soldier' ? 'rpg' : (u.type === 'heli' ? 'heliGun' : (u.type === 'technical' ? 'heliGun' : null))); if (sk) window.playArmySound(sk, 0.58); }
             const fireY = u.isAir ? u.curHeight - 0.5 : (u.type === 'mortar_soldier' ? 0.92 : (u.type === 'rpg_soldier' ? 1.25 : 1.55));
             if (u.type === 'rocket') {
               // راجمة الصواريخ تطلق رشقة كاملة؛ الصواريخ غير موجهة ولا تتبع الهدف، وتتوزع عشوائياً فوق منطقة القصف.
@@ -7041,7 +7094,7 @@ window.addEventListener('DOMContentLoaded', () => {
                 muzzleZ = u.z + Math.cos(worldGunYaw) * 1.9 - 1.15;
                 muzzleY = u.type === 'apc' ? 3.05 : 2.55;
               }
-              fireProj(muzzleX, muzzleY, muzzleZ, u.target.x, u.target.isAir ? u.target.curHeight : 0.6, u.target.z, u.team, u.dmg, pKind, u.type === 'mortar_soldier' ? null : (u.target.kind === 'unit' ? u.target : null), u.type === 'apc' ? 'apcFire' : (u.type === 'sniper_soldier' ? 'sniper' : (u.type === 'rpg_soldier' ? 'rpg' : null)));
+              fireProj(muzzleX, muzzleY, muzzleZ, u.target.x, u.target.isAir ? u.target.curHeight : 0.6, u.target.z, u.team, u.dmg, pKind, u.type === 'mortar_soldier' ? null : (u.target.kind === 'unit' ? u.target : null), u.type === 'apc' ? 'apcFire' : (u.type === 'sniper_soldier' ? 'sniper' : (u.type === 'rpg_soldier' ? 'rpg' : ((u.type === 'heli' || u.type === 'technical') ? 'heliGun' : null))));
             }
           }
         }
@@ -7279,7 +7332,7 @@ window.addEventListener('DOMContentLoaded', () => {
       let hit = false;
       if((p.kind==='net'||p.kind==='bullet')&&p.targetProjectile&&p.targetProjectile.active){const d=Math.hypot(p.targetProjectile.x-p.x,p.targetProjectile.y-p.y,p.targetProjectile.z-p.z);if(d<(p.kind==='net'?2.8:1.7)){const drone=p.targetProjectile;drone.isFalling=true;drone.targetUnit=null;drone.vx*=.12;drone.vz*=.12;drone.vy=-2;drone.life=8;if(p.kind==='net'){const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d');x.strokeStyle='white';x.lineWidth=5;for(let j=0;j<=8;j++){x.beginPath();x.moveTo(j*32,0);x.lineTo(j*32,256);x.stroke();x.beginPath();x.moveTo(0,j*32);x.lineTo(256,j*32);x.stroke();}const tx=new THREE.CanvasTexture(c),m=new THREE.Mesh(new THREE.PlaneGeometry(4,4),new THREE.MeshBasicMaterial({map:tx,transparent:true,side:THREE.DoubleSide,depthWrite:false}));m.rotation.x=-Math.PI/2;m.position.set(drone.x,drone.y,drone.z);scene.add(m);setTimeout(()=>{scene.remove(m);m.geometry.dispose();m.material.dispose();tx.dispose();},850);}p.active=false;p.mesh.visible=false;if(p.visualGroup){scene.remove(p.visualGroup);p.visualGroup=null;}hit=true;}}
       if(p.kind==='net'&&!hit&&(!p.targetProjectile||!p.targetProjectile.active)){p.active=false;p.mesh.visible=false;if(p.visualGroup){scene.remove(p.visualGroup);p.visualGroup=null;}continue;}
-      if(p.kind==='drone'&&p.isFalling&&p.y<=.35){boom(p.x,.4,p.z,1.1);p.active=false;p.mesh.visible=false;if(p.visualGroup){scene.remove(p.visualGroup);p.visualGroup=null;}continue;}
+      if(p.kind==='drone'&&p.isFalling&&p.y<=.35){boom(p.x,.4,p.z,1.1,p.impact);p.active=false;p.mesh.visible=false;if(p.visualGroup){scene.remove(p.visualGroup);p.visualGroup=null;}continue;}
       if (!hit) { const u = findProjectileUnitHit(p); if (u) {
         {
           const armorBonusDamage = u.type === 'apc' && (p.kind === 'shell' || p.kind === 'drone' || p.kind === 'mortar_shell') ? 1.7 : 1;
@@ -7309,7 +7362,7 @@ window.addEventListener('DOMContentLoaded', () => {
             b.hp -= p.dmg;
             if (b.hp <= 0) {
               b.alive = false;
-              boom(b.x, 2, b.z, 2.3);
+              boom(b.x, 2, b.z, 2.3, 'building');
               scene.remove(b.root);
               state.selected = state.selected.filter(item => item !== b);
               recalcAllPower();
@@ -7340,7 +7393,7 @@ window.addEventListener('DOMContentLoaded', () => {
           const dBlast=Math.hypot(ob.x-p.x,ob.z-p.z);
           if (dBlast <= blastRadius+ob.radius*0.35) {
             ob.hp -= splashDamage*0.55*Math.max(0.12,1-dBlast/(blastRadius+ob.radius*0.35));
-            if (ob.hp<=0) { ob.alive=false; boom(ob.x,2,ob.z,2.0); scene.remove(ob.root); state.selected=state.selected.filter(item=>item!==ob); recalcAllPower(); }
+            if (ob.hp<=0) { ob.alive=false; boom(ob.x,2,ob.z,2.0,'building'); scene.remove(ob.root); state.selected=state.selected.filter(item=>item!==ob); recalcAllPower(); }
           }
         }
         refreshHUD(); checkEndGameCondition();
@@ -7366,7 +7419,7 @@ window.addEventListener('DOMContentLoaded', () => {
           if (dBlast <= blastRadius + targetBuilding.radius * 0.35) {
             targetBuilding.hp -= p.dmg * (1 - 0.4 * Math.min(1,dBlast/(blastRadius + targetBuilding.radius*0.35)));
             if (targetBuilding.hp <= 0) {
-              targetBuilding.alive=false; boom(targetBuilding.x,2,targetBuilding.z,2.0); scene.remove(targetBuilding.root);
+              targetBuilding.alive=false; boom(targetBuilding.x,2,targetBuilding.z,2.0,'building'); scene.remove(targetBuilding.root);
               state.selected = state.selected.filter(item => item !== targetBuilding); recalcAllPower();
             }
           }
@@ -7374,9 +7427,9 @@ window.addEventListener('DOMContentLoaded', () => {
         refreshHUD(); checkEndGameCondition();
         hit = true;
       }
-      if(p.kind==='drone'&&p.isFalling&&(p.y<=.25||p.life<=0)){boom(p.x,.4,p.z,1.1);hit=true;}
+      if(p.kind==='drone'&&p.isFalling&&(p.y<=.25||p.life<=0)){boom(p.x,.4,p.z,1.1,p.impact);hit=true;}
       if (hit || (p.life <= 0 && p.kind!=='drone') || p.y <= 0.25) {
-        if(p.kind!=='net' && !(p.kind==='drone'&&p.isFalling)) boom(p.x, Math.max(0.3, p.y), p.z, p.kind === 'bullet' ? 0.35 : (p.kind === 'rocket' || p.kind === 'aa' ? 1.05 : (p.kind === 'drone' ? 2.8 : (p.kind === 'shell' || p.kind === 'mortar_shell' ? 1.9 : 0.72))));
+        if(p.kind!=='net' && !(p.kind==='drone'&&p.isFalling)) boom(p.x, Math.max(0.3, p.y), p.z, p.kind === 'bullet' ? 0.35 : (p.kind === 'rocket' || p.kind === 'aa' ? 1.05 : (p.kind === 'drone' ? 2.8 : (p.kind === 'shell' || p.kind === 'mortar_shell' ? 1.9 : 0.72))), p.impact);
         p.active = false;
         p.mesh.visible = false;
         if (p.visualGroup) { scene.remove(p.visualGroup); p.visualGroup = null; }
