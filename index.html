@@ -619,6 +619,13 @@
   .mp-player-slot { padding:13px; margin:8px 0; border:1px solid #69543a; border-radius:8px; background:#172129; }
   .mp-player-slot strong { color:#f5c879; }
   .mp-sub { color:#b8c5c9; font-size:12px; margin-top:4px; }
+  .mp-faction-row { display:flex; gap:8px; margin-top:8px; }
+  #mp-card .mp-faction-btn { flex:1; display:flex; align-items:center; gap:8px; margin:0; padding:7px; background:#17221d; border:1px solid #637267; }
+  #mp-card .mp-faction-btn.selected { border:2px solid #e5b85d; background:#253b2c; box-shadow:0 0 12px #d9a44144; }
+  #mp-card .mp-faction-btn:disabled { opacity:1; cursor:default; }
+  #mp-card .mp-faction-btn:disabled:not(.selected) { opacity:.55; }
+  .mp-faction-btn .faction-flag { width:54px; height:35px; flex:0 0 54px; }
+  .mp-faction-btn .faction-name { font-size:14px; }
   #mp-status { color:#b9d9a2; min-height:22px; margin:8px 0; font-size:13px; }
   #mp-live-badge { display:none; position:fixed; z-index:80; top:8px; left:50%; transform:translateX(-50%); padding:7px 12px; border:1px solid rgba(224,177,105,.8); border-radius:7px; background:rgba(19,25,29,.9); color:#ffe2ad; font:700 11px/1.2 Segoe UI,sans-serif; letter-spacing:.6px; cursor:pointer; box-shadow:0 3px 12px #0008; }
 
@@ -863,6 +870,11 @@
       <div id="mp-lobby-code" class="mp-player-slot"></div>
       <div id="mp-host-slot" class="mp-player-slot"></div>
       <div id="mp-guest-slot" class="mp-player-slot"></div>
+      <div id="mp-faction-box" class="mp-player-slot">
+        <strong>اختيار الدولة · COUNTRY</strong>
+        <div id="mp-faction-options" class="mp-faction-row"></div>
+        <div id="mp-faction-hint" class="mp-sub"></div>
+      </div>
       <div id="mp-requests-title" class="mp-sub">JOIN REQUESTS</div>
       <div id="mp-requests"></div>
       <div id="mp-lobby-status" class="mp-status"></div>
@@ -872,6 +884,7 @@
     <section id="mp-approval-page" class="mp-page">
       <h2>HOST INVITATION</h2>
       <div id="mp-approval-info" class="mp-player-slot">The host has invited you to this room.</div>
+      <div id="mp-approval-faction" class="mp-player-slot"></div>
       <div class="mp-sub">Confirm to accept the invitation. The match starts after both players agree.</div>
       <button type="button" id="mp-confirm-invite">ACCEPT INVITATION</button>
       <button type="button" id="mp-decline-invite">DECLINE</button>
@@ -1842,6 +1855,7 @@ window.addEventListener('DOMContentLoaded', () => {
     panMode: false,
     visibleCount: 0,
     coalitionStars: 1,
+    enemyCoalitionStars: 1,
     coalitionMenuOpen: false,
     alertActive: false,
     formationIdx: 0,
@@ -1858,6 +1872,25 @@ window.addEventListener('DOMContentLoaded', () => {
   function localTeam() { return netRole === 'guest' ? 'enemy' : 'player'; }
   function localCash() { return localTeam() === 'enemy' ? state.enemyCash : state.cash; }
   function setLocalCash(v) { if (localTeam() === 'enemy') state.enemyCash = v; else state.cash = v; }
+  // Coalition support belongs to each side: the host owns 'player', the guest owns 'enemy'.
+  function coalitionStarsOf(team) { return team === 'enemy' ? state.enemyCoalitionStars : state.coalitionStars; }
+  function setCoalitionStarsOf(team, v) { if (team === 'enemy') state.enemyCoalitionStars = v; else state.coalitionStars = v; }
+  function localStars() { return coalitionStarsOf(localTeam()); }
+  // Host-recorded visual events (explosions, shots, coalition missiles) that are replayed on the guest screen.
+  let netFxSeq = 0, netFxLast = -1, enemyStarTimer = 0;
+  const netFxBuf = [];
+  function netFxPush(ev) {
+    if (netRole !== 'host') return;
+    ev.i = ++netFxSeq; ev.ts = performance.now();
+    netFxBuf.push(ev);
+    if (netFxBuf.length > 200) netFxBuf.shift();
+  }
+  function netFxCollect() {
+    const now = performance.now();
+    while (netFxBuf.length && now - netFxBuf[0].ts > 1200) netFxBuf.shift();
+    return netFxBuf.slice(-80).map(e => { const o = Object.assign({}, e); delete o.ts; return o; });
+  }
+  const fxR = v => Math.round((Number(v) || 0) * 100) / 100;
   function netSendCommand(command) {
     if (netRole !== 'guest' || !netCommandRef || netApplying) return Promise.resolve(false);
     return netCommandRef.push({ ...command, from: netUid, at: firebase.database.ServerValue.TIMESTAMP }).then(() => true).catch(e => { netStatus('Command sync failed: ' + e.message, true); return false; });
@@ -3703,6 +3736,8 @@ window.addEventListener('DOMContentLoaded', () => {
     const p = projectiles.find(item => !item.active);
     if (!p) return;
     p.active = true; p.team = team; p.dmg = dmg; p.kind = kind; p.targetUnit = targetUnit; p.targetProjectile = null; p.isFalling = false; p.smokeTimer = 0;
+    p.cosmetic = (netRole === 'guest');   // guest copies are visual only; the host owns all damage
+    if (netRole === 'host' && kind !== 'bullet' && kind !== 'net') netFxPush({ k: 'f', x: fxR(x), y: fxR(y), z: fxR(z), tx: fxR(tx), ty: fxR(ty), tz: fxR(tz), kd: kind, tm: team });
     if (window.playArmySound) window.playArmySound(soundKey || ({ bullet: 'rifle', rocket: 'rocket', aa: 'aa', drone: 'drone', mortar_shell: 'mortar', shell: 'tank' }[kind] || 'ui'), kind === 'bullet' ? 0.28 : 0.58);
     p.curveSign = Math.random() < 0.5 ? -1 : 1;
     p.x = x; p.y = y; p.z = z;
@@ -3733,6 +3768,11 @@ window.addEventListener('DOMContentLoaded', () => {
     }
 
     spawnMuzzleBlast(x, y, z, tx, tz, kind);
+    if (p.cosmetic) {
+      // No target tracking on the guest: fly straight (or ballistic) to the recorded aim point and end with the host's blast.
+      if (kind === 'aa') { p.vx = dx / dist * 88; p.vy = dy / dist * 88; p.vz = dz / dist * 88; }
+      if (kind !== 'rocket' && kind !== 'mortar_shell') p.life = Math.max(0.12, p.life - (kind === 'drone' ? 2.0 : 0.5));
+    }
 
     if (kind === 'aa' || kind === 'rocket' || kind === 'drone' || kind === 'net') {
       if (p.visualGroup) { scene.remove(p.visualGroup); p.visualGroup = null; }
@@ -3744,7 +3784,7 @@ window.addEventListener('DOMContentLoaded', () => {
       if (kind === 'drone') {
         const droneSpeed = 25;
         p.vx = (dx / dist) * droneSpeed; p.vy = Math.max(1.4, (dy / dist) * droneSpeed); p.vz = (dz / dist) * droneSpeed;
-        p.life = dist / droneSpeed + 2.0;
+        p.life = dist / droneSpeed + (p.cosmetic ? 0.0 : 2.0);
         p.smokeTimer = 0.18;
       }
     } else if (kind === 'bullet') {
@@ -3766,6 +3806,7 @@ window.addEventListener('DOMContentLoaded', () => {
     explosions.push({ mesh: m, active: false, t: 0, dur: 0.46, scale: 1, rotZ: 0 });
   }
   function boom(x, y, z, scale = 1) {
+    if (netRole === 'host' && (scale > 0.4 || netFxBuf.length < 40)) netFxPush({ k: 'b', x: fxR(x), y: fxR(y), z: fxR(z), s: fxR(scale) });   // tiny bullet puffs are dropped when the buffer is busy
     if (Math.hypot(x - camTarget.x, z - camTarget.z) > 210) return;
     const e = explosions.find(item => !item.active);
     if (!e) return;
@@ -3780,11 +3821,13 @@ window.addEventListener('DOMContentLoaded', () => {
     if (scale >= 0.75) spawnTrail(x, y + 0.5, z, 'dark_smoke', 0, 2.6, 0, scale * 1.7);
   }
 
-  function queueCoalitionMissile(tx, tz, delaySec) {
+  function queueCoalitionMissile(tx, tz, delaySec, team = 'player', cosmetic = false) {
     const mesh = new THREE.Mesh(geo.coalitionWarhead, mat.coalitionMissileMat);
     mesh.visible = false;
     scene.add(mesh);
+    if (!cosmetic) netFxPush({ k: 'cs', tx: fxR(tx), tz: fxR(tz), d: fxR(delaySec), tm: team });
     coalitionStrikes.push({
+      team, cosmetic,
       tx, tz, delay: delaySec, y: 64,
       x: tx + (Math.random() - 0.5) * 26, z: tz + (Math.random() - 0.5) * 26,
       fallSpeed: 42, smokeTimer: 0, swayPhase: Math.random() * Math.PI * 2, mesh, active: true
@@ -4055,7 +4098,9 @@ window.addEventListener('DOMContentLoaded', () => {
       worldReady: true, schemaVersion: 3, seq: ++netSeq,
       updatedAt: firebase.database.ServerValue.TIMESTAMP, host: netUid,
       economy: { cash: netR2(state.cash), enemyCash: netR2(state.enemyCash), powerGen: state.powerGen, powerUse: state.powerUse,
-        enemyPowerGen: state.enemyPowerGen, enemyPowerUse: state.enemyPowerUse, hasPower: state.hasPower, enemyHasPower: state.enemyHasPower },
+        enemyPowerGen: state.enemyPowerGen, enemyPowerUse: state.enemyPowerUse, hasPower: state.hasPower, enemyHasPower: state.enemyHasPower,
+        stars: state.coalitionStars, enemyStars: state.enemyCoalitionStars },
+      fx: netFxCollect(),
       buildings: buildings.filter(b => b.alive).map(b => ({
         _netId: b._netId, type: b.type, team: b.team, x: netR2(b.x), z: netR2(b.z), rotY: netR2(b.rotY),
         hp: netR2(b.hp), maxHp: b.maxHp, constructing: !!b.constructing,
@@ -4069,7 +4114,7 @@ window.addEventListener('DOMContentLoaded', () => {
         _netId: u._netId, type: u.type, team: u.team, x: netR2(u.x), z: netR2(u.z),
         hp: netR2(u.hp), maxHp: u.maxHp, alive: !!u.alive,
         destX: netR2(u.destX), destZ: netR2(u.destZ), hasMove: !!u.hasMove,
-        curHeight: netR2(u.curHeight), airState: u.airState || null, ammo: u.ammo,
+        curHeight: netR2(u.curHeight), ch: u.parachuting ? 1 : 0, airState: u.airState || null, ammo: u.ammo,
         guardX: u.guardX, guardZ: u.guardZ, shotsInClip: u.shotsInClip,
         rot: netR2(u.bodyGroup.rotation.y), trot: netR2(u.turret ? u.turret.rotation.y : 0),
         buildTask: u.buildTask ? { bType: u.buildTask.bType, x: netR2(u.buildTask.x), z: netR2(u.buildTask.z), rotY: netR2(u.buildTask.rotY),
@@ -4152,6 +4197,14 @@ window.addEventListener('DOMContentLoaded', () => {
           u.root.position.set(u.x, u.curHeight, u.z);
         }
         u.root.visible = !!d.alive;
+        if (d.ch && !u.chuteMesh && d.alive) {
+          u.chuteMesh = createParachuteMesh(mat.neutralTeamTrim, u.type === 'tank' ? 1.05 : 0.58);
+          u.chuteMesh.position.y = u.type === 'tank' ? 1.9 : 1.75;
+          u.root.add(u.chuteMesh);
+        } else if (!d.ch && u.chuteMesh) {
+          u.root.remove(u.chuteMesh); u.chuteMesh = null;
+          spawnTrail(u.x, 0.3, u.z, 'smoke', 0, 1.1, 0, 1.1);
+        }
         u._pendingNetBuildTask = d.buildTask || null;
       }
       for (const u of units) {
@@ -4163,7 +4216,7 @@ window.addEventListener('DOMContentLoaded', () => {
       for (const [id, obj] of Array.from(netEntityMap)) {
         if (seen.has(id)) continue;
         if (obj.kind === 'building') structureChanged = true;
-        netRemoveEntity(id, obj, true);
+        netRemoveEntity(id, obj, false);   // the blast itself arrives as a host 'fx' event
       }
       // Selection rings follow the local selection (the old code hid every ring on each snapshot).
       state.selected = state.selected.filter(s => s.alive);
@@ -4176,6 +4229,15 @@ window.addEventListener('DOMContentLoaded', () => {
         state.powerGen = snap.economy.powerGen || 0; state.powerUse = snap.economy.powerUse || 0;
         state.enemyPowerGen = snap.economy.enemyPowerGen || 0; state.enemyPowerUse = snap.economy.enemyPowerUse || 0;
         state.hasPower = !!snap.economy.hasPower; state.enemyHasPower = !!snap.economy.enemyHasPower;
+        if (typeof snap.economy.stars === 'number' && typeof snap.economy.enemyStars === 'number' &&
+            (snap.economy.stars !== state.coalitionStars || snap.economy.enemyStars !== state.enemyCoalitionStars)) {
+          state.coalitionStars = snap.economy.stars; state.enemyCoalitionStars = snap.economy.enemyStars;
+          syncCoalitionUI();
+        }
+      }
+      if (snap.fx) {
+        const evs = Object.values(snap.fx).filter(e => e && typeof e.i === 'number' && e.i > netFxLast).sort((a, b) => a.i - b.i);
+        for (const ev of evs) { netFxLast = ev.i; netPlayFx(ev); }
       }
       if (structureChanged) recalcAllPower();
 
@@ -4191,6 +4253,15 @@ window.addEventListener('DOMContentLoaded', () => {
         if (sb) renderQueueAreaForBuilding(sb);
       }
     } finally { netApplying = false; }
+  }
+
+  // Guest: replay one visual event recorded by the host.
+  function netPlayFx(ev) {
+    try {
+      if (ev.k === 'b') boom(ev.x, ev.y, ev.z, ev.s || 1);
+      else if (ev.k === 'f') fireProj(ev.x, ev.y, ev.z, ev.tx, ev.ty, ev.tz, ev.tm || 'player', 0, ev.kd || 'shell', null);
+      else if (ev.k === 'cs') queueCoalitionMissile(ev.tx, ev.tz, ev.d || 0, ev.tm || 'player', true);
+    } catch (e) { console.warn('fx replay failed:', e); }
   }
 
   // Guest is a pure viewer: smooth the host's positions and drive the cosmetic animation locally.
@@ -4236,6 +4307,10 @@ window.addEventListener('DOMContentLoaded', () => {
       const moving = u._viewSpeed > 1.0;
       u.curHeight += (u._nh - u.curHeight) * k;
       if (u.parachuting) u.parachuting = false;
+      if (u.chuteMesh) {
+        u.chuteMesh.rotation.z = Math.sin(nowSec * 3.0 + i) * 0.1;
+        u.chuteMesh.rotation.x = Math.cos(nowSec * 2.6 + i) * 0.08;
+      }
       u.bodyGroup.rotation.y = lerpAngle(u.bodyGroup.rotation.y, u._nrot, kr);
       if (u.turret) u.turret.rotation.y = lerpAngle(u.turret.rotation.y, u._ntrot, kr);
       u.root.position.set(u.x, u.curHeight, u.z);
@@ -4360,6 +4435,9 @@ window.addEventListener('DOMContentLoaded', () => {
       if (worker && building && building.kind === 'building' && building.team === team && building.alive) orderDozerRepairBuilding(worker, building);
     } else if (cmd.type === 'stop') {
       selected.forEach(u => { u.hasMove = false; u.target = null; u.buildTask = null; u.repairTarget = null; u.guardX = null; u.guardZ = null; });
+    } else if (cmd.type === 'coalition') {
+      const x = netCoord(cmd.x), z = netCoord(cmd.z);
+      if (x !== null && z !== null && NET_HAS(COALITION_COST, cmd.kind)) runCoalition(team, cmd.kind, x, z);
     } else if (cmd.type === 'queue') {
       const building = netEntityMap.get(cmd.buildingId);
       if (building && building.kind === 'building' && building.team === team && building.alive && !building.constructing &&
@@ -4383,13 +4461,18 @@ window.addEventListener('DOMContentLoaded', () => {
       const reserved = await netDb.ref('rooms/' + roomId + '/meta/guestUid').once('value');
       if (reserved.val() && reserved.val() !== netUid) throw new Error('This room is reserved for another player.');
     }
-    netSeq = 0; netLastSeq = -1; netHudSig = '';
+    netSeq = 0; netLastSeq = -1; netHudSig = ''; netFxLast = -1; netFxSeq = 0; netFxBuf.length = 0;
     netRole=role; netRoomId=roomId; netRoomRef=netDb.ref('rooms/'+roomId); netStateRef=netRoomRef.child('world'); netCommandRef=netRoomRef.child('commands');
     const playerName=(window.shaheenGetPlayerName ? window.shaheenGetPlayerName() : document.getElementById('mp-name').value||'Commander').trim().slice(0,18);
     const member={uid:netUid,name:playerName,role,joinedAt:firebase.database.ServerValue.TIMESTAMP,online:true};
     await netRoomRef.child('players/'+netUid).set(member);
     await netRoomRef.child('players/'+netUid).onDisconnect().update({online:false,leftAt:firebase.database.ServerValue.TIMESTAMP});
     await netRoomRef.child('meta').update({updatedAt:firebase.database.ServerValue.TIMESTAMP});
+    {
+      const pair=netFactionPair((await netRoomRef.child('meta').once('value')).val()||{});
+      state.playerFaction=await loadFactionFile(pair.host);   // host side = 'player'
+      state.enemyFaction=await loadFactionFile(pair.guest);   // guest side = 'enemy'
+    }
     document.getElementById('mp-panel').style.display='none';
     stateAudioGameStarted=true; playMusic(gameMusic); goFullscreen(); state.gameStarted=true;
     document.body.classList.add('match-active'); document.getElementById('start-screen').style.display='none';
@@ -4448,6 +4531,48 @@ window.addEventListener('DOMContentLoaded', () => {
   function netListen(ref,event,fn){ref.on(event,fn);netLobbyListeners.push({ref,event,fn});}
   function netClearLobbyListeners(){for(const x of netLobbyListeners)x.ref.off(x.event,x.fn);netLobbyListeners=[];}
   function netRoomPlayerName(player){return player&&player.name?player.name:'Waiting for player…';}
+  // Two countries only: the host picks one and the other player automatically receives the remaining one.
+  const MP_FACTIONS = ['egypt','syria'];
+  let mpFactionCache = null;
+  async function netLoadFactions(){
+    if(!mpFactionCache){ const arr=[]; for(const id of MP_FACTIONS) arr.push(await loadFactionFile(id)); mpFactionCache=arr; }
+    return mpFactionCache;
+  }
+  function netFactionPair(meta){
+    const h = MP_FACTIONS.includes(meta&&meta.hostFaction) ? meta.hostFaction : 'syria';
+    return { host:h, guest:(h==='egypt'?'syria':'egypt') };
+  }
+  async function netChooseFaction(id){
+    if(netLobbyRole!=='host'||!netRoomRef||!MP_FACTIONS.includes(id)) return;
+    try{ await netRoomRef.child('meta').update({hostFaction:id,guestFaction:(id==='egypt'?'syria':'egypt')}); }
+    catch(e){ netStatus('Could not change country: '+e.message,true); }
+  }
+  async function netRenderFactionBox(meta){
+    const row=document.getElementById('mp-faction-options'), hint=document.getElementById('mp-faction-hint');
+    if(!row) return;
+    let list; try{ list=await netLoadFactions(); }catch(e){ row.textContent='تعذر تحميل الدول · '+e.message; return; }
+    const pair=netFactionPair(meta); const isHost=netLobbyRole==='host';
+    row.innerHTML='';
+    list.forEach(f=>{
+      const btn=document.createElement('button'); btn.type='button';
+      btn.className='mp-faction-btn'+(pair.host===f.id?' selected':''); btn.disabled=!isHost;
+      const flag=document.createElement('span'); flag.className='faction-flag'; flag.innerHTML=f.flagSvg;
+      const nm=document.createElement('span'); nm.className='faction-name'; nm.textContent=f.name;
+      btn.append(flag,nm); btn.onclick=()=>netChooseFaction(f.id); row.appendChild(btn);
+    });
+    const other=list.find(f=>f.id===pair.guest);
+    hint.textContent='اللاعب 1 (المضيف): '+(list.find(f=>f.id===pair.host)||{}).name+'  ·  اللاعب 2: '+(other?other.name:'')+' — الدولة الأخرى تُعيَّن تلقائياً · the other player gets the remaining country';
+  }
+  async function netRenderApprovalFaction(meta){
+    const box=document.getElementById('mp-approval-faction'); if(!box) return;
+    try{
+      const list=await netLoadFactions(); const pair=netFactionPair(meta);
+      const mine=list.find(f=>f.id===pair.guest), theirs=list.find(f=>f.id===pair.host);
+      box.innerHTML='<strong>دولتك · YOUR COUNTRY</strong><div class="mp-faction-row"><span class="mp-faction-btn selected" style="display:flex;align-items:center;gap:8px;padding:7px;border-radius:6px"><span class="faction-flag" style="width:54px;height:35px"></span><span class="faction-name"></span></span></div><div class="mp-sub"></div>';
+      box.querySelector('.faction-flag').innerHTML=mine.flagSvg; box.querySelector('.faction-name').textContent=mine.name;
+      box.querySelector('.mp-sub').textContent='الخصم · Opponent: '+theirs.name+'  (اختارها المضيف · chosen by the host)';
+    }catch(e){ box.textContent=''; }
+  }
   function netRenderLobby(meta,players,requests){
     const host=players&&players[meta.host];
     const guestEntry=Object.entries(players||{}).find(([uid,p])=>uid!==meta.host&&p.online!==false);
@@ -4463,6 +4588,7 @@ window.addEventListener('DOMContentLoaded', () => {
     const canStart=netLobbyRole==='host'&&!!guest&&guest.approved===true;
     document.getElementById('mp-start-match').disabled=!canStart;
     document.getElementById('mp-lobby-status').textContent=canStart?'Both players approved. You can start the battle.':(guest?'Waiting for both players to approve…':'Waiting for the second player to request entry…');
+    netRenderFactionBox(meta);
   }
   async function netOpenHostLobby(roomId){
     netLobbyRole='host';netRoomId=roomId;netRoomRef=netDb.ref('rooms/'+roomId);netLobbyRequestRef=netRoomRef.child('requests');
@@ -4478,7 +4604,7 @@ window.addEventListener('DOMContentLoaded', () => {
       if(!netDb||!netAuthReady)throw new Error('Server connection is not ready. Check your internet connection.');
       await netWaitFor(netAuthReady,15000,'Server sign-in timed out.');if(!netUid)throw new Error('Player authentication failed.');
       const name=(window.shaheenGetPlayerName ? window.shaheenGetPlayerName() : document.getElementById('mp-name').value||'Commander').trim().slice(0,18)||'Commander';let createdId=null;
-      for(let i=0;i<5&&!createdId;i++){const id=netRoomCode();const result=await netWaitFor(netDb.ref('rooms/'+id).transaction(current=>{if(current!==null)return;return {meta:{host:netUid,hostName:name,status:'waiting',createdAt:Date.now(),maxPlayers:2},players:{[netUid]:{uid:netUid,name,role:'host',online:true,approved:true}},requests:{}};},undefined,false),15000,'Server did not respond while creating the room.');if(result.committed)createdId=id;}
+      for(let i=0;i<5&&!createdId;i++){const id=netRoomCode();const result=await netWaitFor(netDb.ref('rooms/'+id).transaction(current=>{if(current!==null)return;return {meta:{host:netUid,hostName:name,status:'waiting',createdAt:Date.now(),maxPlayers:2,hostFaction:'syria',guestFaction:'egypt'},players:{[netUid]:{uid:netUid,name,role:'host',online:true,approved:true}},requests:{}};},undefined,false),15000,'Server did not respond while creating the room.');if(result.committed)createdId=id;}
       if(!createdId)throw new Error('Could not reserve a unique room code.');
       netStatus('Room created. Waiting for the second player.');await netOpenHostLobby(createdId);
     }catch(e){console.error('Room creation failed:',e);netStatus('Could not create room: '+(e.message||e),true);netShowPage('mp-home-page');}
@@ -4496,6 +4622,7 @@ window.addEventListener('DOMContentLoaded', () => {
       netClearLobbyListeners();
       const requestHandler=snap=>{const req=snap.val();if(!req)return;if(req.status==='rejected'){document.getElementById('mp-approval-info').textContent='The host declined your request.';document.getElementById('mp-confirm-invite').disabled=true;}else if(req.status==='invited'){document.getElementById('mp-approval-info').textContent=(data.meta.hostName||'The host')+' accepted your request. Do you agree to join this battle?';document.getElementById('mp-confirm-invite').disabled=false;}};
       netListen(netLobbyRequestRef,'value',requestHandler);
+      netListen(room.child('meta'),'value',snap=>netRenderApprovalFaction(snap.val()||{}));
     }catch(e){netStatus('Could not request entry: '+e.message,true);netShowPage('mp-rooms-page');}
   }
   async function netAcceptRequest(uid){
@@ -4520,7 +4647,8 @@ window.addEventListener('DOMContentLoaded', () => {
       const ss=await netRoomRef.once('value');const d=ss.val()||{};const guest=Object.entries(d.players||{}).find(([uid,p])=>uid!==netUid&&p.online!==false);
       if(!guest||guest[1].approved!==true)throw new Error('The second player has not accepted yet.');
       netGuestUid = guest[0];
-      await netRoomRef.child('meta').update({status:'playing',guestUid:guest[0],startedAt:firebase.database.ServerValue.TIMESTAMP});
+      const pair=netFactionPair(d.meta||{});
+      await netRoomRef.child('meta').update({status:'playing',guestUid:guest[0],hostFaction:pair.host,guestFaction:pair.guest,startedAt:firebase.database.ServerValue.TIMESTAMP});
       netClearLobbyListeners();await netLaunch('host',netRoomId);
     }catch(e){netStatus('Cannot start battle: '+e.message,true);}
   }
@@ -4686,12 +4814,13 @@ window.addEventListener('DOMContentLoaded', () => {
   let starGainTimer = 0;
 
   function syncCoalitionUI() {
+    const st = localStars();
     [1, 2, 3].forEach(n => {
-      document.getElementById('star-' + n).classList.toggle('unlocked', state.coalitionStars >= n);
+      document.getElementById('star-' + n).classList.toggle('unlocked', st >= n);
     });
-    document.getElementById('act-para').disabled = state.coalitionStars < 1;
-    document.getElementById('act-armor-drop').disabled = state.coalitionStars < 2;
-    document.getElementById('act-barrage').disabled = state.coalitionStars < 3;
+    document.getElementById('act-para').disabled = st < 1;
+    document.getElementById('act-armor-drop').disabled = st < 2;
+    document.getElementById('act-barrage').disabled = st < 3;
   }
 
   function toggleCoalitionMenu() {
@@ -4706,8 +4835,7 @@ window.addEventListener('DOMContentLoaded', () => {
   });
 
   function selectCoalitionTarget(type, reqStars) {
-    if (netRole === 'guest') return;   // coalition strikes are not part of the online protocol yet
-    if (state.coalitionStars < reqStars) return;
+    if (localStars() < reqStars) return;
     state.placementType = null;
     state.guardTargetMode = false;
     buildGridGroup.visible = false;
@@ -4724,24 +4852,40 @@ window.addEventListener('DOMContentLoaded', () => {
     refreshRightPanel();
   }
 
-  function executeCoalitionAt(type, dropX, dropZ) {
-    if (type === 'para' && state.coalitionStars >= 1) {
-      state.coalitionStars -= 1;
+  const COALITION_COST = { para: 1, armor: 2, barrage: 3 };
+  // Host / offline authority: spends the team's stars and creates the support. Works for either side.
+  function runCoalition(team, type, dropX, dropZ) {
+    const cost = COALITION_COST[type];
+    if (!cost || coalitionStarsOf(team) < cost) return false;
+    setCoalitionStarsOf(team, coalitionStarsOf(team) - cost);
+    if (type === 'para') {
       for (let i = 0; i < 4; i++) {
         const ang = (i / 4) * Math.PI * 2;
         const unitType = i === 3 ? 'rpg_soldier' : 'soldier';
-        createUnit(unitType, 'player', dropX + Math.cos(ang) * 3.5, dropZ + Math.sin(ang) * 3.5, null, 20 + i * 2.5);
+        createUnit(unitType, team, dropX + Math.cos(ang) * 3.5, dropZ + Math.sin(ang) * 3.5, null, 20 + i * 2.5);
       }
-    } else if (type === 'armor' && state.coalitionStars >= 2) {
-      state.coalitionStars -= 2;
+    } else if (type === 'armor') {
       [-3.5, 3.5].forEach((ox, idx) => {
-        createUnit('tank', 'player', dropX + ox, dropZ, null, 24 + idx * 3.0);
+        createUnit('tank', team, dropX + ox, dropZ, null, 24 + idx * 3.0);
       });
-    } else if (type === 'barrage' && state.coalitionStars >= 3) {
-      state.coalitionStars -= 3;
+    } else if (type === 'barrage') {
       for (let k = 0; k < 6; k++) {
-        queueCoalitionMissile(dropX + (Math.random() - 0.5) * 18, dropZ + (Math.random() - 0.5) * 18, 1.0 + k * 0.36);
+        queueCoalitionMissile(dropX + (Math.random() - 0.5) * 18, dropZ + (Math.random() - 0.5) * 18, 1.0 + k * 0.36, team);
       }
+    }
+    return true;
+  }
+
+  function executeCoalitionAt(type, dropX, dropZ) {
+    const cost = COALITION_COST[type];
+    if (netRole === 'guest') {
+      // The guest only asks; the host validates the stars, spends them and spawns the support for the 'enemy' side.
+      if (cost && localStars() >= cost) {
+        setCoalitionStarsOf(localTeam(), localStars() - cost);   // optimistic; the next snapshot is authoritative
+        netSendCommand({ type: 'coalition', kind: type, x: netR2(dropX), z: netR2(dropZ) });
+      }
+    } else {
+      runCoalition(localTeam(), type, dropX, dropZ);
     }
     state.coalitionTargetType = null;
     coalitionTargetGroup.visible = false;
@@ -6037,12 +6181,22 @@ window.addEventListener('DOMContentLoaded', () => {
       }
     }
 
-    if (state.coalitionStars < 3) {
-      starGainTimer += dt;
-      if (starGainTimer >= 22) {
-        starGainTimer = 0;
-        state.coalitionStars++;
-        syncCoalitionUI();
+    if (netRole !== 'guest') {   // the guest receives its star count from the host snapshot
+      if (state.coalitionStars < 3) {
+        starGainTimer += dt;
+        if (starGainTimer >= 22) {
+          starGainTimer = 0;
+          state.coalitionStars++;
+          syncCoalitionUI();
+        }
+      }
+      if (netRole === 'host' && state.enemyCoalitionStars < 3) {
+        enemyStarTimer += dt;
+        if (enemyStarTimer >= 22) {
+          enemyStarTimer = 0;
+          state.enemyCoalitionStars++;
+          syncCoalitionUI();
+        }
       }
     }
 
@@ -6255,7 +6409,7 @@ window.addEventListener('DOMContentLoaded', () => {
       miniGeneralsLight.classList.toggle('alert', underAttack);
     }
 
-    for (let i = coalitionStrikes.length - 1; i >= (isViewer ? coalitionStrikes.length : 0); i--) {
+    for (let i = coalitionStrikes.length - 1; i >= 0; i--) {
       const cs = coalitionStrikes[i];
       if (!cs.active) continue;
       if (cs.delay > 0) { cs.delay -= dt; continue; }
@@ -6274,9 +6428,14 @@ window.addEventListener('DOMContentLoaded', () => {
       }
 
       if (cs.y <= 0.6) {
+        if (cs.cosmetic) {
+          spawnTrail(cs.tx, 0.6, cs.tz, 'smoke', 0, 1.5, 0, 1.8);
+          cs.active = false; scene.remove(cs.mesh); coalitionStrikes.splice(i, 1);
+          continue;
+        }
         boom(cs.tx, 0.8, cs.tz, 2.5);
         for (const u of units) {
-          if (u.alive && u.team === 'enemy' && Math.hypot(u.x - cs.tx, u.z - cs.tz) < 15) {
+          if (u.alive && u.team !== cs.team && Math.hypot(u.x - cs.tx, u.z - cs.tz) < 15) {
             u.hp -= 240;
             if (u.hp <= 0) {
               if (u.isAir) startAircraftCrash(u);
@@ -6289,11 +6448,12 @@ window.addEventListener('DOMContentLoaded', () => {
           }
         }
         for (const ob of buildings) {
-          if (ob.alive && ob.team === 'enemy' && Math.hypot(ob.x - cs.tx, ob.z - cs.tz) < 16) {
+          if (ob.alive && ob.team !== cs.team && Math.hypot(ob.x - cs.tx, ob.z - cs.tz) < 16) {
             ob.hp -= 280;
             if (ob.hp <= 0) { ob.alive = false; boom(ob.x, 2, ob.z, 2.4); scene.remove(ob.root); recalcAllPower(); }
           }
         }
+        refreshHUD(); checkEndGameCondition();
         cs.active = false;
         scene.remove(cs.mesh);
         coalitionStrikes.splice(i, 1);
@@ -6977,7 +7137,7 @@ window.addEventListener('DOMContentLoaded', () => {
       const p = projectiles[i];
       if (!p.active) continue;
       p.life -= dt;
-      if (p.kind === 'drone' && !p.isFalling) {
+      if (p.kind === 'drone' && !p.isFalling && !p.cosmetic) {
         // Nearby riflemen fire automatically at hostile drones.
         for(const g of units){ if(!g.alive || g.team===p.team || !['soldier','machine_gunner'].includes(g.type)) continue; g.antiDroneTimer=Math.max(0,(g.antiDroneTimer||0)-dt); if(Math.hypot(g.x-p.x,g.z-p.z)<30 && g.antiDroneTimer<=0){g.antiDroneTimer=.9; const b=fireProj(g.x,1.5,g.z,p.x,p.y,p.z,g.team,0,'bullet',null,'rifle'); if(b)b.targetProjectile=p;} }
         // APC carries one net rocket; reload is ten seconds.
@@ -7037,6 +7197,14 @@ window.addEventListener('DOMContentLoaded', () => {
         }
       }
 
+      if (p.cosmetic) {
+        // Guest copy: no hit tests, no damage. It just ends; the host's explosion event draws the blast.
+        if (p.life <= 0 || p.y <= 0.25) {
+          p.active = false; p.mesh.visible = false;
+          if (p.visualGroup) { scene.remove(p.visualGroup); p.visualGroup = null; }
+        }
+        continue;
+      }
       let hit = false;
       if((p.kind==='net'||p.kind==='bullet')&&p.targetProjectile&&p.targetProjectile.active){const d=Math.hypot(p.targetProjectile.x-p.x,p.targetProjectile.y-p.y,p.targetProjectile.z-p.z);if(d<(p.kind==='net'?2.8:1.7)){const drone=p.targetProjectile;drone.isFalling=true;drone.targetUnit=null;drone.vx*=.12;drone.vz*=.12;drone.vy=-2;drone.life=8;if(p.kind==='net'){const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d');x.strokeStyle='white';x.lineWidth=5;for(let j=0;j<=8;j++){x.beginPath();x.moveTo(j*32,0);x.lineTo(j*32,256);x.stroke();x.beginPath();x.moveTo(0,j*32);x.lineTo(256,j*32);x.stroke();}const tx=new THREE.CanvasTexture(c),m=new THREE.Mesh(new THREE.PlaneGeometry(4,4),new THREE.MeshBasicMaterial({map:tx,transparent:true,side:THREE.DoubleSide,depthWrite:false}));m.rotation.x=-Math.PI/2;m.position.set(drone.x,drone.y,drone.z);scene.add(m);setTimeout(()=>{scene.remove(m);m.geometry.dispose();m.material.dispose();tx.dispose();},850);}p.active=false;p.mesh.visible=false;if(p.visualGroup){scene.remove(p.visualGroup);p.visualGroup=null;}hit=true;}}
       if(p.kind==='net'&&!hit&&(!p.targetProjectile||!p.targetProjectile.active)){p.active=false;p.mesh.visible=false;if(p.visualGroup){scene.remove(p.visualGroup);p.visualGroup=null;}continue;}
