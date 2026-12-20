@@ -6835,19 +6835,48 @@ window.addEventListener('DOMContentLoaded', () => {
       else tm.mesh.material.opacity = 0.45 * (1 - tm.t / tm.dur);
     }
 
+    // Camera-frustum visibility: hide render objects outside the actual camera
+    // view (not merely outside a large circle around the camera target). Game
+    // simulation, AI, movement, combat and networking continue normally.
+    // Re-evaluate at 10 Hz to avoid spending CPU on visibility checks every frame.
     let vis = 0;
-    const cullR = 135;
-    for (const b of buildings) {
-      if (!b.alive) continue;
-      const v = Math.hypot(b.x - camTarget.x, b.z - camTarget.z) < cullR;
-      b.root.visible = v; if (v) vis++;
+    if (!step._cullFrustum) {
+      step._cullFrustum = new THREE.Frustum();
+      step._cullProj = new THREE.Matrix4();
+      step._cullSphere = new THREE.Sphere(new THREE.Vector3(), 1);
+      step._cullTimer = 0;
+      step._cullState = new Map();
     }
-    for (const u of units) {
-      if (!u.alive) continue;
-      const v = Math.hypot(u.x - camTarget.x, u.z - camTarget.z) < cullR;
-      u.root.visible = v; if (v) vis++;
+    step._cullTimer += dt;
+    if (step._cullTimer >= 0.10) {
+      step._cullTimer = 0;
+      camera.updateMatrixWorld();
+      step._cullProj.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+      step._cullFrustum.setFromProjectionMatrix(step._cullProj);
+      const sphere = step._cullSphere;
+      const testEntity = (obj, x, y, z, radius) => {
+        if (!obj || !obj.root) return false;
+        sphere.center.set(x, y, z);
+        sphere.radius = Math.max(2, radius) + 7.5; // small edge margin prevents pop-in
+        const inView = step._cullFrustum.intersectsSphere(sphere);
+        obj.root.visible = inView;
+        return inView;
+      };
+      for (const b of buildings) {
+        if (!b.alive) { if (b.root) b.root.visible = false; continue; }
+        if (testEntity(b, b.x, 4.0, b.z, (b.radius || 5) * 1.8)) vis++;
+      }
+      for (const u of units) {
+        if (!u.alive) { if (u.root) u.root.visible = false; continue; }
+        const airY = u.root && u.root.position ? u.root.position.y : (u.isAir ? 12 : 0.8);
+        if (testEntity(u, u.x, airY, u.z, (u.radius || 2) * (u.isAir ? 2.8 : 2.0))) vis++;
+      }
+      state.visibleCount = vis;
+    } else {
+      // Keep the last count between culling passes; actual rendering remains
+      // handled by Three.js frustum culling for individual meshes and effects.
+      vis = state.visibleCount;
     }
-    state.visibleCount = vis;
 
     drawMinimap();
     if (VFX) VFX.beforeRender(); renderer.render(scene, camera);
