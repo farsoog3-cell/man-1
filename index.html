@@ -1850,6 +1850,7 @@ window.addEventListener('DOMContentLoaded', () => {
 
   const buildings = [], units = [], supplyNodes = [], projectiles = [], explosions = [], particles = [], trackMarks = [], coalitionStrikes = [], guardZones = [];
   var VFX = null; // visual-upgrade layer (render-only), assigned near the end of this script
+  let netForcedId = null; // host-assigned id used while the guest builds entities from a snapshot
   let netCounter = 0, netRole = 'offline', netRoomId = null, netUid = null, netApplying = false, netPublishTimer = 0;
   let netRoomRef = null, netStateRef = null, netCommandRef = null;
   const netEntityMap = new Map();
@@ -3006,7 +3007,7 @@ window.addEventListener('DOMContentLoaded', () => {
 
     const isDefensivePost = (type === 'cannon' || type === 'aa' || type === 'watchtower');
     const bObj = {
-      _netId: 'b' + (++netCounter),
+      _netId: netForcedId || ('b' + (++netCounter)),
       kind: 'building', type, name: getBuildingName(type), team, x, z, rotY,
       hp: isConstructing ? spec.hp * 0.25 : spec.hp,
       maxHp: spec.hp, radius: spec.radius,
@@ -3473,7 +3474,7 @@ window.addEventListener('DOMContentLoaded', () => {
     }
 
     const uObj = {
-      _netId: 'u' + (++netCounter),
+      _netId: netForcedId || ('u' + (++netCounter)),
       kind: 'unit', type, name: getUnitName(type), team, x, z,
       destX: x, destZ: z, hasMove: false, target: null, repairTarget: null,
       guardX: null, guardZ: null, guardRadius: 24,
@@ -3548,26 +3549,25 @@ window.addEventListener('DOMContentLoaded', () => {
     }
     const ok = gen >= use;
     if (team === 'player') {
-      state.powerGen = gen;
-      state.powerUse = use;
-      state.hasPower = ok;
+      state.powerGen = gen; state.powerUse = use; state.hasPower = ok;
+    } else {
+      state.enemyPowerGen = gen; state.enemyPowerUse = use; state.enemyHasPower = ok;
+    }
+    // The power gauge always shows the local player's own grid (the guest owns 'enemy').
+    if (team === localTeam()) {
       const ratio = gen <= 0 ? (use > 0 ? 0 : 1) : Math.min(1, gen / Math.max(1, use));
       const fill = document.getElementById('power-fill');
       fill.style.height = (ratio * 100) + '%';
-      fill.classList.toggle('low-power', !state.hasPower);
+      fill.classList.toggle('low-power', !ok);
       document.getElementById('hud-power').textContent = `${use}/${gen}`;
       const pState = document.getElementById('hud-power-state');
-      if (state.hasPower) {
+      if (ok) {
         pState.textContent = '⚡';
         pState.className = 'power-ok';
       } else {
         pState.textContent = getLangPack().powerOut;
         pState.className = 'power-out';
       }
-    } else {
-      state.enemyPowerGen = gen;
-      state.enemyPowerUse = use;
-      state.enemyHasPower = ok;
     }
   }
 
@@ -4026,77 +4026,275 @@ window.addEventListener('DOMContentLoaded', () => {
     } else netStatus('Firebase SDK could not load. Check internet connection.',true);
   } catch(e) { netStatus('Firebase error: '+e.message,true); }
 
-  function netSnapshot() {
-    const pack = { worldReady:true, schemaVersion:2, updatedAt: firebase.database.ServerValue.TIMESTAMP, host: netUid,
-      economy:{cash:state.cash,enemyCash:state.enemyCash,powerGen:state.powerGen,powerUse:state.powerUse,enemyPowerGen:state.enemyPowerGen,enemyPowerUse:state.enemyPowerUse,hasPower:state.hasPower,enemyHasPower:state.enemyHasPower},
-      buildings: buildings.map(b=>({_netId:b._netId,type:b.type,team:b.team,x:b.x,z:b.z,rotY:b.rotY,hp:b.hp,maxHp:b.maxHp,alive:b.alive,constructing:b.constructing,buildProgress:b.buildProgress,buildDuration:b.buildDuration,queue:(b.queue||[]).map(q=>({unitType:q.unitType,progress:q.progress,totalTime:q.totalTime})),rallyX:b.rallyX,rallyZ:b.rallyZ,selling:!!b.selling,sellProgress:b.sellProgress||0})),
-      units: units.map(u=>({_netId:u._netId,type:u.type,team:u.team,x:u.x,z:u.z,hp:u.hp,maxHp:u.maxHp,alive:u.alive,destX:u.destX,destZ:u.destZ,hasMove:u.hasMove,curHeight:u.curHeight,airState:u.airState,ammo:u.ammo,guardX:u.guardX,guardZ:u.guardZ,shotsInClip:u.shotsInClip,rotation:u.root.rotation.y,buildTask:u.buildTask?{bType:u.buildTask.bType,x:u.buildTask.x,z:u.buildTask.z,rotY:u.buildTask.rotY,cost:u.buildTask.cost,buildingId:u.buildTask.building?u.buildTask.building._netId:null}:null}))
-    };
-    return pack;
+  let netSeq = 0, netLastSeq = -1, netGuestUid = null, netHudSig = '';
+  const netR2 = v => { const n = Number(v); return Number.isFinite(n) ? Math.round(n * 100) / 100 : 0; };
+
+  // Units currently riding inside an APC are alive=false but must still be replicated.
+  function netBoardedSet() {
+    const aboard = new Set();
+    for (const c of units) if (c.alive && c.passengers && c.passengers.length) for (const p of c.passengers) aboard.add(p);
+    return aboard;
   }
+
+  // Host only: drop dead entities so the arrays and the snapshot stop growing forever.
+  function netPruneDead() {
+    const aboard = netBoardedSet();
+    for (let i = units.length - 1; i >= 0; i--) {
+      const u = units[i];
+      if (!u.alive && !aboard.has(u) && !u.enteringTransport) { netEntityMap.delete(u._netId); units.splice(i, 1); }
+    }
+    for (let i = buildings.length - 1; i >= 0; i--) {
+      const b = buildings[i];
+      if (!b.alive) { netEntityMap.delete(b._netId); buildings.splice(i, 1); }
+    }
+  }
+
+  function netSnapshot() {
+    const aboard = netBoardedSet();
+    const pack = {
+      worldReady: true, schemaVersion: 3, seq: ++netSeq,
+      updatedAt: firebase.database.ServerValue.TIMESTAMP, host: netUid,
+      economy: { cash: netR2(state.cash), enemyCash: netR2(state.enemyCash), powerGen: state.powerGen, powerUse: state.powerUse,
+        enemyPowerGen: state.enemyPowerGen, enemyPowerUse: state.enemyPowerUse, hasPower: state.hasPower, enemyHasPower: state.enemyHasPower },
+      buildings: buildings.filter(b => b.alive).map(b => ({
+        _netId: b._netId, type: b.type, team: b.team, x: netR2(b.x), z: netR2(b.z), rotY: netR2(b.rotY),
+        hp: netR2(b.hp), maxHp: b.maxHp, constructing: !!b.constructing,
+        buildProgress: netR2(b.buildProgress), buildDuration: b.buildDuration,
+        queue: (b.queue || []).map(q => ({ unitType: q.unitType, progress: netR2(q.progress), totalTime: q.totalTime })),
+        rallyX: netR2(b.rallyX), rallyZ: netR2(b.rallyZ), selling: !!b.selling, sellProgress: netR2(b.sellProgress || 0),
+        gh: netR2(b.gunHead ? b.gunHead.rotation.y : 0),
+        sx: b.meshGroup ? netR2(b.meshGroup.scale.x) : 1, rad: netR2(b.radius)
+      })),
+      units: units.filter(u => u.alive || aboard.has(u)).map(u => ({
+        _netId: u._netId, type: u.type, team: u.team, x: netR2(u.x), z: netR2(u.z),
+        hp: netR2(u.hp), maxHp: u.maxHp, alive: !!u.alive,
+        destX: netR2(u.destX), destZ: netR2(u.destZ), hasMove: !!u.hasMove,
+        curHeight: netR2(u.curHeight), airState: u.airState || null, ammo: u.ammo,
+        guardX: u.guardX, guardZ: u.guardZ, shotsInClip: u.shotsInClip,
+        rot: netR2(u.bodyGroup.rotation.y), trot: netR2(u.turret ? u.turret.rotation.y : 0),
+        buildTask: u.buildTask ? { bType: u.buildTask.bType, x: netR2(u.buildTask.x), z: netR2(u.buildTask.z), rotY: netR2(u.buildTask.rotY),
+          cost: u.buildTask.cost, buildingId: u.buildTask.building ? u.buildTask.building._netId : null } : null
+      }))
+    };
+    // JSON round-trip strips undefined and turns NaN into null, so Firebase set() can never throw on bad numbers.
+    return JSON.parse(JSON.stringify(pack));
+  }
+
+  function netRemoveEntity(id, obj, withBlast) {
+    if (withBlast && obj.alive && !obj.selling) {
+      boom(obj.x, obj.kind === 'building' ? 2 : 1, obj.z, obj.kind === 'building' ? 2.2 : (isInfantryUnit(obj.type) ? 0.6 : 1.3));
+    }
+    obj.alive = false;
+    if (obj.root) scene.remove(obj.root);
+    netEntityMap.delete(id);
+    const arr = obj.kind === 'building' ? buildings : units;
+    const k = arr.indexOf(obj); if (k >= 0) arr.splice(k, 1);
+    state.selected = state.selected.filter(s => s !== obj);
+  }
+
   function applyNetSnapshot(snap) {
-    if (!snap || snap.worldReady !== true || snap.schemaVersion !== 2 || !Array.isArray(snap.units) || !Array.isArray(snap.buildings)) return;
+    if (!snap || snap.worldReady !== true || snap.schemaVersion !== 3) return;
+    if (typeof snap.seq === 'number') { if (snap.seq <= netLastSeq) return; netLastSeq = snap.seq; }
+    // Firebase returns empty arrays as missing and sparse arrays as objects; normalise both.
+    const sBuildings = snap.buildings ? Object.values(snap.buildings) : [];
+    const sUnits = snap.units ? Object.values(snap.units) : [];
     netApplying = true;
+    let structureChanged = false;
     try {
       const seen = new Set();
-      for (const d of snap.buildings) {
+      for (const d of sBuildings) {
+        if (!d || !d._netId) continue;
         seen.add(d._netId);
         let b = netEntityMap.get(d._netId);
-        if (b && buildings.includes(b) && (b.type !== d.type || b.team !== d.team)) {
-          if (b.root) scene.remove(b.root);
-          const oldIndex=buildings.indexOf(b); if(oldIndex>=0) buildings.splice(oldIndex,1);
-          netEntityMap.delete(d._netId); b=null;
+        if (b && (b.type !== d.type || b.team !== d.team)) { netRemoveEntity(d._netId, b, false); b = null; structureChanged = true; }
+        if (!b) {
+          netForcedId = d._netId;
+          try { b = createBuilding(d.type, d.team, d.x, d.z, !!d.constructing, d.rotY || 0); } finally { netForcedId = null; }
+          structureChanged = true;
         }
-        if (!b || !buildings.includes(b)) {
-          b = createBuilding(d.type,d.team,d.x,d.z,!!d.constructing,d.rotY||0);
-          const generatedId=b._netId; if(generatedId!==d._netId) netEntityMap.delete(generatedId);
-          b._netId=d._netId; netEntityMap.set(d._netId,b);
-        }
-        Object.assign(b,{x:d.x,z:d.z,hp:d.hp,maxHp:d.maxHp,alive:d.alive,constructing:d.constructing,buildProgress:d.buildProgress,buildDuration:d.buildDuration,queue:d.queue||[],rallyX:d.rallyX,rallyZ:d.rallyZ,selling:!!d.selling,sellProgress:d.sellProgress||0});
-        b.root.position.set(d.x,d.selling?-(d.sellProgress||0)*7.5:0,d.z); b.root.visible=!!d.alive; b.root.rotation.y=d.rotY||0;
-        const buildRatio = d.constructing ? Math.max(0.15, Math.min(1, Number(d.buildProgress||0) / Math.max(0.001, Number(d.buildDuration||1)))) : 1;
-        b.root.scale.y = 0.15 + buildRatio * 0.85;
-        if (b.buildRigGroup) b.buildRigGroup.visible=!!d.constructing;
-        if (b.buildBarGroup) b.buildBarGroup.visible=!!d.constructing;
-        if (b.barFill) { b.barFill.scale.x=Math.max(.01,buildRatio); b.barFill.position.x=-3.0*(1-buildRatio); }
+        if (!b) continue;
+        if (b.constructing !== !!d.constructing) structureChanged = true;
+        Object.assign(b, { hp: d.hp, maxHp: d.maxHp, alive: true, constructing: !!d.constructing, buildProgress: d.buildProgress, buildDuration: d.buildDuration,
+          queue: d.queue ? Object.values(d.queue) : [], rallyX: d.rallyX, rallyZ: d.rallyZ, selling: !!d.selling, sellProgress: d.sellProgress || 0 });
+        b._nGh = d.gh || 0;
+        if (d.sx && b.meshGroup) b.meshGroup.scale.x = d.sx;   // tower-link wires are stretched between two towers
+        if (d.rad) b.radius = d.rad;
+        // Rotation is already applied to meshGroup by createBuilding; never rotate root a second time.
+        b.root.position.set(d.x, d.selling ? -(d.sellProgress || 0) * 7.5 : 0, d.z);
+        b.root.visible = true;
+        const buildRatio = d.constructing ? Math.max(0.15, Math.min(1, Number(d.buildProgress || 0) / Math.max(0.001, Number(d.buildDuration || 1)))) : 1;
+        b.root.scale.y = d.selling ? Math.max(0.001, 1 - (d.sellProgress || 0)) : (0.15 + buildRatio * 0.85);
+        if (b.buildRigGroup) b.buildRigGroup.visible = !!d.constructing && !d.selling;
+        if (b.buildBarGroup) b.buildBarGroup.visible = !!d.constructing && !d.selling;
+        if (b.barFill) { b.barFill.scale.x = Math.max(.01, buildRatio); b.barFill.position.x = -3.0 * (1 - buildRatio); }
       }
-      for (const d of snap.units) {
+      for (const d of sUnits) {
+        if (!d || !d._netId) continue;
         seen.add(d._netId);
-        let u=netEntityMap.get(d._netId);
-        // A network ID must never be allowed to retain a stale local model type/team.
-        if (u && units.includes(u) && (u.type !== d.type || u.team !== d.team)) {
-          if (u.root) scene.remove(u.root);
-          const oldIndex=units.indexOf(u); if(oldIndex>=0) units.splice(oldIndex,1);
-          netEntityMap.delete(d._netId);
-          u=null;
+        let u = netEntityMap.get(d._netId);
+        // A network ID must never retain a stale local model type/team.
+        if (u && (u.type !== d.type || u.team !== d.team)) { netRemoveEntity(d._netId, u, false); u = null; }
+        let fresh = false;
+        if (!u) {
+          netForcedId = d._netId;
+          try { u = createUnit(d.type, d.team, d.x, d.z); } finally { netForcedId = null; }
+          fresh = true;
         }
-        if (!u || !units.includes(u)) {
-          u=createUnit(d.type,d.team,d.x,d.z);
-          const generatedId=u._netId;
-          if(generatedId!==d._netId) netEntityMap.delete(generatedId);
-          u._netId=d._netId;
-          netEntityMap.set(d._netId,u);
+        if (!u) continue;
+        u._nx = d.x; u._nz = d.z; u._nrot = d.rot || 0; u._ntrot = d.trot || 0; u._nh = d.curHeight || 0;
+        Object.assign(u, { hp: d.hp, maxHp: d.maxHp, alive: !!d.alive, destX: d.destX, destZ: d.destZ, hasMove: !!d.hasMove,
+          airState: d.airState || null, ammo: d.ammo, shotsInClip: d.shotsInClip,
+          guardX: d.guardX === undefined ? null : d.guardX, guardZ: d.guardZ === undefined ? null : d.guardZ });
+        if (fresh) {
+          u.x = d.x; u.z = d.z; u.curHeight = u._nh;
+          u.bodyGroup.rotation.y = u._nrot;
+          if (u.turret) u.turret.rotation.y = u._ntrot;
+          u.root.position.set(u.x, u.curHeight, u.z);
         }
-        Object.assign(u,{x:d.x,z:d.z,hp:d.hp,maxHp:d.maxHp,alive:d.alive,destX:d.destX,destZ:d.destZ,hasMove:d.hasMove,curHeight:d.curHeight,airState:d.airState,ammo:d.ammo,guardX:d.guardX,guardZ:d.guardZ,shotsInClip:d.shotsInClip});
-        u.root.position.set(d.x,d.curHeight||0,d.z); u.root.rotation.y=d.rotation||0; u.root.visible=!!d.alive;
-        if (u.ring) u.ring.visible=false;
+        u.root.visible = !!d.alive;
         u._pendingNetBuildTask = d.buildTask || null;
       }
       for (const u of units) {
-        if (u._pendingNetBuildTask) { const task=u._pendingNetBuildTask; u.buildTask={...task,building:task.buildingId?netEntityMap.get(task.buildingId)||null:null}; }
-        else if (netRole==='guest') u.buildTask=null;
+        if (u._pendingNetBuildTask) { const task = u._pendingNetBuildTask; u.buildTask = { ...task, building: task.buildingId ? netEntityMap.get(task.buildingId) || null : null }; }
+        else if (netRole === 'guest') u.buildTask = null;
         delete u._pendingNetBuildTask;
       }
-      for (const [id,obj] of netEntityMap) if (!seen.has(id)) { obj.alive=false; if(obj.root)obj.root.visible=false; }
-      if (snap.economy) {
-        state.cash=Number(snap.economy.cash)||0; state.enemyCash=Number(snap.economy.enemyCash)||0;
-        state.powerGen=snap.economy.powerGen||0; state.powerUse=snap.economy.powerUse||0;
-        state.enemyPowerGen=snap.economy.enemyPowerGen||0; state.enemyPowerUse=snap.economy.enemyPowerUse||0;
-        state.hasPower=!!snap.economy.hasPower; state.enemyHasPower=!!snap.economy.enemyHasPower;
-        refreshHUD();
+      // Anything the host no longer lists has died or been sold: remove it locally and show the blast.
+      for (const [id, obj] of Array.from(netEntityMap)) {
+        if (seen.has(id)) continue;
+        if (obj.kind === 'building') structureChanged = true;
+        netRemoveEntity(id, obj, true);
       }
-    } finally { netApplying=false; }
+      // Selection rings follow the local selection (the old code hid every ring on each snapshot).
+      state.selected = state.selected.filter(s => s.alive);
+      const selSet = new Set(state.selected);
+      for (const u of units) if (u.ring) u.ring.visible = selSet.has(u);
+      for (const b of buildings) if (b.ring) b.ring.visible = selSet.has(b);
+
+      if (snap.economy) {
+        state.cash = Number(snap.economy.cash) || 0; state.enemyCash = Number(snap.economy.enemyCash) || 0;
+        state.powerGen = snap.economy.powerGen || 0; state.powerUse = snap.economy.powerUse || 0;
+        state.enemyPowerGen = snap.economy.enemyPowerGen || 0; state.enemyPowerUse = snap.economy.enemyPowerUse || 0;
+        state.hasPower = !!snap.economy.hasPower; state.enemyHasPower = !!snap.economy.enemyHasPower;
+      }
+      if (structureChanged) recalcAllPower();
+
+      // Rebuilding the command deck every snapshot swallowed button presses; only refresh when something shown changed.
+      const selSig = state.selected.map(s => s._netId + ':' + Math.round((s.hp / Math.max(1, s.maxHp)) * 20) + ':' + (s.queue ? s.queue.length : 0) + ':' +
+        (s.constructing ? Math.round((s.buildProgress / Math.max(0.001, s.buildDuration)) * 10) : 'x')).join(',');
+      const sig = [Math.floor(state.cash), Math.floor(state.enemyCash), state.hasPower, state.enemyHasPower, state.powerGen, state.powerUse,
+        units.length, buildings.length, selSig].join('|');
+      if (sig !== netHudSig) { netHudSig = sig; refreshHUD(); }
+      else {
+        document.getElementById('hud-cash').textContent = '$' + Math.floor(localCash());
+        const sb = state.selected.find(s => s.kind === 'building' && s.queue && s.queue.length);
+        if (sb) renderQueueAreaForBuilding(sb);
+      }
+    } finally { netApplying = false; }
   }
+
+  // Guest is a pure viewer: smooth the host's positions and drive the cosmetic animation locally.
+  function updateGuestViewer(dt, nowMs) {
+    const k = Math.min(1, 9 * dt), kr = Math.min(1, 11 * dt), nowSec = nowMs * 0.001;
+    let alert = false;
+    for (let i = 0; i < buildings.length; i++) {
+      const b = buildings[i];
+      if (!b.alive) continue;
+      const hpRatio = b.hp / Math.max(1, b.maxHp);
+      if (b.team === localTeam() && !b.constructing && hpRatio < 0.45) alert = true;
+      if (b.constructing || b.selling) continue;
+      if (b.gunHead && b._nGh !== undefined) b.gunHead.rotation.y = lerpAngle(b.gunHead.rotation.y, b._nGh, kr);
+      if (hpRatio < 0.5) {
+        const lean = Math.min(1, (0.5 - hpRatio) / 0.5), t = Math.min(1, 3 * dt);
+        b.meshGroup.rotation.x = THREE.MathUtils.lerp(b.meshGroup.rotation.x, b.leanSeedX * lean * 2.1, t);
+        b.meshGroup.rotation.z = THREE.MathUtils.lerp(b.meshGroup.rotation.z, b.leanSeedZ * lean * 2.1, t);
+        b.meshGroup.position.y = THREE.MathUtils.lerp(b.meshGroup.position.y, -0.35 * lean, t);
+      } else {
+        const t = Math.min(1, 4 * dt);
+        b.meshGroup.rotation.x = THREE.MathUtils.lerp(b.meshGroup.rotation.x, 0, t);
+        b.meshGroup.rotation.z = THREE.MathUtils.lerp(b.meshGroup.rotation.z, 0, t);
+        b.meshGroup.position.y = THREE.MathUtils.lerp(b.meshGroup.position.y, 0, t);
+      }
+      if (hpRatio < 0.65) {
+        b.damageSmokeTimer -= dt;
+        if (b.damageSmokeTimer <= 0) {
+          b.damageSmokeTimer = hpRatio < 0.35 ? 0.14 : 0.3;
+          spawnTrail(b.x + (Math.random() - 0.5) * 3, 3.2, b.z + (Math.random() - 0.5) * 3, hpRatio < 0.35 ? 'fire' : 'dark_smoke', 0, 2.2, 0, 1.45);
+        }
+      }
+    }
+    if (alert !== state.alertActive) { state.alertActive = alert; miniGeneralsLight.classList.toggle('alert', alert); }
+
+    for (let i = 0; i < units.length; i++) {
+      const u = units[i];
+      if (!u.alive || u._nx === undefined) continue;
+      const px = u.x, pz = u.z;
+      const dx = u._nx - u.x, dz = u._nz - u.z;
+      if (dx * dx + dz * dz > 900) { u.x = u._nx; u.z = u._nz; } else { u.x += dx * k; u.z += dz * k; }
+      const moved = Math.hypot(u.x - px, u.z - pz);
+      u._viewSpeed = (u._viewSpeed || 0) * 0.85 + (moved / Math.max(dt, 0.001)) * 0.15;
+      const moving = u._viewSpeed > 1.0;
+      u.curHeight += (u._nh - u.curHeight) * k;
+      if (u.parachuting) u.parachuting = false;
+      u.bodyGroup.rotation.y = lerpAngle(u.bodyGroup.rotation.y, u._nrot, kr);
+      if (u.turret) u.turret.rotation.y = lerpAngle(u.turret.rotation.y, u._ntrot, kr);
+      u.root.position.set(u.x, u.curHeight, u.z);
+      u.ring.position.y = -u.curHeight + 0.08;
+      u.animTime += dt;
+
+      if (u.soldierRig) {
+        const anim = moving ? 'run' : (u.type === 'rpg_soldier' ? 'kneel_shoot' : 'idle');
+        updateSoldierRigAnimation(u.soldierRig, anim, u.animTime, 1.0, 0, 0);
+      } else if (!u.isAir && moving) {
+        if (u.type === 'tank' || u.type === 'rocket' || u.type === 'dozer') {
+          u.trackTimer -= dt;
+          if (u.trackTimer <= 0) { u.trackTimer = 0.14; spawnTankTracks(u.x, u.z, u.bodyGroup.rotation.y); }
+        }
+        u.exhaustTimer -= dt;
+        if (u.exhaustTimer <= 0) {
+          u.exhaustTimer = 0.22;
+          spawnTrail(u.x - Math.sin(u.bodyGroup.rotation.y) * 1.8, 0.9, u.z - Math.cos(u.bodyGroup.rotation.y) * 1.8, 'smoke', 0, 1.4, 0, 0.85);
+        }
+      }
+      if (u.type === 'mig') {
+        if (u.missileMeshes) u.missileMeshes.forEach((m, idx) => { m.visible = idx < u.ammo; });
+        if (u.afterburnerFlame) {
+          u.afterburnerFlame.visible = u.curHeight > 1.2;
+          u.afterburnerFlame.scale.set(1, 0.9 + Math.random() * 0.45, 1);
+        }
+      }
+      const hpRatioU = u.hp / Math.max(1, u.maxHp);
+      if (hpRatioU < 0.45 && !u.charred) { u.charred = true; u.hullMeshes.forEach(m => { m.material = mat.charredBlack; }); }
+      if (hpRatioU < 0.6) {
+        u.damageSmokeTimer -= dt;
+        if (u.damageSmokeTimer <= 0) {
+          u.damageSmokeTimer = hpRatioU < 0.32 ? 0.12 : 0.25;
+          spawnTrail(u.x, (u.isAir ? u.curHeight : 1.3), u.z, hpRatioU < 0.32 ? 'fire' : 'dark_smoke', 0, 2.0, 0, 1.15);
+        }
+      }
+    }
+  }
+
+  // Guest: send per-unit formation targets instead of one point (units no longer stack on a single spot).
+  function guestMoveOrder(playerUnits, pt) {
+    const movable = playerUnits.filter(u => u.type !== 'harvester');
+    if (!movable.length) return;
+    const offsets = computeFormationOffsets(movable.length, FORMATIONS[state.formationIdx].id);
+    const targets = movable.map((u, idx) => {
+      const off = offsets[idx] || { ox: 0, oz: 0 };
+      return { id: u._netId, x: netR2(THREE.MathUtils.clamp(pt.x + off.ox, -HALF_MAP + 6, HALF_MAP - 6)), z: netR2(THREE.MathUtils.clamp(pt.z + off.oz, -HALF_MAP + 6, HALF_MAP - 6)) };
+    });
+    targets.forEach((t, idx) => {
+      const mm = moveMarkers[idx % moveMarkers.length];
+      mm.mesh.position.set(t.x, 0.12, t.z); mm.mesh.scale.setScalar(0.85); mm.mesh.visible = true; mm.timer = 0.9;
+    });
+    netSendCommand({ type: 'move', targets });
+  }
+
+  function netReportWinner(winner) {
+    if (netRole === 'host' && netRoomRef) netRoomRef.child('meta').update({ winner, status: 'finished' }).catch(() => {});
+  }
+
   function resetGuestWorldForAuthoritativeSync() {
     // The guest must not keep its locally-created placeholder bases. Rebuild every
     // network entity exclusively from the host's first complete world snapshot.
@@ -4110,50 +4308,82 @@ window.addEventListener('DOMContentLoaded', () => {
   }
 
   function startNetSnapshotLoop() {
-    if (netRole!=='host' || !netStateRef) return;
+    if (netRole !== 'host' || !netStateRef) return;
     if (window.__shaheenNetTimer) clearInterval(window.__shaheenNetTimer);
-    window.__shaheenNetTimer=setInterval(()=>{
-      if (!state.gameStarted || netRole!=='host') return;
-      netStateRef.set(netSnapshot()).catch(e=>netStatus('Sync write error: '+e.message,true));
-    },300);
+    let tick = 0;
+    window.__shaheenNetTimer = setInterval(() => {
+      if (!state.gameStarted || netRole !== 'host') return;
+      if (++tick % 40 === 0) netPruneDead();
+      try {
+        netStateRef.set(netSnapshot()).catch(e => netStatus('Sync write error: ' + e.message, true));
+      } catch (e) { console.error('Snapshot build failed:', e); netStatus('Sync build error: ' + e.message, true); }
+    }, 250);
   }
+
+  const NET_HAS = (obj, key) => typeof key === 'string' && Object.prototype.hasOwnProperty.call(obj, key);
+  function netCoord(v) { const n = Number(v); return Number.isFinite(n) ? Math.max(-HALF_MAP, Math.min(HALF_MAP, n)) : null; }
+
   function netHandleGuestCommand(cmd) {
-    if (netRole !== 'host' || !cmd || cmd.from === netUid) return;
+    if (netRole !== 'host' || !cmd || typeof cmd !== 'object') return;
+    if (!netGuestUid || cmd.from !== netGuestUid) return;     // only the invited guest may command the 'enemy' side
     const team = 'enemy';
-    const selected = (cmd.unitIds||[]).map(id=>netEntityMap.get(id)).filter(u=>u && u.alive && u.team===team && u.kind==='unit');
+    const owned = id => { const e = netEntityMap.get(id); return e && e.alive && e.team === team && e.kind === 'unit' ? e : null; };
+    const ids = Array.isArray(cmd.unitIds) ? cmd.unitIds.slice(0, 200) : [];
+    const selected = ids.map(owned).filter(Boolean);
     if (cmd.type === 'build') {
-      const dozer = units.find(u=>u.alive && u.team===team && u.type==='dozer' && !u.buildTask);
-      if (dozer) startBuildForTeam(team, cmd.buildingType, Number(cmd.x), Number(cmd.z), Number(cmd.rotY)||0, dozer);
+      const x = netCoord(cmd.x), z = netCoord(cmd.z);
+      if (x === null || z === null || !NET_HAS(BUILDING_SPECS, cmd.buildingType)) return;
+      const dozer = units.find(u => u.alive && u.team === team && u.type === 'dozer' && !u.buildTask);
+      if (dozer) startBuildForTeam(team, cmd.buildingType, x, z, Number(cmd.rotY) || 0, dozer);
     } else if (cmd.type === 'resume-build') {
-      const worker = selected.find(u=>u.type==='dozer');
+      const worker = selected.find(u => u.type === 'dozer');
       const building = netEntityMap.get(cmd.buildingId);
-      if (worker && building && building.team===team) resumeUnfinishedBuilding(worker,building);
+      if (worker && building && building.kind === 'building' && building.team === team) resumeUnfinishedBuilding(worker, building);
     } else if (cmd.type === 'move') {
-      selected.forEach(u=>{ if(u.type==='dozer'){u.buildTask=null;u.repairTarget=null;} u.destX=Number(cmd.x);u.destZ=Number(cmd.z);u.hasMove=true;u.target=null; });
+      const apply = (u, x, z) => {
+        if (x === null || z === null) return;
+        if (u.type === 'dozer') { u.buildTask = null; u.repairTarget = null; }
+        u.guardX = null; u.guardZ = null;
+        u.destX = x; u.destZ = z; u.hasMove = true; u.target = null;
+      };
+      if (Array.isArray(cmd.targets)) {
+        cmd.targets.slice(0, 200).forEach(t => { const u = t && owned(t.id); if (u && u.type !== 'harvester') apply(u, netCoord(t.x), netCoord(t.z)); });
+      } else {
+        const x = netCoord(cmd.x), z = netCoord(cmd.z);
+        selected.forEach(u => apply(u, x, z));
+      }
     } else if (cmd.type === 'attack') {
-      const target=netEntityMap.get(cmd.targetId);
-      if(target && target.alive && target.team!=='enemy') triggerAttackOrder(selected,target);
+      const target = netEntityMap.get(cmd.targetId);
+      if (target && target.alive && target.team !== team) triggerAttackOrder(selected, target);
     } else if (cmd.type === 'repair') {
-      const worker=selected.find(u=>u.type==='dozer'); const building=netEntityMap.get(cmd.buildingId);
-      if(worker && building && building.team==='enemy' && building.alive) orderDozerRepairBuilding(worker,building);
+      const worker = selected.find(u => u.type === 'dozer'); const building = netEntityMap.get(cmd.buildingId);
+      if (worker && building && building.kind === 'building' && building.team === team && building.alive) orderDozerRepairBuilding(worker, building);
     } else if (cmd.type === 'stop') {
-      selected.forEach(u=>{u.hasMove=false;u.target=null;u.buildTask=null;u.repairTarget=null;});
+      selected.forEach(u => { u.hasMove = false; u.target = null; u.buildTask = null; u.repairTarget = null; u.guardX = null; u.guardZ = null; });
     } else if (cmd.type === 'queue') {
-      const building=netEntityMap.get(cmd.buildingId);
-      if(building && building.team===team && building.alive && !building.constructing) enqueueUnitForTeam(team,cmd.unitType);
+      const building = netEntityMap.get(cmd.buildingId);
+      if (building && building.kind === 'building' && building.team === team && building.alive && !building.constructing &&
+          NET_HAS(UNIT_SPECS, cmd.unitType) && canBuildingMake(building.type, cmd.unitType)) enqueueUnitForTeam(team, cmd.unitType);
     }
   }
   function netListenGuestCommands() {
     if (!netCommandRef) return;
     netCommandRef.off();
-    netCommandRef.on('child_added', snap=>{
-      const cmd=snap.val(); if(!cmd || cmd.from===netUid) return;
-      netHandleGuestCommand(cmd);
-      snap.ref.remove().catch(()=>{});
+    netCommandRef.on('child_added', snap => {
+      const cmd = snap.val();
+      try { netHandleGuestCommand(cmd); }
+      catch (e) { console.warn('Rejected guest command:', e); }
+      finally { snap.ref.remove().catch(() => {}); }   // always consume the message, even if it was invalid
     });
   }
 
   async function netLaunch(role, roomId) {
+    if (role === 'guest') {
+      // Refuse entry if the host reserved this match for a different invited player.
+      const reserved = await netDb.ref('rooms/' + roomId + '/meta/guestUid').once('value');
+      if (reserved.val() && reserved.val() !== netUid) throw new Error('This room is reserved for another player.');
+    }
+    netSeq = 0; netLastSeq = -1; netHudSig = '';
     netRole=role; netRoomId=roomId; netRoomRef=netDb.ref('rooms/'+roomId); netStateRef=netRoomRef.child('world'); netCommandRef=netRoomRef.child('commands');
     const playerName=(window.shaheenGetPlayerName ? window.shaheenGetPlayerName() : document.getElementById('mp-name').value||'Commander').trim().slice(0,18);
     const member={uid:netUid,name:playerName,role,joinedAt:firebase.database.ServerValue.TIMESTAMP,online:true};
@@ -4169,7 +4399,13 @@ window.addEventListener('DOMContentLoaded', () => {
     // Initial entity IDs are deterministic on both clients; register them for in-place replication.
     for (const entity of [...buildings, ...units]) netEntityMap.set(entity._netId, entity);
     if(role==='host') {
+      try { await netCommandRef.remove(); } catch(e) {}           // discard stale commands from the lobby phase
       netListenGuestCommands();
+      netRoomRef.child('players').on('value', ss => {
+        const players = ss.val() || {};
+        const g = Object.entries(players).find(([uid]) => uid !== netUid);
+        if (g && g[1] && g[1].online === false && !state.gameOver) { liveBadge.textContent = 'OPPONENT DISCONNECTED'; liveBadge.style.display = 'block'; }
+      });
       await netRoomRef.child('meta').update({status:'playing',host:netUid,hostName:playerName});
       await netStateRef.set(netSnapshot()); startNetSnapshotLoop();
       netStatus('Room '+roomId+' started. Share the room code with your opponent.');
@@ -4177,7 +4413,18 @@ window.addEventListener('DOMContentLoaded', () => {
       netStatus('Joined room '+roomId+'. Receiving live battlefield updates…');
       camTarget.set(120,0,-120); camera.position.copy(camTarget).add(camOffset); camera.lookAt(camTarget);
       netStateRef.on('value',ss=>{if(ss.exists())applyNetSnapshot(ss.val());});
-      netRoomRef.child('meta/status').on('value',ss=>{if(ss.val()==='closed')netStatus('Host closed the room.',true);});
+      netRoomRef.child('meta/status').on('value',ss=>{
+        if(ss.val()==='closed'){ netStatus('Host closed the room.',true); if(!state.gameOver){ liveBadge.textContent='HOST DISCONNECTED'; liveBadge.style.display='block'; } }
+      });
+      // The host is the only authority on the result; show it from the guest's own point of view.
+      netRoomRef.child('meta/winner').on('value',ss=>{
+        const w=ss.val(); if(!w||state.gameOver) return;
+        state.gameOver=true;
+        const pack=getLangPack(); const title=document.getElementById('endgame-title');
+        const iWon=(w===localTeam());
+        title.textContent=iWon?pack.victory:pack.defeat; title.className=iWon?'victory':'defeat';
+        document.getElementById('endgame-overlay').style.display='flex';
+      });
     }
   }
   function netRoomCode(){
@@ -4219,6 +4466,8 @@ window.addEventListener('DOMContentLoaded', () => {
   }
   async function netOpenHostLobby(roomId){
     netLobbyRole='host';netRoomId=roomId;netRoomRef=netDb.ref('rooms/'+roomId);netLobbyRequestRef=netRoomRef.child('requests');
+    // If the host drops, close the room so it disappears from the public list and the guest is told.
+    try { await netRoomRef.child('meta/status').onDisconnect().set('closed'); } catch(e) { console.warn('onDisconnect failed:', e); }
     netClearLobbyListeners();netShowPage('mp-lobby-page');
     const render=()=>Promise.all([netRoomRef.child('meta').once('value'),netRoomRef.child('players').once('value'),netLobbyRequestRef.once('value')]).then(a=>netRenderLobby(a[0].val()||{},a[1].val()||{},a[2].val()||{})).catch(e=>netStatus('Lobby update failed: '+e.message,true));
     netListen(netRoomRef,'value',render);await render();
@@ -4270,7 +4519,8 @@ window.addEventListener('DOMContentLoaded', () => {
     try{
       const ss=await netRoomRef.once('value');const d=ss.val()||{};const guest=Object.entries(d.players||{}).find(([uid,p])=>uid!==netUid&&p.online!==false);
       if(!guest||guest[1].approved!==true)throw new Error('The second player has not accepted yet.');
-      await netRoomRef.child('meta').update({status:'playing',startedAt:firebase.database.ServerValue.TIMESTAMP});
+      netGuestUid = guest[0];
+      await netRoomRef.child('meta').update({status:'playing',guestUid:guest[0],startedAt:firebase.database.ServerValue.TIMESTAMP});
       netClearLobbyListeners();await netLaunch('host',netRoomId);
     }catch(e){netStatus('Cannot start battle: '+e.message,true);}
   }
@@ -4304,7 +4554,7 @@ window.addEventListener('DOMContentLoaded', () => {
   catch(e) { console.error('Intro 3D scene setup failed:',e); }
 
   function checkEndGameCondition() {
-    if (state.gameOver || !state.gameStarted) return;
+    if (state.gameOver || !state.gameStarted || netRole === 'guest') return;   // guest waits for the host's verdict
     const pack = getLangPack();
     const playerHasAnything =
       buildings.some(b => b.alive && b.team === 'player') ||
@@ -4317,11 +4567,13 @@ window.addEventListener('DOMContentLoaded', () => {
     const title = document.getElementById('endgame-title');
     if (!enemyHasAnything) {
       state.gameOver = true;
+      netReportWinner('player');
       title.textContent = pack.victory;
       title.className = 'victory';
       overlay.style.display = 'flex';
     } else if (!playerHasAnything) {
       state.gameOver = true;
+      netReportWinner('enemy');
       title.textContent = pack.defeat;
       title.className = 'defeat';
       overlay.style.display = 'flex';
@@ -4454,6 +4706,7 @@ window.addEventListener('DOMContentLoaded', () => {
   });
 
   function selectCoalitionTarget(type, reqStars) {
+    if (netRole === 'guest') return;   // coalition strikes are not part of the online protocol yet
     if (state.coalitionStars < reqStars) return;
     state.placementType = null;
     state.guardTargetMode = false;
@@ -4542,6 +4795,7 @@ window.addEventListener('DOMContentLoaded', () => {
 
   btnGuardArea.onclick = (e) => {
     e.stopPropagation();
+    if (netRole === 'guest') return;   // guard-area orders are not part of the online protocol yet
     state.placementType = null;
     state.coalitionTargetType = null;
     buildGridGroup.visible = false;
@@ -5260,7 +5514,7 @@ window.addEventListener('DOMContentLoaded', () => {
 
     if (clicked && clicked.team === localTeam() && clicked.kind === 'unit' && clicked.type === 'apc') {
       const selectedInfantry = playerUnits.filter(u => isInfantryUnit(u.type));
-      if (selectedInfantry.length) {
+      if (selectedInfantry.length && netRole !== 'guest') {
         const loaded = loadInfantryIntoTransport(clicked,selectedInfantry);
         if (loaded) { setSelection([clicked]); return; }
       }
@@ -5272,7 +5526,7 @@ window.addEventListener('DOMContentLoaded', () => {
       else triggerAttackOrder(playerUnits, clicked);
     } else if (playerUnits.length > 0) {
       const pt = screenToGround(e.clientX, e.clientY);
-      if (pt) { if(netRole==='guest') netSendCommand({type:'move',unitIds:playerUnits.map(u=>u._netId),x:pt.x,z:pt.z}); else triggerMoveOrder(playerUnits, pt); }
+      if (pt) { if(netRole==='guest') guestMoveOrder(playerUnits,pt); else triggerMoveOrder(playerUnits, pt); }
     }
   });
 
@@ -5292,7 +5546,7 @@ window.addEventListener('DOMContentLoaded', () => {
       if(netRole==='guest') netSendCommand({type:'attack',unitIds:playerUnits.map(u=>u._netId),targetId:clicked._netId}); else triggerAttackOrder(playerUnits, clicked);
     } else {
       const pt = screenToGround(e.clientX, e.clientY);
-      if (pt && playerUnits.length > 0) { if(netRole==='guest') netSendCommand({type:'move',unitIds:playerUnits.map(u=>u._netId),x:pt.x,z:pt.z}); else triggerMoveOrder(playerUnits, pt); }
+      if (pt && playerUnits.length > 0) { if(netRole==='guest') guestMoveOrder(playerUnits,pt); else triggerMoveOrder(playerUnits, pt); }
     }
   });
 
@@ -5347,7 +5601,8 @@ window.addEventListener('DOMContentLoaded', () => {
     const damaged = buildings.find(b => b.alive && b.team === localTeam() && !b.constructing && b.hp < b.maxHp);
     if (damaged) {
       if (!state.selected.includes(d)) setSelection([d]);
-      orderDozerRepairBuilding(d, damaged);
+      if (netRole === 'guest') netSendCommand({type:'repair',unitIds:[d._netId],buildingId:damaged._netId});
+      else orderDozerRepairBuilding(d, damaged);
     }
   };
   document.getElementById('btn-stop').onclick = () => {
@@ -5820,9 +6075,13 @@ window.addEventListener('DOMContentLoaded', () => {
 
     if (netRole === 'offline') updateAI(dt);
 
+    // Online guest = viewer. The host simulates everything; the guest only smooths and animates what it receives.
+    const isViewer = netRole === 'guest';
+    if (isViewer) updateGuestViewer(dt, now);
+
     let underAttack = false;
 
-    for (let i = buildings.length - 1; i >= 0; i--) {
+    for (let i = buildings.length - 1; i >= (isViewer ? buildings.length : 0); i--) {
       const b = buildings[i];
       if (!b.alive) continue;
 
@@ -5996,7 +6255,7 @@ window.addEventListener('DOMContentLoaded', () => {
       miniGeneralsLight.classList.toggle('alert', underAttack);
     }
 
-    for (let i = coalitionStrikes.length - 1; i >= 0; i--) {
+    for (let i = coalitionStrikes.length - 1; i >= (isViewer ? coalitionStrikes.length : 0); i--) {
       const cs = coalitionStrikes[i];
       if (!cs.active) continue;
       if (cs.delay > 0) { cs.delay -= dt; continue; }
@@ -6050,7 +6309,7 @@ window.addEventListener('DOMContentLoaded', () => {
       const wb = buildings[wi];
       if (wb.alive && wb.type === 'wire' && perfWires[wb.team]) perfWires[wb.team].push(wb);
     }
-    for (let i = 0; i < units.length; i++) {
+    for (let i = 0; i < (isViewer ? 0 : units.length); i++) {
       const u = units[i];
       if (!u || !u.alive) continue;
       // عزل أخطاء تحديث أي مركبة منفردة حتى لا يتوقف محرك اللعبة بالكامل.
