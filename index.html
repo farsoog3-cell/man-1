@@ -2930,6 +2930,7 @@ window.addEventListener('DOMContentLoaded', () => {
 
   function connectCompletedWatchtower(tower) {
     if (!tower || !tower.alive || tower.type !== 'watchtower' || tower.constructing || tower._wireLinkCreated) return;
+    if (!isBuildingAllowedForTeam(tower.team, 'wire')) return;
     const peer = buildings.filter(other => other !== tower && other.alive && !other.constructing &&
       other.type === 'watchtower' && other.team === tower.team &&
       !(other._wireLinkedTo && other._wireLinkedTo.has(tower._netId)))
@@ -4344,9 +4345,10 @@ window.addEventListener('DOMContentLoaded', () => {
       script.src = './factions/' + encodeURIComponent(id) + '.js';
       script.onload = () => {
         const faction = window.GAME_FACTIONS && window.GAME_FACTIONS[id];
-        if (faction) resolve(faction); else reject(new Error('Faction data was not found.'));
+        if (faction && faction.id === id) resolve(faction);
+        else reject(new Error('Faction data for "' + id + '" is missing or has a mismatched id.'));
       };
-      script.onerror = () => reject(new Error('Could not load ./factions/' + id + '.js'));
+      script.onerror = () => { script.remove(); reject(new Error('Could not load ./factions/' + id + '.js')); };
       document.head.appendChild(script);
     }).finally(() => { factionFileLoading = null; });
     return factionFileLoading;
@@ -4378,7 +4380,8 @@ window.addEventListener('DOMContentLoaded', () => {
         flag.innerHTML = faction.flagSvg;
         const info = document.createElement('span');
         const name = document.createElement('span'); name.className = 'faction-name'; name.textContent = faction.name;
-        const sub = document.createElement('div'); sub.className = 'faction-sub'; sub.textContent = faction.id.toUpperCase();
+        const sub = document.createElement('div'); sub.className = 'faction-sub'; const denied = [].concat(faction.deniedUnits || [], faction.deniedBuildings || []).map(x => x.replace(/_/g, ' ').toUpperCase());
+        sub.textContent = denied.length ? 'No ' + denied.join(', ') : 'No restrictions';
         info.append(name, sub); option.append(flag, info);
         option.onclick = () => {
           group.set(faction.id);
