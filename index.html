@@ -2930,7 +2930,6 @@ window.addEventListener('DOMContentLoaded', () => {
 
   function connectCompletedWatchtower(tower) {
     if (!tower || !tower.alive || tower.type !== 'watchtower' || tower.constructing || tower._wireLinkCreated) return;
-    if (!isBuildingAllowedForTeam(tower.team, 'wire')) return;
     const peer = buildings.filter(other => other !== tower && other.alive && !other.constructing &&
       other.type === 'watchtower' && other.team === tower.team &&
       !(other._wireLinkedTo && other._wireLinkedTo.has(tower._netId)))
@@ -5631,13 +5630,49 @@ window.addEventListener('DOMContentLoaded', () => {
     }
   }
 
+  const perfWires = { player: [], enemy: [] };
+  function findProjectileUnitHit(p) {
+    let bestIdx = -1;
+    forEachNearbyUnitIndex(p.x, p.z, j => {
+      if (bestIdx !== -1 && j > bestIdx) return;
+      const u = units[j];
+      if (!u || !u.alive || u.team === p.team || u.airState === 'crashing') return;
+      const uy = u.isAir ? u.curHeight : 1.1;
+      if (Math.hypot(u.x - p.x, u.z - p.z) < u.radius + 1.1 && Math.abs(uy - p.y) < 3.6) bestIdx = j;
+    });
+    return bestIdx === -1 ? null : units[bestIdx];
+  }
+
+  /* Adaptive resolution: only lowers render resolution when the frame rate drops below ~30. */
+  let dynResScale = 1, dynAcc = 0, dynFrames = 0, dynGood = 0, dynCooldown = 0;
+  function applyDynRes() {
+    const tier = (typeof VFX !== 'undefined' && VFX && VFX.tier !== undefined) ? VFX.tier : 1;
+    const base = Math.min(window.devicePixelRatio || 1, tier >= 1 ? 1.5 : 1);
+    const pr = Math.max(0.6, base * dynResScale);
+    if (Math.abs(renderer.getPixelRatio() - pr) > 0.01) renderer.setPixelRatio(pr);
+  }
+  function adaptiveResolution(rawDt) {
+    if (!state.gameStarted) return;
+    dynAcc += rawDt; dynFrames++; dynCooldown -= rawDt;
+    if (dynAcc < 1.0) return;
+    const fps = dynFrames / dynAcc; dynAcc = 0; dynFrames = 0;
+    if (dynCooldown > 0) return;
+    if (fps < 29 && dynResScale > 0.6) {
+      dynResScale = Math.max(0.6, dynResScale - 0.12); dynGood = 0; dynCooldown = 1.5; applyDynRes();
+    } else if (fps > 56 && dynResScale < 1) {
+      if (++dynGood >= 5) { dynResScale = Math.min(1, dynResScale + 0.12); dynGood = 0; dynCooldown = 3; applyDynRes(); }
+    } else dynGood = 0;
+  }
+
   let lastTime = performance.now();
   let fpsFrames = 0, fpsTimer = 0;
 
   function step(now) {
     requestAnimationFrame(step);
-    const dt = Math.min(0.05, (now - lastTime) / 1000);
+    const rawFrameDt = (now - lastTime) / 1000;
+    const dt = Math.min(0.05, rawFrameDt);
     lastTime = now;
+    adaptiveResolution(Math.min(0.5, rawFrameDt));
 
     if (!state.gameStarted) {
       updateIntro3DBattle(dt);
@@ -6010,6 +6045,11 @@ window.addEventListener('DOMContentLoaded', () => {
     // any ground-unit collision diameter, while fast units move only a small
     // fraction of a cell per frame at the game's capped timestep.
     rebuildUnitSpatialGrid();
+    perfWires.player.length = 0; perfWires.enemy.length = 0;
+    for (let wi = 0; wi < buildings.length; wi++) {
+      const wb = buildings[wi];
+      if (wb.alive && wb.type === 'wire' && perfWires[wb.team]) perfWires[wb.team].push(wb);
+    }
     for (let i = 0; i < units.length; i++) {
       const u = units[i];
       if (!u || !u.alive) continue;
@@ -6411,6 +6451,9 @@ window.addEventListener('DOMContentLoaded', () => {
       if (u.type === 'mig' && u.target && !u.target.alive && u.missionState === 'attack') { u.target = null; u.missionState = 'hold'; u.airState = 'hold'; u.hasMove = false; }
       if (!u.enteringTransport && u.range > 0 && (!u.target || !u.target.alive) && (u.type !== 'mig' || u.missionState === 'guard')) {
         u.target = null;
+        u._scanT = (u._scanT || 0) - dt;
+        if (u._scanT <= 0) {
+        u._scanT = 0.1 + (i % 5) * 0.02;
         const scanCenterX = (u.guardX !== null && u.guardZ !== null) ? u.guardX : u.x;
         const scanCenterZ = (u.guardX !== null && u.guardZ !== null) ? u.guardZ : u.z;
         const scanLimit = (u.guardX !== null && u.guardZ !== null) ? Math.max(u.range, u.airRange || 0, u.guardRadius + 14) : (Math.max(u.range,u.airRange || 0) + 10);
@@ -6434,6 +6477,7 @@ window.addEventListener('DOMContentLoaded', () => {
           }
         }
         if (best) { u.target = best; if (u.type === 'mig') u.missionState = 'guard'; }
+        }
       }
 
       if (u.target && u.target.alive && u.type === 'sniper_soldier' && !isInfantryUnit(u.target.type)) u.target = null;
@@ -6591,9 +6635,12 @@ window.addEventListener('DOMContentLoaded', () => {
       if (isInfantryUnit(u.type) && u.soldierRig) {
         const recoilAmount = Math.max(0, u.recoilTimer / 0.16);
         const hasActiveTarget = !!(u.target && u.target.alive);
-        const nearWire = buildings.some(
-          b => b.alive && b.type === 'wire' && b.team === u.team && Math.hypot(b.x - u.x, b.z - u.z) < b.radius + 3.2
-        );
+        let nearWire = false;
+        const teamWires = perfWires[u.team];
+        if (teamWires) for (let wi = 0; wi < teamWires.length; wi++) {
+          const wb = teamWires[wi];
+          if (Math.hypot(wb.x - u.x, wb.z - u.z) < wb.radius + 3.2) { nearWire = true; break; }
+        }
 
         let chosenAnim = 'idle';
         if (u.type === 'rpg_soldier') {
@@ -6735,10 +6782,8 @@ window.addEventListener('DOMContentLoaded', () => {
       if((p.kind==='net'||p.kind==='bullet')&&p.targetProjectile&&p.targetProjectile.active){const d=Math.hypot(p.targetProjectile.x-p.x,p.targetProjectile.y-p.y,p.targetProjectile.z-p.z);if(d<(p.kind==='net'?2.8:1.7)){const drone=p.targetProjectile;drone.isFalling=true;drone.targetUnit=null;drone.vx*=.12;drone.vz*=.12;drone.vy=-2;drone.life=8;if(p.kind==='net'){const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d');x.strokeStyle='white';x.lineWidth=5;for(let j=0;j<=8;j++){x.beginPath();x.moveTo(j*32,0);x.lineTo(j*32,256);x.stroke();x.beginPath();x.moveTo(0,j*32);x.lineTo(256,j*32);x.stroke();}const tx=new THREE.CanvasTexture(c),m=new THREE.Mesh(new THREE.PlaneGeometry(4,4),new THREE.MeshBasicMaterial({map:tx,transparent:true,side:THREE.DoubleSide,depthWrite:false}));m.rotation.x=-Math.PI/2;m.position.set(drone.x,drone.y,drone.z);scene.add(m);setTimeout(()=>{scene.remove(m);m.geometry.dispose();m.material.dispose();tx.dispose();},850);}p.active=false;p.mesh.visible=false;if(p.visualGroup){scene.remove(p.visualGroup);p.visualGroup=null;}hit=true;}}
       if(p.kind==='net'&&!hit&&(!p.targetProjectile||!p.targetProjectile.active)){p.active=false;p.mesh.visible=false;if(p.visualGroup){scene.remove(p.visualGroup);p.visualGroup=null;}continue;}
       if(p.kind==='drone'&&p.isFalling&&p.y<=.35){boom(p.x,.4,p.z,1.1);p.active=false;p.mesh.visible=false;if(p.visualGroup){scene.remove(p.visualGroup);p.visualGroup=null;}continue;}
-      if (!hit) for (const u of units) {
-        if (!u.alive || u.team === p.team || u.airState === 'crashing') continue;
-        const uy = u.isAir ? u.curHeight : 1.1;
-        if (Math.hypot(u.x - p.x, u.z - p.z) < u.radius + 1.1 && Math.abs(uy - p.y) < 3.6) {
+      if (!hit) { const u = findProjectileUnitHit(p); if (u) {
+        {
           const armorBonusDamage = u.type === 'apc' && (p.kind === 'shell' || p.kind === 'drone' || p.kind === 'mortar_shell') ? 1.7 : 1;
           u.hp -= p.dmg * armorBonusDamage;
           if (u.hp <= 0) {
@@ -6756,9 +6801,9 @@ window.addEventListener('DOMContentLoaded', () => {
               checkEndGameCondition();
             }
           }
-          hit = true; break;
+          hit = true;
         }
-      }
+      } }
       if (!hit && p.y <= 3.8) {
         for (const b of buildings) {
           if (!b.alive || b.team === p.team) continue;
@@ -6919,7 +6964,8 @@ window.addEventListener('DOMContentLoaded', () => {
       vis = state.visibleCount;
     }
 
-    drawMinimap();
+    step._mmT = (step._mmT || 0) + dt;
+    if (step._mmT >= 0.066) { step._mmT = 0; drawMinimap(); }
     if (VFX) VFX.beforeRender(); renderer.render(scene, camera);
   }
 
@@ -7439,7 +7485,7 @@ window.addEventListener('DOMContentLoaded', () => {
       if (rocks) rocks.visible = tier >= 1;
       if (grass) grass.visible = tier >= 2;
       vignette.style.display = tier >= 1 ? 'block' : 'none';
-      const pr = Math.min(window.devicePixelRatio || 1, tier >= 1 ? 1.5 : 1);
+      const pr = Math.max(0.6, Math.min(window.devicePixelRatio || 1, tier >= 1 ? 1.5 : 1) * dynResScale);
       if (renderer.getPixelRatio() !== pr) renderer.setPixelRatio(pr);
       api.tier = tier;
       updateLabel();
