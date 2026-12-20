@@ -693,6 +693,13 @@
     overflow-y: auto;
     scrollbar-width: thin;
   }
+  .modern-cmd-card.selected-army-card {
+    border-color: rgba(91, 190, 132, .72);
+    background: linear-gradient(145deg, rgba(30, 61, 47, .96), rgba(13, 25, 24, .96));
+    box-shadow: inset 0 0 0 1px rgba(91, 190, 132, .12);
+    cursor: default;
+    pointer-events: none;
+  }
   .modern-cmd-card {
     min-width: 0;
     height: 72px;
@@ -1646,31 +1653,45 @@ window.addEventListener('DOMContentLoaded', () => {
 
   function createParachuteMesh(trimMat, scale = 1.0) {
     const pGroup = new THREE.Group();
-    const r = 1.45 * scale;
-    const h = 2.6 * scale;
-    const dome = new THREE.Mesh(
-      new THREE.SphereGeometry(r, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.52),
-      mat.parachuteCanopy
-    );
-    dome.position.y = h;
-    const teamCap = new THREE.Mesh(
-      new THREE.SphereGeometry(r * 1.01, 16, 8, 0, Math.PI, 0, Math.PI * 0.34),
-      trimMat
-    );
-    teamCap.position.y = h;
-    const stripe = new THREE.Mesh(new THREE.TorusGeometry(r * 0.98, 0.08 * scale, 8, 20), trimMat);
-    stripe.rotation.x = Math.PI / 2;
-    stripe.position.y = h + 0.02 * scale;
-    pGroup.add(dome, teamCap, stripe);
-
-    const spread = r * 0.72;
-    [[-spread, 0, -spread], [spread, 0, -spread], [spread, 0, spread], [-spread, 0, spread]].forEach(([cx, , cz]) => {
-      const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.02 * scale, 0.02 * scale, h, 6), mat.parachuteCord);
-      cord.position.set(cx * 0.55, h * 0.5, cz * 0.55);
-      cord.rotation.z = -cx * 0.14;
-      cord.rotation.x = cz * 0.14;
+    const r = 1.62 * scale;
+    const h = 2.72 * scale;
+    // Eight clearly separated radial canopy gores give the parachute a modern military-panel look.
+    for (let i = 0; i < 8; i++) {
+      const gore = new THREE.Mesh(
+        new THREE.SphereGeometry(r, 10, 12, i * Math.PI / 4, Math.PI / 4 + 0.012, 0, Math.PI * 0.49),
+        i % 2 === 0 ? mat.parachuteCanopy : trimMat
+      );
+      gore.position.y = h;
+      gore.scale.y = 0.98;
+      pGroup.add(gore);
+    }
+    const crown = new THREE.Mesh(new THREE.SphereGeometry(r * 0.20, 12, 8), trimMat);
+    crown.position.y = h + r * 0.91;
+    pGroup.add(crown);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(r * 0.985, 0.075 * scale, 8, 40), trimMat);
+    rim.rotation.x = Math.PI / 2;
+    rim.position.y = h + 0.03 * scale;
+    pGroup.add(rim);
+    // Reinforced radial seams and suspension cords.
+    for (let i = 0; i < 8; i++) {
+      const a = i * Math.PI / 4;
+      const x = Math.cos(a) * r * 0.91;
+      const z = Math.sin(a) * r * 0.91;
+      const seam = new THREE.Mesh(new THREE.CylinderGeometry(0.018 * scale, 0.018 * scale, r * 0.92, 5), trimMat);
+      seam.position.set(x * 0.48, h + r * 0.40, z * 0.48);
+      seam.rotation.z = Math.cos(a) * 0.72;
+      seam.rotation.x = -Math.sin(a) * 0.72;
+      pGroup.add(seam);
+      const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.018 * scale, 0.018 * scale, h * 0.98, 6), mat.parachuteCord);
+      cord.position.set(x * 0.52, h * 0.49, z * 0.52);
+      cord.rotation.z = -x * 0.11;
+      cord.rotation.x = z * 0.11;
       pGroup.add(cord);
-    });
+    }
+    const harness = new THREE.Mesh(new THREE.TorusGeometry(0.36 * scale, 0.055 * scale, 6, 14), trimMat);
+    harness.rotation.x = Math.PI / 2;
+    harness.position.y = 0.12 * scale;
+    pGroup.add(harness);
     return pGroup;
   }
 
@@ -1737,7 +1758,7 @@ window.addEventListener('DOMContentLoaded', () => {
     const cloth = new THREE.Mesh(clothGeo, clothMaterial);
     cloth.position.set(0.06, poleHeight - clothHeight * 0.53, 0);
     flagGroup.add(pole, cloth);
-    return { flagGroup, cloth, phase: Math.random() * Math.PI * 2, waveStrength: standalone ? 0.72 : 0.14, windPhase: Math.random() * 6.28 };
+    return { flagGroup, cloth, phase: Math.random() * Math.PI * 2, waveStrength: standalone ? 0.16 : 0.055, windPhase: Math.random() * 6.28 };
   }
 
   const flutteringFlags = [];
@@ -4707,6 +4728,18 @@ window.addEventListener('DOMContentLoaded', () => {
     const selBuilding = state.selected.find(s => s.kind === 'building' && s.team === team);
 
     if (!hasDozerSelected && !selBuilding && !state.placementType) {
+      const selectedUnits = state.selected.filter(s => s.kind === 'unit' && s.team === team && s.alive);
+      if (selectedUnits.length) {
+        const grouped = new Map();
+        selectedUnits.forEach(u => grouped.set(u.type, (grouped.get(u.type) || 0) + 1));
+        grouped.forEach((count, type) => {
+          const card = document.createElement('div');
+          card.className = 'modern-cmd-card selected-army-card';
+          card.setAttribute('aria-label', `${getUnitName(type)} x${count}`);
+          card.innerHTML = `${render3DImg(type, false, 'render-3d-thumb')}<span class="cmd-name">${getUnitName(type)}</span><div class="cmd-meta-row"><span class="cmd-count">×${count}</span><span class="cmd-cost">SELECTED</span></div>`;
+          rightPanel.appendChild(card);
+        });
+      }
       return;
     }
 
@@ -5657,10 +5690,10 @@ window.addEventListener('DOMContentLoaded', () => {
         const vx = posAttr.getX(v);
         const vy = posAttr.getY(v);
         const edge = Math.max(0, Math.min(1, vx));
-        const travel = vx * 5.2 - nowSec * 5.8 + fl.phase;
-        const broad = Math.sin(travel + vy * 1.25) * 0.62;
-        const ripple = Math.sin(travel * 1.85 - vy * 2.1 + fl.windPhase) * 0.24;
-        const flutter = Math.sin(nowSec * 2.1 + vx * 8.0 + fl.phase) * 0.14;
+        const travel = vx * 3.0 - nowSec * 2.35 + fl.phase;
+        const broad = Math.sin(travel + vy * 0.85) * 0.38;
+        const ripple = Math.sin(travel * 1.35 - vy * 1.35 + fl.windPhase) * 0.10;
+        const flutter = Math.sin(nowSec * 1.15 + vx * 5.0 + fl.phase) * 0.035;
         const sag = -0.07 * edge * (1 - Math.abs(vy) * 1.4);
         const wave = (broad + ripple + flutter) * (fl.waveStrength || 0.14) * edge + sag;
         posAttr.setZ(v, wave);
@@ -6294,6 +6327,44 @@ window.addEventListener('DOMContentLoaded', () => {
             u.bodyGroup.rotation.x = 0;
             u.airState = u.ammo <= 0 ? 'rtb_approach' : (u.missionState === 'guard' ? 'guard' : (u.target ? 'attack_order' : 'hold'));
           }
+          u.root.position.set(u.x, u.curHeight, u.z);
+          u.ring.position.y = -u.curHeight + 0.08;
+          continue;
+        }
+
+        // MiG cruise controller: never leave the aircraft stationary in hold/guard/attack-order.
+        // It continuously steers toward its mission point while maintaining safe flight altitude.
+        if (u.airState === 'attack_order' || u.airState === 'guard' || u.airState === 'hold') {
+          let goalX, goalZ;
+          if (u.target && u.target.alive) {
+            goalX = u.target.x; goalZ = u.target.z;
+            u.airState = 'attack_order';
+          } else if (u.missionState === 'guard' && Number.isFinite(u.guardX) && Number.isFinite(u.guardZ)) {
+            const orbit = nowSec * 0.20 + (u._orbitPhase || 0);
+            u._orbitPhase = orbit;
+            goalX = u.guardX + Math.cos(orbit) * Math.min(18, u.guardRadius * 0.48);
+            goalZ = u.guardZ + Math.sin(orbit) * Math.min(18, u.guardRadius * 0.48);
+          } else {
+            const heading = u.bodyGroup.rotation.y || (u.team === 'player' ? Math.PI * 0.5 : -Math.PI * 0.5);
+            goalX = u.x + Math.sin(heading) * 36;
+            goalZ = u.z + Math.cos(heading) * 36;
+          }
+          goalX = THREE.MathUtils.clamp(goalX, -HALF_MAP + 12, HALF_MAP - 12);
+          goalZ = THREE.MathUtils.clamp(goalZ, -HALF_MAP + 12, HALF_MAP - 12);
+          const dx = goalX - u.x, dz = goalZ - u.z;
+          const dist = Math.hypot(dx, dz);
+          const desiredYaw = Math.atan2(dx, dz);
+          u.bodyGroup.rotation.y = lerpAngle(u.bodyGroup.rotation.y, desiredYaw, Math.min(1, 2.8 * dt));
+          const cruiseSpeed = u.target && u.target.alive ? 34 : 23;
+          if (dist > 2.5) {
+            const step = Math.min(dist, cruiseSpeed * dt);
+            u.x += Math.sin(u.bodyGroup.rotation.y) * step;
+            u.z += Math.cos(u.bodyGroup.rotation.y) * step;
+            u.bodyGroup.rotation.x = THREE.MathUtils.clamp((u.curHeight - u.baseHeight) * 0.018, -0.12, 0.12);
+          } else {
+            u.bodyGroup.rotation.x = Math.sin(nowSec * 1.4) * 0.025;
+          }
+          u.curHeight = THREE.MathUtils.lerp(u.curHeight, u.baseHeight + Math.sin(nowSec * 0.8) * 0.55, Math.min(1, 1.6 * dt));
           u.root.position.set(u.x, u.curHeight, u.z);
           u.ring.position.y = -u.curHeight + 0.08;
           continue;
