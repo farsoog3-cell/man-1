@@ -1737,10 +1737,17 @@ window.addEventListener('DOMContentLoaded', () => {
     const cloth = new THREE.Mesh(clothGeo, clothMaterial);
     cloth.position.set(0.06, poleHeight - clothHeight * 0.53, 0);
     flagGroup.add(pole, cloth);
-    return { flagGroup, cloth, phase: Math.random() * Math.PI * 2, waveStrength: standalone ? 0.72 : 0.14, windPhase: Math.random() * 6.28 };
+    return { flagGroup, cloth, phase: Math.random() * Math.PI * 2, waveStrength: standalone ? 0.24 : 0.055, windPhase: Math.random() * 6.28 };
   }
 
   const flutteringFlags = [];
+
+  function distanceToWireSpan(wire, px, pz) {
+    if (!wire || !wire.isTowerLink || !wire.linkStart || !wire.linkEnd) return Math.hypot(px-wire.x,pz-wire.z);
+    const ax=wire.linkStart.x, az=wire.linkStart.z, dx=wire.linkEnd.x-ax, dz=wire.linkEnd.z-az;
+    const t=THREE.MathUtils.clamp(((px-ax)*dx+(pz-az)*dz)/Math.max(0.001,dx*dx+dz*dz),0,1);
+    return Math.hypot(px-(ax+dx*t),pz-(az+dz*t));
+  }
 
   function createSoftArrowMesh() {
     const g = new THREE.Group();
@@ -2962,6 +2969,24 @@ window.addEventListener('DOMContentLoaded', () => {
     };
     buildings.push(bObj);
     if (typeof netEntityMap !== 'undefined') netEntityMap.set(bObj._netId,bObj);
+    // Connect each newly completed watchtower to its nearest unlinked teammate with a destructible barbed-wire span.
+    if (type === 'watchtower' && !isConstructing) {
+      const peer = buildings.filter(other => other !== bObj && other.alive && !other.constructing && other.team === team && other.type === 'watchtower')
+        .filter(other => !other._wireLinkedTo || !other._wireLinkedTo.has(bObj._netId))
+        .map(other => ({ other, d: Math.hypot(other.x-x, other.z-z) }))
+        .filter(item => item.d >= 7 && item.d <= 58).sort((a,b) => a.d-b.d)[0];
+      if (peer) {
+        const dx = x-peer.other.x, dz = z-peer.other.z, span = Math.hypot(dx,dz);
+        const midX = (x+peer.other.x)*0.5, midZ = (z+peer.other.z)*0.5;
+        const link = createBuilding('wire', team, midX, midZ, false, -Math.atan2(dz,dx));
+        link.isTowerLink = true; link.linkStart = {x:peer.other.x,z:peer.other.z}; link.linkEnd = {x,z};
+        link.meshGroup.scale.x = span / 6.8;
+        link.radius = span * 0.5 + 1.2;
+        peer.other._wireLinkedTo = peer.other._wireLinkedTo || new Set();
+        bObj._wireLinkedTo = bObj._wireLinkedTo || new Set();
+        peer.other._wireLinkedTo.add(bObj._netId); bObj._wireLinkedTo.add(peer.other._netId);
+      }
+    }
     if (type === 'power' && built.chimneyTipLocal) {
       const cosR = Math.cos(rotY), sinR = Math.sin(rotY);
       const lx = built.chimneyTipLocal.x, ly = built.chimneyTipLocal.y, lz = built.chimneyTipLocal.z;
@@ -5610,10 +5635,10 @@ window.addEventListener('DOMContentLoaded', () => {
         const vx = posAttr.getX(v);
         const vy = posAttr.getY(v);
         const edge = Math.max(0, Math.min(1, vx));
-        const travel = vx * 5.2 - nowSec * 5.8 + fl.phase;
-        const broad = Math.sin(travel + vy * 1.25) * 0.62;
-        const ripple = Math.sin(travel * 1.85 - vy * 2.1 + fl.windPhase) * 0.24;
-        const flutter = Math.sin(nowSec * 2.1 + vx * 8.0 + fl.phase) * 0.14;
+        const travel = vx * 3.1 - nowSec * 2.0 + fl.phase;
+        const broad = Math.sin(travel + vy * 0.72) * 0.34;
+        const ripple = Math.sin(travel * 1.25 - vy * 1.15 + fl.windPhase) * 0.10;
+        const flutter = Math.sin(nowSec * 1.15 + vx * 4.0 + fl.phase) * 0.045;
         const sag = -0.07 * edge * (1 - Math.abs(vy) * 1.4);
         const wave = (broad + ripple + flutter) * (fl.waveStrength || 0.14) * edge + sag;
         posAttr.setZ(v, wave);
@@ -5770,8 +5795,8 @@ window.addEventListener('DOMContentLoaded', () => {
         b.wireHitTimer -= dt;
         for (const u of units) {
           if (!u.alive || u.isAir || u.team === b.team) continue;
-          const d = Math.hypot(u.x - b.x, u.z - b.z);
-          if (d < b.radius + u.radius) {
+          const d = distanceToWireSpan(b,u.x,u.z);
+          if (d < (b.isTowerLink ? 2.6 : b.radius + u.radius)) {
             const ang = Math.atan2(u.z - b.z, u.x - b.x);
             u.x = b.x + Math.cos(ang) * (b.radius + u.radius + 0.15);
             u.z = b.z + Math.sin(ang) * (b.radius + u.radius + 0.15);
@@ -6196,6 +6221,25 @@ window.addEventListener('DOMContentLoaded', () => {
         u.afterburnerFlame.scale.set(1, 0.9 + Math.random() * 0.45, 1);
         if (u.migSoundTick === undefined) u.migSoundTick = 0; u.migSoundTick -= dt; if (u.migSoundTick <= 0) { u.migSoundTick = 5.5; if (window.playArmySound) window.playArmySound('migAfterburner', 0.20); }
 
+        if ((u.airState === 'attack_order' || u.airState === 'guard') && u.target && u.target.alive) {
+          const tx=u.target.x, tz=u.target.z, dx=tx-u.x, dz=tz-u.z, dist=Math.hypot(dx,dz);
+          const desiredYaw=Math.atan2(dx,dz);
+          u.bodyGroup.rotation.y=lerpAngle(u.bodyGroup.rotation.y,desiredYaw,Math.min(1,3.8*dt));
+          u.curHeight=THREE.MathUtils.lerp(u.curHeight,u.baseHeight,Math.min(1,2.4*dt));
+          u.bodyGroup.rotation.x=THREE.MathUtils.clamp((u.baseHeight-u.curHeight)*0.025,-0.18,0.18);
+          if (dist > 72) {
+            const speed=34;
+            u.x += Math.sin(u.bodyGroup.rotation.y)*speed*dt;
+            u.z += Math.cos(u.bodyGroup.rotation.y)*speed*dt;
+          } else if (u.ammo>0) {
+            u.airState='dive_attack'; u.diveTimer=3.0;
+          } else {
+            u.airState='rtb_approach'; u.target=null;
+          }
+          u.root.position.set(u.x,u.curHeight,u.z); u.ring.position.y=-u.curHeight+0.08;
+          if (u.airState !== 'dive_attack') continue;
+        }
+
         if (u.airState === 'dive_attack' && u.target && u.target.alive) {
           u.diveTimer -= dt;
           const ddx = u.target.x - u.x, ddz = u.target.z - u.z, distT = Math.hypot(ddx, ddz);
@@ -6206,15 +6250,15 @@ window.addEventListener('DOMContentLoaded', () => {
           const flightSpeed = 39;
           u.x += Math.sin(u.bodyGroup.rotation.y) * flightSpeed * dt;
           u.z += Math.cos(u.bodyGroup.rotation.y) * flightSpeed * dt;
-          if (distT < 105 && u.cooldown <= 0 && u.ammo > 0) {
-            u.cooldown = 0.48; u.ammo--;
+          if (distT < 155 && u.cooldown <= 0 && u.ammo > 0) {
+            u.cooldown = 0.72; u.ammo--;
             if (state.selected.includes(u)) refreshHUD();
             fireProj(u.x, u.curHeight - 0.5, u.z, u.target.x, u.target.isAir ? u.target.curHeight : 1.0, u.target.z, u.team, u.dmg * 1.28, 'rocket', u.target, 'migMissile');
           }
           if (u.ammo <= 0) {
             u.airState = 'rtb_approach';
             u.target = null;
-          } else if (u.diveTimer <= 0 || distT < 11) {
+          } else if (u.diveTimer <= 0 || distT < 7) {
             u.airState = 'climb_out';
             u.diveTimer = 1.0;
           }
@@ -6278,7 +6322,7 @@ window.addEventListener('DOMContentLoaded', () => {
         const d = Math.hypot(u.target.x - u.x, u.target.z - u.z);
         const effRange = (u.type === 'rpg_soldier' && u.target.isAir ? (u.airRange || 96) : u.range) + (u.target.radius || 0);
         if (u.type === 'mig' && u.ammo > 0 && d <= effRange) {
-          u.airState = 'dive_attack'; u.diveTimer = 2.2;
+          u.airState = 'dive_attack'; u.diveTimer = 3.0;
         } else if (d > effRange * 0.9) {
           if (u.type === 'mig') { u.hasMove = false; }
           else if (u.type === 'mortar_soldier') { u.hasMove = false; }
@@ -6473,6 +6517,19 @@ window.addEventListener('DOMContentLoaded', () => {
         const v = units[j];
         if (!v.alive || u.isAir !== v.isAir || u.airState === 'crashing' || v.airState === 'crashing') continue;
         const dx = v.x - u.x, dz = v.z - u.z, dist = Math.hypot(dx, dz), minD = u.radius + v.radius + 0.5;
+        const armorTypes = new Set(['tank','apc','technical','rocket','dozer','harvester','suicide_car']);
+        const uArmor = !u.isAir && armorTypes.has(u.type), vArmor = !v.isAir && armorTypes.has(v.type);
+        const uInf = !u.isAir && isInfantryUnit(u.type), vInf = !v.isAir && isInfantryUnit(v.type);
+        if (dist < minD + 0.8 && ((uArmor && vInf) || (vArmor && uInf))) {
+          const victim = uInf ? u : v;
+          victim.alive = false; victim.hp = 0;
+          boom(victim.x,0.65,victim.z,0.48);
+          scene.remove(victim.root);
+          state.selected = state.selected.filter(item => item !== victim);
+          if (victim === u) { refreshHUD(); checkEndGameCondition(); break; }
+          refreshHUD(); checkEndGameCondition();
+          continue;
+        }
         if (dist > 0.01 && dist < minD) {
           const push = (minD - dist) * 0.45;
           u.x -= (dx / dist) * push; u.z -= (dz / dist) * push;
@@ -6480,6 +6537,7 @@ window.addEventListener('DOMContentLoaded', () => {
         }
       }
 
+      if (!u.alive) continue;
       u.x = THREE.MathUtils.clamp(u.x, -HALF_MAP + 5, HALF_MAP - 5);
       u.z = THREE.MathUtils.clamp(u.z, -HALF_MAP + 5, HALF_MAP - 5);
       if (u.type === 'heli') {
@@ -6589,7 +6647,7 @@ window.addEventListener('DOMContentLoaded', () => {
       if (!hit && p.y <= 3.8) {
         for (const b of buildings) {
           if (!b.alive || b.team === p.team) continue;
-          if (Math.hypot(b.x - p.x, b.z - p.z) < b.radius + 1.0) {
+          if (distanceToWireSpan(b,p.x,p.z) < (b.isTowerLink ? 2.8 : b.radius + 1.0)) {
             b.hp -= p.dmg;
             if (b.hp <= 0) {
               b.alive = false;
