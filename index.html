@@ -4981,9 +4981,17 @@ window.addEventListener('DOMContentLoaded', () => {
     if (!state.placementType) { buildGridGroup.visible = false; return; }
     buildGridGroup.visible = true;
     buildGridGroup.position.set(pt.x, 0, pt.z);
-    const valid = canPlaceBuildingAt(state.placementType, pt.x, pt.z, 3.0);
-    gridPlane.material = valid ? mat.gridValid : mat.gridInvalid;
-    ghostWire.material.color.setHex(valid ? 0x4ade80 : 0xef4444);
+
+    // Keep the placement ghost responsive, but avoid scanning every building
+    // and supply node for every high-frequency pointer event.
+    const now = performance.now();
+    const last = updateGridPreview._lastCheck;
+    if (!last || last.type !== state.placementType || now - last.time >= 50) {
+      const valid = canPlaceBuildingAt(state.placementType, pt.x, pt.z, 3.0);
+      gridPlane.material = valid ? mat.gridValid : mat.gridInvalid;
+      ghostWire.material.color.setHex(valid ? 0x4ade80 : 0xef4444);
+      updateGridPreview._lastCheck = { x: pt.x, z: pt.z, time: now, type: state.placementType };
+    }
   }
 
   function pickEntityAt(cx, cy) {
@@ -5171,7 +5179,11 @@ window.addEventListener('DOMContentLoaded', () => {
 
   window.addEventListener('pointermove', e => {
     if (!state.gameStarted) return;
-    updateGridPreview(e.clientX, e.clientY);
+    // Raycast only while a placement/target preview is active. Normal camera
+    // drags and ordinary pointer movement do not need a ground intersection.
+    if (state.placementType || state.coalitionTargetType || state.guardTargetMode) {
+      updateGridPreview(e.clientX, e.clientY);
+    }
     if (!dragging) return;
     const dx = e.clientX - dragStart.x, dy = e.clientY - dragStart.y;
     if (state.panMode || e.buttons === 4) {
@@ -6878,7 +6890,14 @@ window.addEventListener('DOMContentLoaded', () => {
       vis = state.visibleCount;
     }
 
-    drawMinimap();
+    // The minimap is a secondary display; refresh it at 10 Hz instead of
+    // repainting and rescanning every unit/building on every rendered frame.
+    if (step._minimapTimer === undefined) step._minimapTimer = 0.10;
+    step._minimapTimer += dt;
+    if (step._minimapTimer >= 0.10) {
+      step._minimapTimer = 0;
+      drawMinimap();
+    }
     if (VFX) VFX.beforeRender(); renderer.render(scene, camera);
   }
 
