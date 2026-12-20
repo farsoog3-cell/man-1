@@ -1180,8 +1180,46 @@ window.addEventListener('DOMContentLoaded', () => {
   });
   // Army sounds belong to the real match only. The animated battle behind the start menu stays silent.
   window.armySoundsOn = false;
-  window.playArmySound = function(key, volume = 0.62) {
+  /* ---- 3D audio: every battle sound is placed at its world position and heard relative to the camera ---- */
+  let armyCtx = null;
+  const armyBuffers = {};
+  window.armyAudioInit = function () {
+    if (armyCtx) { if (armyCtx.state === 'suspended') armyCtx.resume(); return; }
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+      armyCtx = new AC(); if (armyCtx.resume) armyCtx.resume();
+      Object.entries(armySoundFiles).forEach(([k, f]) => {
+        fetch('assets/audio/' + f).then(r => r.ok ? r.arrayBuffer() : null)
+          .then(ab => ab ? new Promise((res, rej) => armyCtx.decodeAudioData(ab, res, rej)) : null)
+          .then(b => { if (b) armyBuffers[k] = b; }).catch(() => {});
+      });
+    } catch (e) { armyCtx = null; }
+  };
+  window.armyListenerUpdate = function (px, py, pz, fx, fz) {
+    if (!armyCtx) return;
+    const L = armyCtx.listener;
+    try {
+      if (L.positionX) {
+        L.positionX.value = px; L.positionY.value = py; L.positionZ.value = pz;
+        L.forwardX.value = fx; L.forwardY.value = 0; L.forwardZ.value = fz; L.upX.value = 0; L.upY.value = 1; L.upZ.value = 0;
+      } else { L.setPosition(px, py, pz); L.setOrientation(fx, 0, fz, 0, 1, 0); }
+    } catch (e) {}
+  };
+  function playSpatial(key, volume, pos) {
+    const buf = armyBuffers[key]; if (!armyCtx || !buf) return false;
+    try {
+      const src = armyCtx.createBufferSource(); src.buffer = buf;
+      const g = armyCtx.createGain(); g.gain.value = Math.max(0, Math.min(1.2, volume));
+      const p = armyCtx.createPanner();
+      p.panningModel = 'HRTF'; p.distanceModel = 'inverse'; p.refDistance = 22; p.rolloffFactor = 0.9; p.maxDistance = 1000;
+      if (p.positionX) { p.positionX.value = pos.x; p.positionY.value = pos.y || 0; p.positionZ.value = pos.z; } else p.setPosition(pos.x, pos.y || 0, pos.z);
+      src.connect(g); g.connect(p); p.connect(armyCtx.destination); src.start();
+      return true;
+    } catch (e) { return false; }
+  }
+  window.playArmySound = function(key, volume = 0.62, pos = null) {
     if (!window.armySoundsOn) return;
+    if (pos && playSpatial(key, volume, pos)) return;
     const base = armySoundPool[key]; if (!base) return;
     try {
       const a = base.cloneNode(); a.volume = Math.max(0, Math.min(1, volume));
@@ -1189,9 +1227,9 @@ window.addEventListener('DOMContentLoaded', () => {
     } catch (_) {}
   };
   const _thr = {};
-  window.playArmySoundOnce = function (key, volume, ms) {
+  window.playArmySoundOnce = function (key, volume, ms, pos) {
     const t = performance.now(); if (_thr[key] && t - _thr[key] < (ms || 250)) return;
-    _thr[key] = t; window.playArmySound(key, volume);
+    _thr[key] = t; window.playArmySound(key, volume, pos || null);
   };
   // Looping engine / rotor sounds. Volume follows how many such units are near the camera (computed in the game loop).
   const loopAudio = {};
@@ -1199,9 +1237,17 @@ window.addEventListener('DOMContentLoaded', () => {
     if (!armySoundFiles[k]) return;
     const a = new Audio('assets/audio/' + armySoundFiles[k]); a.loop = true; a.preload = 'auto'; a.volume = 0; loopAudio[k] = a;
   });
-  window.armyLoopUpdate = function (levels) {
+  window.armyLoopUpdate = function (levels, pans) {
     for (const k in loopAudio) {
       const a = loopAudio[k];
+      if (armyCtx && !a._pan && !a._noPan) {
+        try {
+          const node = armyCtx.createMediaElementSource(a);
+          if (armyCtx.createStereoPanner) { a._pan = armyCtx.createStereoPanner(); node.connect(a._pan); a._pan.connect(armyCtx.destination); }
+          else node.connect(armyCtx.destination);
+        } catch (e) { a._noPan = true; }
+      }
+      if (a._pan && pans && pans[k] !== undefined) a._pan.pan.setTargetAtTime(pans[k], armyCtx.currentTime, 0.2);
       const v = window.armySoundsOn ? Math.max(0, Math.min(0.6, (levels && levels[k]) || 0)) : 0;
       if (v > 0.015) { a.volume = v; if (a.paused) { const p = a.play(); if (p && p.catch) p.catch(() => {}); } }
       else if (!a.paused) a.pause();
@@ -2017,6 +2063,7 @@ window.addEventListener('DOMContentLoaded', () => {
   function localStars() { return coalitionStarsOf(localTeam()); }
   // Host-recorded visual events (explosions, shots, coalition missiles) that are replayed on the guest screen.
   let netFxSeq = 0, netFxLast = -1, enemyStarTimer = 0, netSnapCount = 0, engineAudioTimer = 0;
+  const _armyDir = new THREE.Vector3();
   const netFxBuf = [];
   function netFxPush(ev) {
     if (netRole !== 'host') return;
@@ -3603,7 +3650,7 @@ window.addEventListener('DOMContentLoaded', () => {
     const isAir = (type === 'heli' || type === 'mig');
     const baseHeight = type === 'heli' ? 9.5 : (type === 'mig' ? 14.5 : 0);
     const startY = dropHeight > 0 ? dropHeight : baseHeight;
-    if (dropHeight > 0 && window.playArmySoundOnce) window.playArmySoundOnce('parachuteOpen', 0.5, 700);
+    if (dropHeight > 0 && window.playArmySoundOnce) window.playArmySoundOnce('parachuteOpen', 0.5, 700, { x, y: startY, z });
 
     const root = new THREE.Group();
     root.position.set(x, startY, z);
@@ -3885,7 +3932,7 @@ window.addEventListener('DOMContentLoaded', () => {
       if (soundKey) fe.sk = soundKey;
       netFxPush(fe);
     }
-    if (window.playArmySound) window.playArmySound(soundKey || ({ bullet: 'rifle', rocket: 'rocket', aa: 'aa', drone: 'drone', mortar_shell: 'mortar', shell: 'tank' }[kind] || 'ui'), kind === 'bullet' ? 0.28 : 0.58);
+    if (window.playArmySound) window.playArmySound(soundKey || ({ bullet: 'rifle', rocket: 'rocket', aa: 'aa', drone: 'drone', mortar_shell: 'mortar', shell: 'tank' }[kind] || 'ui'), kind === 'bullet' ? 0.28 : 0.58, { x, y, z });
     p.curveSign = Math.random() < 0.5 ? -1 : 1;
     p.x = x; p.y = y; p.z = z;
     const dx = tx - x, dy = ty - y, dz = tz - z;
@@ -3965,7 +4012,7 @@ window.addEventListener('DOMContentLoaded', () => {
     e.mesh.scale.setScalar(0.45 * scale);
     e.mesh.material.opacity = 0.98;
     e.mesh.visible = true;
-    if (window.playArmySound) window.playArmySound(snd || (scale >= 1.7 ? 'largeBoom' : 'smallBoom'), Math.min(0.8, 0.24 + scale * 0.16));
+    if (window.playArmySound) window.playArmySound(snd || (scale >= 1.7 ? 'largeBoom' : 'smallBoom'), Math.min(0.8, 0.24 + scale * 0.16), { x, y, z });
     if (scale >= 0.75) spawnTrail(x, y + 0.5, z, 'dark_smoke', 0, 2.6, 0, scale * 1.7);
   }
 
@@ -3973,7 +4020,7 @@ window.addEventListener('DOMContentLoaded', () => {
     const mesh = new THREE.Mesh(geo.coalitionWarhead, mat.coalitionMissileMat);
     mesh.visible = false;
     scene.add(mesh);
-    setTimeout(() => { if (window.playArmySoundOnce) window.playArmySoundOnce('coalitionMissile', 0.55, 300); }, Math.max(0, delaySec * 1000));
+    setTimeout(() => { if (window.playArmySoundOnce) window.playArmySoundOnce('coalitionMissile', 0.55, 300, { x: tx, y: 20, z: tz }); }, Math.max(0, delaySec * 1000));
     if (!cosmetic) netFxPush({ k: 'cs', tx: fxR(tx), tz: fxR(tz), d: fxR(delaySec), tm: team });
     coalitionStrikes.push({
       team, cosmetic,
@@ -4156,13 +4203,28 @@ window.addEventListener('DOMContentLoaded', () => {
   const skinKeyOfMat = new Map();
   ['steel', 'silver', 'brightSilver', 'crateDarkSilver', 'supplyNode'].forEach(k => skinKeyOfMat.set(mat[k], { k, dark: false }));
   ['darkMetal', 'crateBrown'].forEach(k => skinKeyOfMat.set(mat[k], { k, dark: true }));
+  // Soldiers' uniform / vest / helmet colours per skin.
+  const SKIN_GEAR = {
+    white:      { camoUniform: 0xf1f1ee, tacticalVest: 0xd6d6d2, tacticalHelmet: 0xeaeae6 },
+    sand:       { camoUniform: 0xe2cd98, tacticalVest: 0xb59b63, tacticalHelmet: 0xcdb27a },
+    lightbrown: { camoUniform: 0xc9a47a, tacticalVest: 0x8c6a45, tacticalHelmet: 0xa88358 },
+    silverred:  { camoUniform: 0xd2d5db, tacticalVest: 0x9b2a2a, tacticalHelmet: 0xb83232 }
+  };
+  ['camoUniform', 'tacticalVest', 'tacticalHelmet'].forEach(k => skinKeyOfMat.set(mat[k], { k, gear: true }));
   function skinMaterial(skinId, info, base) {
     const ck = skinId + '|' + info.k;
     if (skinMatCache[ck]) return skinMatCache[ck];
+    if (info.gear) {
+      const col = (SKIN_GEAR[skinId] || {})[info.k]; if (col === undefined) return base;
+      const gm = base.clone(); gm.color.setHex(col); return (skinMatCache[ck] = gm);
+    }
     const cfg = SKIN_TEX[skinId]; if (!cfg) return base;
     const tk = skinId + (info.dark ? 'd' : 'l');
     if (!skinTexCache[tk]) { const a = cfg[info.dark ? 1 : 0]; skinTexCache[tk] = makeRustedIronTexture(a[0], a[1], a[2], a[3], a[4]); }
-    const m = new THREE.MeshStandardMaterial({ color: info.dark ? 0x9a9a9a : 0xffffff, map: skinTexCache[tk], metalness: base.metalness, roughness: base.roughness });
+    // Keep the original relative shade of each part (dark hulls stay darker than bright plates) so the style stays "professional".
+    const lum = 0.299 * base.color.r + 0.587 * base.color.g + 0.114 * base.color.b;
+    const kk = Math.min(1.05, Math.max(0.4, lum / 0.66)) * 0.94;
+    const m = new THREE.MeshStandardMaterial({ color: new THREE.Color(kk, kk, kk), map: skinTexCache[tk], metalness: base.metalness, roughness: base.roughness });
     return (skinMatCache[ck] = m);
   }
   function applySkinToRoot(root, skinId) {
@@ -4189,6 +4251,29 @@ window.addEventListener('DOMContentLoaded', () => {
     const lt = netRole === 'guest' ? 'enemy' : 'player';
     const f = lt === 'enemy' ? state.enemyFaction : state.playerFaction;
     state.teamSkin[lt] = savedSkinFor(f && f.id);
+    applyHudSkin(state.teamSkin[lt]);
+  }
+  /* ---- Command HUD (panels / buttons) wears the local player's skin too ---- */
+  const HUD_SKIN = {
+    white:      { bg: '#9b9b97', border: 'rgba(244,244,240,0.75)', btn: '#7d7d79', tex: ['#cfcfca', 'rgba(95,95,90,0.6)', '#4a4a47'] },
+    sand:       { bg: '#8a6f3f', border: 'rgba(238,208,142,0.70)', btn: '#6e5630', tex: ['#b99a5e', 'rgba(70,52,24,0.6)', '#4b3818'] },
+    lightbrown: { bg: '#74502f', border: 'rgba(218,172,122,0.70)', btn: '#5a3d22', tex: ['#a37b53', 'rgba(50,32,16,0.65)', '#34210f'] },
+    silverred:  { bg: '#70747b', border: 'rgba(226,66,66,0.85)',  btn: '#575b62', tex: ['#b1b6be', 'rgba(150,25,25,0.55)', '#401616'] }
+  };
+  const hudUrlCache = {};
+  function applyHudSkin(id) {
+    const cfg = HUD_SKIN[id];
+    let url = panelIronUrl;
+    if (cfg) { url = hudUrlCache[id] || (hudUrlCache[id] = makeRustedIronCanvas(cfg.tex[0], cfg.tex[1], cfg.tex[2], 3, 1.25).toDataURL()); }
+    document.querySelectorAll('.tactical-panel, .modern-btn, .modern-cmd-card, .coalition-card').forEach(el => { el.style.backgroundImage = `url("${url}")`; });
+    let st = document.getElementById('hud-skin-style');
+    if (!st) { st = document.createElement('style'); st.id = 'hud-skin-style'; document.head.appendChild(st); }
+    if (!cfg) { st.textContent = ''; document.body.removeAttribute('data-skin'); return; }
+    document.body.setAttribute('data-skin', id);
+    const b = 'body[data-skin="' + id + '"]';
+    st.textContent =
+      b + ' .tactical-panel, ' + b + ' #left-panel, ' + b + ' #center-panel, ' + b + ' #right-panel, ' + b + ' #coalition-menu { background-color:' + cfg.bg + ' !important; border-color:' + cfg.border + ' !important; }\n' +
+      b + ' .modern-btn, ' + b + ' .modern-cmd-card, ' + b + ' .coalition-card { background-color:' + cfg.btn + '; border-color:' + cfg.border + '; }';
   }
   // Every new unit / building receives its team's current skin.
   { const _cu = createUnit; createUnit = function () { const u = _cu.apply(this, arguments); if (u && u.root) applySkinToRoot(u.root, state.teamSkin[u.team] || 'default'); return u; }; }
@@ -4403,7 +4488,7 @@ window.addEventListener('DOMContentLoaded', () => {
           u.chuteMesh = createParachuteMesh(mat.neutralTeamTrim, u.type === 'tank' ? 1.05 : 0.58);
           u.chuteMesh.position.y = u.type === 'tank' ? 1.9 : 1.75;
           u.root.add(u.chuteMesh);
-          if (window.playArmySoundOnce) window.playArmySoundOnce('parachuteOpen', 0.5, 700);
+          if (window.playArmySoundOnce) window.playArmySoundOnce('parachuteOpen', 0.5, 700, { x: u.x, y: u.curHeight || 8, z: u.z });
         } else if (!d.ch && u.chuteMesh) {
           u.root.remove(u.chuteMesh); u.chuteMesh = null;
           spawnTrail(u.x, 0.3, u.z, 'smoke', 0, 1.1, 0, 1.1);
@@ -4682,7 +4767,7 @@ window.addEventListener('DOMContentLoaded', () => {
     }
     refreshTeamSkins();
     document.getElementById('mp-panel').style.display='none';
-    stateAudioGameStarted=true; window.armySoundsOn=true; playGameMusic(); goFullscreen(); state.gameStarted=true;
+    stateAudioGameStarted=true; window.armySoundsOn=true; if (window.armyAudioInit) window.armyAudioInit(); playGameMusic(); goFullscreen(); state.gameStarted=true;
     document.body.classList.add('match-active'); document.getElementById('start-screen').style.display='none';
     initRealMatchWorld();
     if(role==='guest') { resetGuestWorldForAuthoritativeSync(); [2500, 6000].forEach(ms => setTimeout(() => { try { netSendCommand({ type: 'skin', id: state.teamSkin.enemy }); } catch (e) {} }, ms)); }
@@ -5008,7 +5093,7 @@ window.addEventListener('DOMContentLoaded', () => {
       stateAudioGameStarted = true;
       playGameMusic();
       goFullscreen();
-      state.gameStarted = true; window.armySoundsOn = true;
+      state.gameStarted = true; window.armySoundsOn = true; if (window.armyAudioInit) window.armyAudioInit();
       document.getElementById('faction-picker').style.display = 'none';
       document.body.classList.add('match-active');
       document.getElementById('start-screen').style.display = 'none';
@@ -5660,7 +5745,7 @@ window.addEventListener('DOMContentLoaded', () => {
     if (!u || !u.alive || u.type !== 'suicide_car') return;
     const blastRadius = 17.5;
     boom(u.x,1.2,u.z,3.8);
-    if (window.playArmySound) window.playArmySound('suicideBlast',0.9);
+    if (window.playArmySound) window.playArmySound('suicideBlast',0.9,{x:u.x,y:1,z:u.z});
     for (const victim of units) {
       if (!victim.alive || victim.team === u.team || victim.isAir) continue;
       const d = Math.hypot(victim.x-u.x,victim.z-u.z);
@@ -6390,24 +6475,45 @@ window.addEventListener('DOMContentLoaded', () => {
       }
     }
 
+    if (window.armyListenerUpdate) {
+      camera.getWorldDirection(_armyDir);
+      const fl = Math.hypot(_armyDir.x, _armyDir.z);
+      if (fl > 0.05) window.armyListenerUpdate(camTarget.x, 10, camTarget.z, _armyDir.x / fl, _armyDir.z / fl);
+    }
     engineAudioTimer -= dt;
     if (engineAudioTimer <= 0 && window.armyLoopUpdate) {
+      const tickDt = Math.max(0.05, 0.3 - engineAudioTimer);   // real time since the previous measurement
       engineAudioTimer = 0.3;
-      const lv = {}, near = {};
+      const lv = {}, near = {}, sx = {}, sz = {}, sw = {}, pans = {};
       if (state.gameStarted && !state.gameOver) {
-        const add = (k, d, w) => { lv[k] = (lv[k] || 0) + w; near[k] = Math.min(near[k] === undefined ? 1e9 : near[k], d); };
+        const add = (k, u, d, w) => {
+          lv[k] = (lv[k] || 0) + w; near[k] = Math.min(near[k] === undefined ? 1e9 : near[k], d);
+          const ww = w / (1 + d * 0.05); sx[k] = (sx[k] || 0) + u.x * ww; sz[k] = (sz[k] || 0) + u.z * ww; sw[k] = (sw[k] || 0) + ww;
+        };
         for (const u of units) {
-          if (!u.alive || u.parachuting || u.chuteMesh) continue;
-          const d = Math.hypot(u.x - camTarget.x, u.z - camTarget.z); if (d > 120) continue;
-          if (u.type === 'heli') add('heliRotor', d, 1);
-          else if (u.type === 'mig') add('migEngine', d, 1);
+          if (!u.alive || u.parachuting || (netRole === 'guest' && u.chuteMesh)) continue;
+          // "moving" = it really changed position (works for orders, chasing, auto-attack, and for the guest's smoothed copies)
+          const moved = (u._apx === undefined) ? 0 : Math.hypot(u.x - u._apx, u.z - u._apz) / tickDt;
+          u._apx = u.x; u._apz = u.z;
+          if (moved > 0.5) u._mvHold = 3;          // keep "moving" for ~1s so short stalls do not cut the sound
+          else if (u._mvHold > 0) u._mvHold--;
+          const moving = u._mvHold > 0;
+          const d = Math.hypot(u.x - camTarget.x, u.z - camTarget.z); if (d > 140) continue;
+          if (u.type === 'heli') add('heliRotor', u, d, 1);
+          else if (u.type === 'mig') add('migEngine', u, d, 1);
           else if (u.isAir || isInfantryUnit(u.type)) continue;
-          else if (u.type === 'tank') { add(u.hasMove ? 'tankMove' : 'tankIdle', d, u.hasMove ? 1 : 0.5); if (u.hasMove) add('tankTracks', d, 1); }
-          else add(u.hasMove ? 'move' : 'engine', d, u.hasMove ? 1 : 0.5);
+          else if (u.type === 'tank') { add(moving ? 'tankMove' : 'tankIdle', u, d, moving ? 1 : 0.5); if (moving) add('tankTracks', u, d, 1); }
+          else add(moving ? 'move' : 'engine', u, d, moving ? 1 : 0.5);
         }
-        for (const k in lv) lv[k] = Math.min(0.6, (0.12 + 0.1 * Math.sqrt(lv[k])) * Math.max(0.25, 1 - near[k] / 130));
+        camera.getWorldDirection(_armyDir);
+        const fl2 = Math.hypot(_armyDir.x, _armyDir.z) || 1, rx = -_armyDir.z / fl2, rz = _armyDir.x / fl2;
+        for (const k in lv) {
+          lv[k] = Math.min(0.6, (0.12 + 0.1 * Math.sqrt(lv[k])) * Math.max(0.25, 1 - near[k] / 150));
+          const ax = sx[k] / sw[k] - camTarget.x, az = sz[k] / sw[k] - camTarget.z;
+          pans[k] = Math.max(-0.85, Math.min(0.85, (ax * rx + az * rz) / 45));
+        }
       }
-      window.armyLoopUpdate(lv);
+      window.armyLoopUpdate(lv, pans);
     }
     if (netRole !== 'guest') {   // the guest receives its star count from the host snapshot
       if (state.coalitionStars < 3) {
@@ -7013,7 +7119,7 @@ window.addEventListener('DOMContentLoaded', () => {
 
         u.afterburnerFlame.visible = true;
         u.afterburnerFlame.scale.set(1, 0.9 + Math.random() * 0.45, 1);
-        if (u.migSoundTick === undefined) u.migSoundTick = 0; u.migSoundTick -= dt; if (u.migSoundTick <= 0) { u.migSoundTick = 5.5; if (window.playArmySound) window.playArmySound('migAfterburner', 0.20); }
+        if (u.migSoundTick === undefined) u.migSoundTick = 0; u.migSoundTick -= dt; if (u.migSoundTick <= 0) { u.migSoundTick = 5.5; if (window.playArmySound) window.playArmySound('migAfterburner', 0.20, {x:u.x,y:u.curHeight,z:u.z}); }
 
         if (u.airState === 'dive_attack' && u.target && u.target.alive) {
           u.diveTimer -= dt;
@@ -7263,7 +7369,7 @@ window.addEventListener('DOMContentLoaded', () => {
         u.vehicleSoundTick = (u.vehicleSoundTick || 0) - dt;
         if (u.vehicleSoundTick <= 0) {
           u.vehicleSoundTick = u.type === 'apc' ? 4.2 : 3.6;
-          if (window.playArmySound) window.playArmySound(u.type === 'apc' ? 'apcEngine' : 'suicideEngine', 0.22);
+          if (window.playArmySound) window.playArmySound(u.type === 'apc' ? 'apcEngine' : 'suicideEngine', 0.22, {x:u.x,y:1,z:u.z});
         }
       }
 
