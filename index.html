@@ -2807,16 +2807,40 @@ window.addEventListener('DOMContentLoaded', () => {
       const rightWall = new THREE.Mesh(new THREE.BoxGeometry(wallT, wallH, wallW), wallMat);
       rightWall.position.set(2.68, wallY, 0);
       meshGroup.add(frontWall, backWall, leftWall, rightWall);
-      // Sandbags sit on the wall edges; the center remains completely open to the sky.
-      for (let k = -1; k <= 1; k++) {
-        const bags = [
-          [new THREE.BoxGeometry(1.15,0.42,0.58), [k*1.55,5.35,2.68]],
-          [new THREE.BoxGeometry(1.15,0.42,0.58), [k*1.55,5.35,-2.68]],
-          [new THREE.BoxGeometry(0.58,0.42,1.15), [-2.68,5.35,k*1.55]],
-          [new THREE.BoxGeometry(0.58,0.42,1.15), [2.68,5.35,k*1.55]]
-        ];
-        for (const [geoBag,pos] of bags) { const bag=new THREE.Mesh(geoBag,mat.sandbag); bag.position.set(...pos); meshGroup.add(bag); }
+      // Sandbags are placed around the outside of the tower base, never on the parapet.
+      for (let k = -2; k <= 2; k++) {
+        const x = k * 1.12;
+        for (const z of [-3.35, 3.35]) {
+          const bag = new THREE.Mesh(new THREE.BoxGeometry(1.08,0.48,0.62),mat.sandbag);
+          bag.position.set(x,0.48,z); bag.rotation.y = (k % 2) * 0.035; meshGroup.add(bag);
+        }
+        for (const xSide of [-3.35, 3.35]) {
+          const bag = new THREE.Mesh(new THREE.BoxGeometry(0.62,0.48,1.08),mat.sandbag);
+          bag.position.set(xSide,0.48,x); bag.rotation.y = (k % 2) * 0.035; meshGroup.add(bag);
+        }
       }
+      // Four visible sentries on the open platform, with simple military silhouettes.
+      const guardUniform = new THREE.MeshStandardMaterial({color:0x59634d,roughness:0.92});
+      const guardBoot = new THREE.MeshStandardMaterial({color:0x252923,roughness:0.9});
+      const guardSkin = new THREE.MeshStandardMaterial({color:0xb78b69,roughness:0.85});
+      const guardGun = new THREE.MeshStandardMaterial({color:0x171b1a,metalness:0.55,roughness:0.45});
+      [[-1.45,0.65],[1.45,0.65],[-1.45,-0.85],[1.45,-0.85]].forEach(([gx,gz],idx) => {
+        const guard = new THREE.Group(); guard.position.set(gx,5.05,gz); guard.rotation.y = idx < 2 ? 0 : Math.PI;
+        const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.27,0.34,0.95,8),guardUniform); torso.position.y=0.62;
+        const head = new THREE.Mesh(new THREE.SphereGeometry(0.22,10,8),guardSkin); head.position.y=1.28;
+        const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.235,10,6,0,Math.PI*2,0,Math.PI*0.58),guardUniform); helmet.position.y=1.36;
+        const legGeo = new THREE.BoxGeometry(0.18,0.58,0.2);
+        const leg1 = new THREE.Mesh(legGeo,guardBoot); leg1.position.set(-0.14,0.12,0);
+        const leg2 = new THREE.Mesh(legGeo,guardBoot); leg2.position.set(0.14,0.12,0);
+        const rifle = new THREE.Mesh(new THREE.BoxGeometry(0.13,0.13,1.15),guardGun); rifle.position.set(0.27,0.78,0.42); rifle.rotation.x=-0.08;
+        guard.add(torso,head,helmet,leg1,leg2,rifle); meshGroup.add(guard);
+      });
+      // Clear, gently moving faction flag above the open tower.
+      const towerFlag = createFlutteringTeamFlag(tTrim,2.8,0.78,team==='player');
+      towerFlag.flagGroup.position.set(0,5.05,-1.95);
+      towerFlag.waveStrength = 0.035;
+      if (registerAnimations) flutteringFlags.push(towerFlag);
+      meshGroup.add(towerFlag.flagGroup);
       [[-2.55,-2.55],[2.55,-2.55],[-2.55,2.55],[2.55,2.55]].forEach(([lx,lz]) => {
         const post = new THREE.Mesh(new THREE.BoxGeometry(0.38,5.5,0.38),mat.steel);
         post.position.set(lx,2.9,lz); meshGroup.add(post);
