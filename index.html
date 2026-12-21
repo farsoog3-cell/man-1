@@ -593,24 +593,61 @@
 
 
   #profile-open { position:relative; z-index:3; pointer-events:auto; touch-action:manipulation; display:block; width:100%; min-height:38px; margin-top:7px; border:1px solid #8fa2a7; border-radius:7px; background:linear-gradient(#34464c,#18252b); color:#f2f5f3; font-weight:800; letter-spacing:.7px; cursor:pointer; }
-  #profile-panel { pointer-events:auto; }
-  #profile-card { pointer-events:auto; }
-  #profile-panel { display:none; position:fixed; inset:0; z-index:140; align-items:center; justify-content:center; padding:16px; background:rgba(3,7,10,.9); backdrop-filter:blur(6px); }
-  #profile-card { width:min(390px,94vw); padding:20px; border:1px solid #b98a4d; border-radius:12px; background:linear-gradient(145deg,#382819,#121820); color:#fff; box-shadow:0 18px 60px #000; }
-  #profile-card h2 { color:#f5c879; margin:0 0 14px; }
-  #profile-card label { display:block; margin:8px 0 4px; color:#f1d8b0; }
-  #profile-card input { box-sizing:border-box; width:100%; padding:12px; border-radius:6px; border:1px solid #806342; background:#101820; color:white; font-size:16px; }
-  #profile-card button { padding:10px 13px; margin:12px 5px 0 0; border:1px solid #a77d48; border-radius:6px; background:#574027; color:#fff; font-weight:700; }
-  #profile-hint { margin-top:8px; color:#b8c5c9; font-size:12px; }
-  #profile-card { max-height:92vh; overflow-y:auto; }
-  #skin-section { margin-top:14px; padding-top:12px; border-top:1px solid #6b5436; }
-  #skin-section h3 { margin:0 0 6px; color:#f5c879; font-size:15px; }
-  .skin-row { margin-top:12px; font-size:13px; color:#f1d8b0; }
-  .skin-opts { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:7px; margin-top:7px; }
-  #profile-card .skin-btn { width:100%; min-width:0; box-sizing:border-box; margin:0; padding:6px 5px; display:flex; flex-direction:column; align-items:center; gap:5px; font-size:10px; line-height:1.25; font-weight:700; background:linear-gradient(145deg,#202a2d,#10171b); border:1px solid #52636a; border-radius:7px; }
-  #profile-card .skin-btn.selected { border:2px solid #e5bd70; padding:5px 4px; background:linear-gradient(145deg,#4b3a22,#202a2d); box-shadow:0 0 12px #d9a44155,inset 0 1px #fff2; }
-  .skin-sw { display:block; width:100%; height:34px; border-radius:4px; border:1px solid #0009; box-shadow:inset 0 1px 5px #fff3; }
-  #skin-hint { margin-top:8px; color:#b8c5c9; font-size:12px; }
+  #profile-panel { pointer-events:auto; display:none; position:fixed; inset:0; z-index:140; align-items:center; justify-content:center; padding:2.5vw; background:radial-gradient(ellipse at 50% 15%,rgba(62,83,77,.35),rgba(3,7,10,.96) 72%); backdrop-filter:blur(9px); }
+  #profile-card { pointer-events:auto; width:min(1120px,96vw); max-height:94vh; overflow:auto; padding:clamp(12px,2vw,24px); border:1px solid #9c8259; border-radius:16px; background:linear-gradient(135deg,#202d2c 0%,#111a1d 58%,#24221c 100%); color:#fff; box-shadow:0 22px 80px #000c,inset 0 1px #ffffff18; }
+  #profile-card h2 { color:#e7c58d; margin:0 0 12px; letter-spacing:1.5px; font-size:clamp(17px,2vw,24px); }
+  #profile-layout { display:grid; grid-template-columns:minmax(190px,.72fr) minmax(0,2fr); gap:clamp(12px,2vw,24px); align-items:start; }
+  #profile-identity { padding:14px; border:1px solid #62716a; border-radius:12px; background:linear-gradient(145deg,#263432,#172120); }
+  .profile-kicker { color:#c7a46d; font-size:9px; font-weight:900; letter-spacing:1.8px; margin-bottom:7px; }
+  #profile-card label { display:block; margin:8px 0 4px; color:#e3d5bd; font-size:12px; }
+  #profile-card input { box-sizing:border-box; width:100%; padding:11px; border-radius:7px; border:1px solid #64766e; background:#0c1517; color:white; font-size:15px; }
+  #profile-card button { color:#f6f3e9; font-weight:800; cursor:pointer; touch-action:manipulation; }
+  #profile-save,#skin-save,#profile-close { padding:10px 14px; margin:12px 5px 0 0; border:1px solid #a78b5e; border-radius:7px; background:linear-gradient(180deg,#59664e,#29382f); }
+  #profile-hint { margin-top:8px; color:#aebdb7; font-size:11px; line-height:1.5; }
+  #skin-section { min-width:0; padding:13px; border:1px solid #64736c; border-radius:12px; background:linear-gradient(145deg,rgba(35,48,46,.94),rgba(13,21,23,.96)); }
+  .skin-headline { display:flex; justify-content:space-between; align-items:center; gap:8px; }
+  #skin-section h3 { margin:0 0 6px; color:#f0d09a; font-size:clamp(15px,1.8vw,20px); letter-spacing:.5px; }
+  .skin-live-tag { border:1px solid #8e7954; border-radius:20px; padding:5px 9px; color:#d9bd8c; font-size:9px; letter-spacing:1px; white-space:nowrap; }
+  .skin-intro { margin:6px 0 10px; color:#b7c4bd; font-size:11px; line-height:1.5; }
+  #skin-country-picker { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; }
+  .skin-country { display:flex; align-items:center; gap:9px; min-width:0; padding:9px!important; margin:0!important; text-align:left; border:1px solid #53665e!important; border-radius:9px!important; background:linear-gradient(145deg,#1b2927,#111a1b)!important; }
+  .skin-country.selected { border:2px solid #e5bf79!important; padding:8px!important; background:linear-gradient(145deg,#394336,#1d2a25)!important; box-shadow:0 0 14px #d8ae5c35; }
+  .country-emblem { display:grid; place-items:center; flex:0 0 39px; height:27px; border:1px solid #ffffff66; border-radius:4px; font-size:10px; font-weight:1000; color:white; text-shadow:0 1px 3px #000; }
+  .egypt-emblem { background:linear-gradient(#ce2929 0 33%,#f4f0dd 33% 66%,#222 66%); }
+  .syria-emblem { background:linear-gradient(#1e6b40 0 33%,#f4f0dd 33% 66%,#171717 66%); }
+  .skin-country b,.skin-country small { display:block; }
+  .skin-country b { font-size:11px; }
+  .skin-country small { color:#9eaea6; font-size:9px; margin-top:2px; }
+  .skin-country i { margin-left:auto; color:#f0c77e; font-style:normal; opacity:0; }
+  .skin-country.selected i { opacity:1; }
+  .skin-gallery-title { display:flex; justify-content:space-between; align-items:center; gap:8px; margin:13px 0 7px; color:#f1d7ac; font-size:12px; }
+  .skin-gallery-title span { color:#9caea5; font-size:9px; letter-spacing:1px; }
+  .skin-card-grid { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:8px; }
+  .skin-card { position:relative; display:flex; flex-direction:column; align-items:stretch; gap:5px; min-width:0; padding:7px!important; margin:0!important; border:1px solid #52635d!important; border-radius:9px!important; background:linear-gradient(145deg,#202c2a,#111a1c)!important; text-align:left; overflow:hidden; }
+  .skin-card.selected { border:2px solid #e6bd72!important; padding:6px!important; background:linear-gradient(145deg,#3c3c2c,#1b2925)!important; box-shadow:0 0 15px #d8ae5c35,inset 0 1px #fff2; }
+  .skin-card-swatch { display:block; height:clamp(34px,5.5vw,62px); border:1px solid #ffffff35; border-radius:5px; box-shadow:inset 0 2px 8px #fff2,inset 0 -8px 12px #0005; }
+  .skin-card-number { position:absolute; top:11px; left:11px; padding:2px 4px; border-radius:3px; background:#081010a8; color:#fff; font-size:8px; }
+  .skin-card strong { min-height:26px; color:#f2eadb; font-size:clamp(8px,1vw,10px); line-height:1.3; }
+  .skin-card small { color:#93a59c; font-size:8px; letter-spacing:.4px; }
+  .skin-card-check { position:absolute; top:8px; right:8px; display:grid; place-items:center; width:18px; height:18px; border-radius:50%; background:#d5ad68; color:#17201b; font-size:11px; opacity:0; }
+  .skin-card.selected .skin-card-check { opacity:1; }
+  #skin-save { background:linear-gradient(180deg,#9b7846,#5a432c); border-color:#d4b47c; }
+  #skin-save.saved { box-shadow:0 0 12px #80b78a55; }
+  .skin-footnote { margin-bottom:0; }
+  #profile-close { background:linear-gradient(180deg,#3b4b4b,#202d30); }
+  @media (max-width:700px) {
+    #profile-panel { padding:1.5vw; }
+    #profile-card { width:97vw; max-height:96vh; padding:10px; }
+    #profile-layout { grid-template-columns:minmax(135px,.58fr) minmax(0,2fr); gap:8px; }
+    #profile-identity,#skin-section { padding:9px; }
+    .skin-card-grid { grid-template-columns:repeat(4,minmax(0,1fr)); gap:5px; }
+    .skin-card { padding:5px!important; }
+    .skin-card.selected { padding:4px!important; }
+    .skin-country { padding:6px!important; gap:5px; }
+    .country-emblem { flex-basis:30px; height:22px; }
+    .skin-country b { font-size:9px; }
+    .skin-country small { font-size:8px; }
+  }
 
   #mp-open { position:relative; z-index:3; pointer-events:auto; touch-action:manipulation; margin-top:8px; width:100%; min-height:38px; border:1px solid #c99a55; border-radius:7px; background:linear-gradient(#594027,#2c1d12); color:#fff2d7; font-weight:800; letter-spacing:1px; cursor:pointer; }
   #mp-panel { position:fixed; inset:0; z-index:120; display:none; align-items:center; justify-content:center; padding:16px; background:rgba(5,8,12,.9); backdrop-filter:blur(7px); }
@@ -849,17 +886,26 @@
 <div id="profile-panel" role="dialog" aria-modal="true" aria-labelledby="profile-title">
   <div id="profile-card">
     <h2 id="profile-title">PLAYER PROFILE</h2>
-    <label for="profile-name">Player name</label>
-    <input id="profile-name" maxlength="18" autocomplete="nickname" placeholder="Enter your player name">
-    <div id="profile-hint">Your name is saved to your Firebase player profile and used in online rooms.</div>
-    <button id="profile-save" type="button">SAVE PROFILE</button>
-    <div id="skin-section">
-      <h3>ترسانة السكنات · COMMANDER SKIN ARSENAL</h3>
-      <div id="skin-hint" class="skin-intro">اختر طلاءً موحداً للمركبات والجنود والمباني ولوحة القيادة.</div>
-      <div class="skin-row" data-faction="egypt"><strong>مصر · Egypt</strong><div class="skin-opts"></div></div>
-      <div class="skin-row" data-faction="syria"><strong>سوريا · Syria</strong><div class="skin-opts"></div></div>
-      <button id="skin-save" type="button">حفظ السكن · SAVE SKIN</button>
-      <div class="skin-intro">يُطبّق بصرياً على معدات الجيش والمباني وواجهة القيادة، دون تغيير القوة أو السرعة أو الأسعار.</div>
+    <div id="profile-layout">
+      <section id="profile-identity">
+        <div class="profile-kicker">COMMANDER IDENTIFICATION</div>
+        <label for="profile-name">Player name</label>
+        <input id="profile-name" maxlength="18" autocomplete="nickname" placeholder="Enter your player name">
+        <div id="profile-hint">Your name is saved to your Firebase player profile and used in online rooms.</div>
+        <button id="profile-save" type="button">SAVE PROFILE</button>
+      </section>
+      <section id="skin-section">
+        <div class="skin-headline"><div><div class="profile-kicker">VISUAL CUSTOMIZATION</div><h3>ترسانة السكنات · SKIN ARMORY</h3></div><div class="skin-live-tag">FIELD FINISHES</div></div>
+        <div id="skin-hint" class="skin-intro">1 — اختر البلد بشكل مستقل، ثم اختر بطاقة الطلاء المناسبة.</div>
+        <div id="skin-country-picker" aria-label="Choose country">
+          <button type="button" class="skin-country selected" data-country="egypt"><span class="country-emblem egypt-emblem">EG</span><span><b>مصر · EGYPT</b><small>اختيار البلد</small></span><i>✓</i></button>
+          <button type="button" class="skin-country" data-country="syria"><span class="country-emblem syria-emblem">SY</span><span><b>سوريا · SYRIA</b><small>اختيار البلد</small></span><i>✓</i></button>
+        </div>
+        <div class="skin-gallery-title"><b>2 — اختر السكن</b><span id="skin-country-caption">EGYPT · AVAILABLE FINISHES</span></div>
+        <div id="skin-card-grid" class="skin-card-grid"></div>
+        <button id="skin-save" type="button">حفظ الاختيارات · SAVE LOADOUT</button>
+        <div class="skin-intro skin-footnote">يشمل الطلاء جسم الوحدات والجنود وقاعدة أرضية المباني وواجهة القيادة. لا تتغير قدرات الدول أو أسعار الوحدات.</div>
+      </section>
     </div>
     <button id="profile-close" type="button">CLOSE</button>
   </div>
@@ -919,7 +965,8 @@ window.GAME_SKINS = [
   { id: 'desertcamo', ar: 'تمويه صحراوي · DIGITAL', sw: 'linear-gradient(135deg,#d7c28b 0 28%,#8d784d 28% 48%,#c1a66b 48% 68%,#66583d 68%)' },
   { id: 'woodland', ar: 'تمويه غابات · WOODLAND', sw: 'linear-gradient(135deg,#526b3e 0 28%,#263b2b 28% 48%,#9a8952 48% 68%,#344832 68%)' },
   { id: 'urban', ar: 'تمويه حضري · URBAN', sw: 'linear-gradient(135deg,#aeb4b8 0 28%,#555d65 28% 48%,#d2d2ca 48% 68%,#737b80 68%)' },
-  { id: 'blackops', ar: 'عمليات خاصة · BLACK OPS', sw: 'linear-gradient(135deg,#343b35 0 28%,#151a19 28% 48%,#59614f 48% 68%,#252b29 68%)' }
+  { id: 'blackops', ar: 'عمليات خاصة · BLACK OPS', sw: 'linear-gradient(135deg,#343b35 0 28%,#151a19 28% 48%,#59614f 48% 68%,#252b29 68%)' },
+  { id: 'rustcamo', ar: 'صدأ وتمويه · RUSTFORGE', sw: 'linear-gradient(135deg,#b16a3d 0 18%,#4d4033 18% 35%,#7c5238 35% 54%,#29332d 54% 73%,#c18a56 73%)' }
 ];
 // Persistent local player profile.
 (function(){
@@ -929,23 +976,35 @@ window.GAME_SKINS = [
   const readSkins = () => { try { return JSON.parse(localStorage.getItem(SKIN_KEY) || '{}') || {}; } catch(e) { return {}; } };
   let pendingSkins = readSkins();
   const skinIds = window.GAME_SKINS.map(k => k.id);
+  let activeSkinCountry = 'egypt';
   function renderSkins(){
-    document.querySelectorAll('#skin-section .skin-row').forEach(row => {
-      const fid = row.dataset.faction, box = row.querySelector('.skin-opts');
-      const cur = skinIds.includes(pendingSkins[fid]) ? pendingSkins[fid] : 'default';
-      box.innerHTML = '';
-      window.GAME_SKINS.forEach(k => {
-        const b = document.createElement('button'); b.type = 'button'; b.className = 'skin-btn' + (k.id === cur ? ' selected' : '');
-        const sw = document.createElement('span'); sw.className = 'skin-sw'; sw.style.background = k.sw;
-        const t = document.createElement('span'); t.textContent = k.ar;
-        b.append(sw, t); b.onclick = () => { pendingSkins[fid] = k.id; renderSkins(); }; box.appendChild(b);
-      });
+    const grid = $('skin-card-grid'); if (!grid) return;
+    grid.innerHTML = '';
+    document.querySelectorAll('.skin-country').forEach(btn => btn.classList.toggle('selected', btn.dataset.country === activeSkinCountry));
+    const current = skinIds.includes(pendingSkins[activeSkinCountry]) ? pendingSkins[activeSkinCountry] : 'default';
+    const caption = $('skin-country-caption'); if (caption) caption.textContent = (activeSkinCountry === 'egypt' ? 'EGYPT' : 'SYRIA') + ' · AVAILABLE FINISHES';
+    window.GAME_SKINS.forEach((k, index) => {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'skin-card' + (k.id === current ? ' selected' : '');
+      b.setAttribute('aria-pressed', k.id === current ? 'true' : 'false');
+      const sw = document.createElement('span'); sw.className = 'skin-card-swatch'; sw.style.background = k.sw;
+      const no = document.createElement('span'); no.className = 'skin-card-number'; no.textContent = String(index + 1).padStart(2,'0');
+      const title = document.createElement('strong'); title.textContent = k.ar;
+      const status = document.createElement('small'); status.textContent = k.id === current ? 'SELECTED LOADOUT' : 'TACTICAL FINISH';
+      const tick = document.createElement('span'); tick.className = 'skin-card-check'; tick.textContent = '✓';
+      b.append(sw,no,title,status,tick);
+      b.onclick = () => { pendingSkins[activeSkinCountry] = k.id; renderSkins(); };
+      grid.appendChild(b);
     });
   }
+  document.querySelectorAll('.skin-country').forEach(btn => btn.addEventListener('click', () => { activeSkinCountry = btn.dataset.country; renderSkins(); }));
   renderSkins();
   $('skin-save')?.addEventListener('click', () => {
-    try { localStorage.setItem(SKIN_KEY, JSON.stringify(pendingSkins)); $('skin-hint').textContent = 'تم حفظ السكن ✓ يُطبَّق في المعركة القادمة.'; }
-    catch(e) { $('skin-hint').textContent = 'تعذر حفظ السكن على هذا الجهاز.'; }
+    try {
+      localStorage.setItem(SKIN_KEY, JSON.stringify(pendingSkins));
+      const chosen = pendingSkins[activeSkinCountry] || 'default';
+      $('skin-hint').textContent = 'تم حفظ سكن مصر وسوريا ✓ سيُطبّق طلاء كل بلد عند بدء المعركة.';
+      $('skin-save').classList.add('saved');
+    } catch(e) { $('skin-hint').textContent = 'تعذر حفظ السكن على هذا الجهاز.'; }
   });
   const readName = () => { try { return (localStorage.getItem('shaheen_player_name') || 'Commander').trim().slice(0,18) || 'Commander'; } catch(e) { return 'Commander'; } };
   const writeName = value => {
@@ -958,7 +1017,7 @@ window.GAME_SKINS = [
   const initial=readName();
   if($('mp-name')) $('mp-name').value=initial;
   if($('profile-name')) $('profile-name').value=initial;
-  $('profile-open')?.addEventListener('click',()=>{ $('profile-name').value=readName(); pendingSkins=readSkins(); renderSkins(); $('profile-panel').style.display='flex'; });
+  $('profile-open')?.addEventListener('click',()=>{ $('profile-name').value=readName(); pendingSkins=readSkins(); activeSkinCountry='egypt'; renderSkins(); $('profile-panel').style.display='flex'; });
   $('profile-close')?.addEventListener('click',()=>{ $('profile-panel').style.display='none'; });
   $('profile-save')?.addEventListener('click',async()=>{
     const input=$('profile-name');
@@ -3179,6 +3238,30 @@ window.addEventListener('DOMContentLoaded', () => {
     root.position.set(x, 0, z);
 
     const built = buildBuildingModelGroup(type, team, true);
+    // Full building footprint: a separate ground apron is part of the building skin, not the global map.
+    const foundationGroup = new THREE.Group();
+    foundationGroup.rotation.y = rotY;
+    const foundationBase = new THREE.Mesh(
+      new THREE.BoxGeometry(spec.radius * 2.18, 0.20, spec.radius * 2.18),
+      mat.concreteDark
+    );
+    foundationBase.position.y = 0.025;
+    foundationBase.receiveShadow = true;
+    foundationBase.castShadow = true;
+    foundationGroup.add(foundationBase);
+    const foundationTrim = new THREE.Mesh(
+      new THREE.BoxGeometry(spec.radius * 2.24, 0.075, spec.radius * 2.24),
+      mat.darkMetal
+    );
+    foundationTrim.position.y = 0.145;
+    foundationGroup.add(foundationTrim);
+    const foundationTop = new THREE.Mesh(
+      new THREE.BoxGeometry(spec.radius * 2.12, 0.045, spec.radius * 2.12),
+      mat.concrete
+    );
+    foundationTop.position.y = 0.17;
+    foundationGroup.add(foundationTop);
+    root.add(foundationGroup);
     const meshGroup = built.meshGroup;
     meshGroup.rotation.y = rotY;
     root.add(meshGroup);
@@ -4202,7 +4285,8 @@ window.addEventListener('DOMContentLoaded', () => {
     desertcamo: ['#cbb47c','#8c774e','#e0cf9d','#66583d'],
     woodland: ['#526a40','#263b2b','#a0935e','#344832'],
     urban: ['#aeb4b8','#555d65','#d4d4ce','#737b80'],
-    blackops: ['#343b35','#171d1c','#626b55','#252c2a']
+    blackops: ['#343b35','#171d1c','#626b55','#252c2a'],
+    rustcamo: ['#a96a43','#493b31','#c18a58','#29342f']
   };
   function makeCamoTexture(skinId) {
     const colors = SKIN_CAMO[skinId]; if (!colors) return null;
@@ -4215,6 +4299,18 @@ window.addEventListener('DOMContentLoaded', () => {
       const w=9+Math.floor(rnd()*30), h=7+Math.floor(rnd()*25);
       x.fillStyle=colors[1+Math.floor(rnd()*3)];
       x.fillRect(Math.floor(rnd()*256),Math.floor(rnd()*256),w,h);
+    }
+    if (skinId === 'rustcamo') {
+      // Distinct weathered splinter camouflage: irregular oxide islands, dark seams and fine scratches.
+      for (let i=0;i<95;i++) {
+        const px=Math.floor(rnd()*256), py=Math.floor(rnd()*256), len=8+Math.floor(rnd()*38);
+        x.save(); x.translate(px,py); x.rotate((rnd()-.5)*1.35);
+        x.fillStyle = i%3===0 ? 'rgba(38,30,25,.78)' : (i%3===1 ? 'rgba(204,132,78,.72)' : 'rgba(83,59,43,.72)');
+        x.beginPath(); x.moveTo(-len/2,-3-rnd()*5); x.lineTo(len*.18,-8-rnd()*5); x.lineTo(len/2,1+rnd()*4); x.lineTo(-len*.12,7+rnd()*4); x.closePath(); x.fill(); x.restore();
+      }
+      for (let i=0;i<430;i++) { x.fillStyle = rnd()>.5 ? 'rgba(31,24,20,.20)' : 'rgba(235,174,119,.18)'; x.fillRect(rnd()*256,rnd()*256,1+rnd()*3,1+rnd()*2); }
+      x.strokeStyle='rgba(22,18,15,.48)'; x.lineWidth=2;
+      for(let y=24;y<256;y+=64){ x.beginPath(); x.moveTo(0,y); x.lineTo(256,y+9); x.stroke(); }
     }
     const shade=x.createLinearGradient(0,0,256,256);
     shade.addColorStop(0,'rgba(255,255,255,.13)'); shade.addColorStop(1,'rgba(0,0,0,.25)');
@@ -4230,6 +4326,8 @@ window.addEventListener('DOMContentLoaded', () => {
   const skinTexCache = {}, skinMatCache = {};
   const skinKeyOfMat = new Map();
   ['steel', 'silver', 'brightSilver', 'crateDarkSilver', 'supplyNode'].forEach(k => skinKeyOfMat.set(mat[k], { k, dark: false }));
+  skinKeyOfMat.set(mat.concreteDark, { k: 'buildingFoundation', dark: true, foundation: true });
+  skinKeyOfMat.set(mat.concrete, { k: 'buildingFoundationLight', dark: false, foundation: true });
   ['darkMetal', 'crateBrown'].forEach(k => skinKeyOfMat.set(mat[k], { k, dark: true }));
   // Soldiers' uniform / vest / helmet colours per skin.
   const SKIN_GEAR = {
@@ -4240,7 +4338,8 @@ window.addEventListener('DOMContentLoaded', () => {
     desertcamo: { camoUniform: 0xbca875, tacticalVest: 0x786541, tacticalHelmet: 0xc6b17f },
     woodland:   { camoUniform: 0x526b43, tacticalVest: 0x293c2c, tacticalHelmet: 0x6f794b },
     urban:      { camoUniform: 0x92999d, tacticalVest: 0x4d565e, tacticalHelmet: 0xb7bdc0 },
-    blackops:   { camoUniform: 0x303a34, tacticalVest: 0x171f1d, tacticalHelmet: 0x4c5749 }
+    blackops:   { camoUniform: 0x303a34, tacticalVest: 0x171f1d, tacticalHelmet: 0x4c5749 },
+    rustcamo:   { camoUniform: 0x9b6948, tacticalVest: 0x3b342d, tacticalHelmet: 0x76513a }
   };
   ['camoUniform', 'tacticalVest', 'tacticalHelmet'].forEach(k => skinKeyOfMat.set(mat[k], { k, gear: true }));
   function skinMaterial(skinId, info, base) {
@@ -4255,7 +4354,7 @@ window.addEventListener('DOMContentLoaded', () => {
       }
       return (skinMatCache[ck] = gm);
     }
-    const tk = skinId + (info.dark ? 'd' : 'l');
+    const tk = skinId + (info.foundation ? '|foundation' : (info.dark ? 'd' : 'l'));
     if (SKIN_CAMO[skinId]) {
       if (!skinTexCache[tk]) skinTexCache[tk] = makeCamoTexture(skinId);
     } else {
@@ -4265,7 +4364,7 @@ window.addEventListener('DOMContentLoaded', () => {
     // Keep the original relative shade of each part (dark hulls stay darker than bright plates) so the style stays "professional".
     const lum = 0.299 * base.color.r + 0.587 * base.color.g + 0.114 * base.color.b;
     const kk = Math.min(1.05, Math.max(0.4, lum / 0.66)) * 0.94;
-    const m = new THREE.MeshStandardMaterial({ color: new THREE.Color(kk, kk, kk), map: skinTexCache[tk], metalness: base.metalness, roughness: Math.max(base.roughness, SKIN_CAMO[skinId] ? 0.68 : base.roughness) });
+    const m = new THREE.MeshStandardMaterial({ color: new THREE.Color(info.foundation ? 0xb4b0a4 : kk, info.foundation ? 0xb4b0a4 : kk, info.foundation ? 0xb4b0a4 : kk), map: skinTexCache[tk], metalness: info.foundation ? 0.18 : base.metalness, roughness: Math.max(base.roughness, SKIN_CAMO[skinId] ? 0.82 : base.roughness) });
     return (skinMatCache[ck] = m);
   }
   function applySkinToRoot(root, skinId) {
@@ -4303,7 +4402,8 @@ window.addEventListener('DOMContentLoaded', () => {
     desertcamo: { bg: '#756747', border: 'rgba(218,193,137,.85)', btn: '#594b32', tex: ['#bba875', 'rgba(91,73,43,.7)', '#3d3322'] },
     woodland:   { bg: '#43543d', border: 'rgba(145,171,111,.85)', btn: '#2d3b2d', tex: ['#65784d', 'rgba(25,48,31,.75)', '#18261d'] },
     urban:      { bg: '#687178', border: 'rgba(196,207,211,.85)', btn: '#48535b', tex: ['#9ca5a9', 'rgba(54,65,73,.7)', '#30383e'] },
-    blackops:   { bg: '#3d4841', border: 'rgba(139,158,126,.85)', btn: '#252e2a', tex: ['#596354', 'rgba(17,25,22,.8)', '#111815'] }
+    blackops:   { bg: '#3d4841', border: 'rgba(139,158,126,.85)', btn: '#252e2a', tex: ['#596354', 'rgba(17,25,22,.8)', '#111815'] },
+    rustcamo:   { bg: '#684b39', border: 'rgba(204,133,83,.9)', btn: '#403128', tex: ['#a66a43', 'rgba(43,31,24,.82)', '#241d19'] }
   };
   const hudUrlCache = {};
   function applyHudSkin(id) {
