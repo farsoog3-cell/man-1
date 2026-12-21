@@ -954,6 +954,7 @@
     </section>
   </div>
 </div>
+<script src="skins/skins.js"></script>
 <script>
 // Country skins (style of the equipment colour). Textures for each skin are generated in the game script.
 window.GAME_SKINS = [
@@ -966,8 +967,11 @@ window.GAME_SKINS = [
   { id: 'woodland', ar: 'تمويه غابات · WOODLAND', sw: 'linear-gradient(135deg,#526b3e 0 28%,#263b2b 28% 48%,#9a8952 48% 68%,#344832 68%)' },
   { id: 'urban', ar: 'تمويه حضري · URBAN', sw: 'linear-gradient(135deg,#aeb4b8 0 28%,#555d65 28% 48%,#d2d2ca 48% 68%,#737b80 68%)' },
   { id: 'blackops', ar: 'عمليات خاصة · BLACK OPS', sw: 'linear-gradient(135deg,#343b35 0 28%,#151a19 28% 48%,#59614f 48% 68%,#252b29 68%)' },
-  { id: 'rustcamo', ar: 'صدأ وتمويه · RUSTFORGE', sw: 'linear-gradient(135deg,#b16a3d 0 18%,#4d4033 18% 35%,#7c5238 35% 54%,#29332d 54% 73%,#c18a56 73%)' }
+  { id: 'rustcamo', ar: 'صدأ وتمويه · RUSTFORGE', sw: 'linear-gradient(135deg,#b16a3d 0 18%,#4d4033 18% 35%,#7c5238 35% 54%,#29332d 54% 73%,#c18a56 73%)' },
+  ...(window.CUSTOM_SKINS || [])
 ];
+// External PNG files can be replaced or added in the skins folder.
+window.GAME_SKINS.forEach(k => { if (k.id !== 'default' && !k.texture) k.texture = 'skins/' + k.id + '.png'; });
 // Persistent local player profile.
 (function(){
   const $ = id => document.getElementById(id);
@@ -986,7 +990,7 @@ window.GAME_SKINS = [
     window.GAME_SKINS.forEach((k, index) => {
       const b = document.createElement('button'); b.type = 'button'; b.className = 'skin-card' + (k.id === current ? ' selected' : '');
       b.setAttribute('aria-pressed', k.id === current ? 'true' : 'false');
-      const sw = document.createElement('span'); sw.className = 'skin-card-swatch'; sw.style.background = k.sw;
+      const sw = document.createElement('span'); sw.className = 'skin-card-swatch'; sw.style.background = k.sw || 'linear-gradient(135deg,#59645b,#29332d)'; if (k.texture) { sw.style.backgroundImage = `url('${k.texture}')`; sw.style.backgroundSize = 'cover'; }
       const no = document.createElement('span'); no.className = 'skin-card-number'; no.textContent = String(index + 1).padStart(2,'0');
       const title = document.createElement('strong'); title.textContent = k.ar;
       const status = document.createElement('small'); status.textContent = k.id === current ? 'SELECTED LOADOUT' : 'TACTICAL FINISH';
@@ -4324,6 +4328,16 @@ window.addEventListener('DOMContentLoaded', () => {
     silverred:  [['#d3d6db', 'rgba(190,35,35,0.60)', '#5c1f1f', 3, 1.15],   ['#a9adb3', 'rgba(150,25,25,0.65)', '#401616', 2, 1.3]]
   };
   const skinTexCache = {}, skinMatCache = {};
+  const customSkinDefs = new Map((window.GAME_SKINS || []).filter(k => k.texture).map(k => [k.id, k]));
+  const skinTextureLoader = new THREE.TextureLoader();
+  function getExternalSkinTexture(skinId, cacheKey) {
+    const def = customSkinDefs.get(skinId); if (!def || !def.texture) return null;
+    if (!skinTexCache[cacheKey]) {
+      // Texture loads once per skin; the material updates as soon as the image is ready.
+      skinTexCache[cacheKey] = skinTextureLoader.load(def.texture, tex => { tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.anisotropy = 2; tex.needsUpdate = true; });
+    }
+    return skinTexCache[cacheKey];
+  }
   const skinKeyOfMat = new Map();
   ['steel', 'silver', 'brightSilver', 'crateDarkSilver', 'supplyNode'].forEach(k => skinKeyOfMat.set(mat[k], { k, dark: false }));
   skinKeyOfMat.set(mat.concreteDark, { k: 'buildingFoundation', dark: true, foundation: true });
@@ -4346,16 +4360,20 @@ window.addEventListener('DOMContentLoaded', () => {
     const ck = skinId + '|' + info.k;
     if (skinMatCache[ck]) return skinMatCache[ck];
     if (info.gear) {
-      const col = (SKIN_GEAR[skinId] || {})[info.k]; if (col === undefined) return base;
-      const gm = base.clone(); gm.color.setHex(col);
-      if (SKIN_CAMO[skinId] && info.k === 'camoUniform') {
+      const col = (SKIN_GEAR[skinId] || {})[info.k]; if (col === undefined && !customSkinDefs.has(skinId)) return base;
+      const gm = base.clone(); gm.color.setHex(col === undefined ? 0xffffff : col);
+      const externalGearTex = getExternalSkinTexture(skinId, skinId + '|gear-external');
+      if (externalGearTex) { gm.map = externalGearTex; gm.color.setHex(0xffffff); gm.roughness = 0.92; }
+      else if (SKIN_CAMO[skinId] && info.k === 'camoUniform') {
         const gk = skinId + '|gear'; if (!skinTexCache[gk]) skinTexCache[gk] = makeCamoTexture(skinId);
         gm.map = skinTexCache[gk]; gm.color.setHex(0xffffff); gm.roughness = 0.92;
       }
       return (skinMatCache[ck] = gm);
     }
     const tk = skinId + (info.foundation ? '|foundation' : (info.dark ? 'd' : 'l'));
-    if (SKIN_CAMO[skinId]) {
+    const externalTex = getExternalSkinTexture(skinId, tk);
+    if (externalTex) { /* loaded from skins/<id>.png or custom manifest path */ }
+    else if (SKIN_CAMO[skinId]) {
       if (!skinTexCache[tk]) skinTexCache[tk] = makeCamoTexture(skinId);
     } else {
       const cfg = SKIN_TEX[skinId]; if (!cfg) return base;
@@ -4367,7 +4385,7 @@ window.addEventListener('DOMContentLoaded', () => {
     // Foundations/pads use a single neutral tint value. Passing a hex integer as
     // THREE.Color(r,g,b) made each channel clamp to 1.0, which washed the slabs out white.
     const skinTint = info.foundation ? new THREE.Color(0xb4b0a4) : new THREE.Color(kk, kk, kk);
-    const m = new THREE.MeshStandardMaterial({ color: skinTint, map: skinTexCache[tk], metalness: info.foundation ? 0.18 : base.metalness, roughness: Math.max(base.roughness, SKIN_CAMO[skinId] ? 0.82 : base.roughness) });
+    const m = new THREE.MeshStandardMaterial({ color: skinTint, map: skinTexCache[tk], metalness: info.foundation ? 0.18 : base.metalness, roughness: Math.max(base.roughness, (SKIN_CAMO[skinId] || externalTex) ? 0.82 : base.roughness) });
     return (skinMatCache[ck] = m);
   }
   function applySkinToRoot(root, skinId) {
@@ -4377,7 +4395,7 @@ window.addEventListener('DOMContentLoaded', () => {
       if (o.userData._skinBase === undefined) o.userData._skinBase = o.material;
       const base = o.userData._skinBase, info = skinKeyOfMat.get(base);
       if (!info) return;
-      o.material = (skinId === 'default' || (!SKIN_TEX[skinId] && !SKIN_CAMO[skinId])) ? base : skinMaterial(skinId, info, base);
+      o.material = (skinId === 'default' || (!SKIN_TEX[skinId] && !SKIN_CAMO[skinId] && !customSkinDefs.has(skinId))) ? base : skinMaterial(skinId, info, base);
     });
   }
   function setTeamSkin(team, id) {
