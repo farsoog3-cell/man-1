@@ -3241,7 +3241,71 @@ window.addEventListener('DOMContentLoaded', () => {
     solveRigArmIK(rig, rig.leftArm, _vLeftHandTarget, leftPole, leftGripWeight > 0.5);
   }
 
+  /* ---- Draw-call batching: still parts that share a material become one mesh (same look) ---- */
+  const mergedCache = new Map();
+  function batchModel(built, root) {
+    const keep = new Set(), seen = new Set();
+    const hold = o => {
+      if (!o || typeof o !== 'object' || seen.has(o)) return; seen.add(o);
+      if (o.isObject3D) { keep.add(o); return; }
+      if (o.isMaterial || o.isBufferGeometry || o.isTexture) return;
+      for (const k in o) if (k !== 'hullMeshes') hold(o[k]);
+    };
+    hold(built); animatedParts.forEach(a => hold(a.mesh)); flutteringFlags.forEach(f => hold(f));
+    flutteringFlags.forEach(f => f.flagGroup && f.flagGroup.traverse(o => keep.add(o)));
+    const hull = new Set(built.hullMeshes || []), parents = [];
+    root.traverse(o => parents.push(o));
+    parents.forEach(parent => {
+      const groups = new Map();
+      parent.children.forEach(m => {
+        if (!m.isMesh || m.isInstancedMesh || m.isSkinnedMesh || keep.has(m) || m.children.length || !m.visible || m.name) return;
+        if (Array.isArray(m.material) || m.material.transparent || m.material.vertexColors || Object.keys(m.userData).length) return;
+        if (m.onBeforeRender !== THREE.Object3D.prototype.onBeforeRender) return;
+        m.updateMatrix(); if (m.matrix.determinant() <= 0) return;
+        const key = m.material.uuid + m.castShadow + m.receiveShadow + hull.has(m);
+        if (!groups.has(key)) groups.set(key, []);
+        groups.get(key).push(m);
+      });
+      groups.forEach(list => {
+        if (list.length < 2) return;
+        const sig = list.map(m => { const p = m.geometry.attributes.position; return m.geometry.type + (m.geometry.parameters ? JSON.stringify(m.geometry.parameters) : m.geometry.uuid) + p.count + ',' + p.getX(0).toFixed(3) + p.getY(0).toFixed(3) + p.getZ(0).toFixed(3) + m.matrix.elements.map(v => v.toFixed(3)); }).join('|');
+        let geom = mergedCache.get(sig);
+        if (!geom) {
+          const data = { position: [], normal: [], uv: [] };
+          list.forEach(m => {
+            const g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone();
+            g.applyMatrix4(m.matrix);
+            const n = g.attributes.position.count;
+            for (const name in data) {
+              const a = g.attributes[name], size = name === 'uv' ? 2 : 3;
+              for (let i = 0; i < n; i++) { data[name].push(a ? a.getX(i) : 0, a ? a.getY(i) : 0); if (size === 3) data[name].push(a ? a.getZ(i) : 0); }
+            }
+            g.dispose();
+          });
+          geom = new THREE.BufferGeometry();
+          for (const name in data) geom.setAttribute(name, new THREE.Float32BufferAttribute(data[name], name === 'uv' ? 2 : 3));
+          geom.computeBoundingSphere();
+          mergedCache.set(sig, geom);
+        }
+        const one = new THREE.Mesh(geom, list[0].material);
+        one.castShadow = list[0].castShadow; one.receiveShadow = list[0].receiveShadow;
+        if (hull.has(list[0])) { list.forEach(m => hull.delete(m)); hull.add(one); }
+        parent.remove(...list); parent.add(one);
+      });
+    });
+    if (built.hullMeshes) { built.hullMeshes.length = 0; hull.forEach(m => built.hullMeshes.push(m)); }
+    return built;
+  }
   function buildBuildingModelGroup(type, team, registerAnimations = false) {
+    const built = buildBuildingModelRaw(type, team, registerAnimations);
+    return batchModel(built, built.meshGroup);
+  }
+  function buildUnitModelGroup(type, team, registerAnimations = false) {
+    const built = buildUnitModelRaw(type, team, registerAnimations);
+    return batchModel(built, built.bodyGroup);
+  }
+
+  function buildBuildingModelRaw(type, team, registerAnimations = false) {
     const meshGroup = new THREE.Group();
     const tTrim = mat.neutralTeamTrim;
     const tGlow = mat.neutralTeamGlow;
@@ -3402,9 +3466,6 @@ window.addEventListener('DOMContentLoaded', () => {
         list.forEach(([x, z], n) => lamps.setMatrixAt(n, mx.makeTranslation(x, 0.65, z)));
         lamps.frustumCulled = false; meshGroup.add(lamps);
       });
-      const beam = new THREE.Mesh(new THREE.ConeGeometry(2.2, 14, 16, 1, true), new THREE.MeshBasicMaterial({ color: 0xfff1c4, transparent: true, opacity: 0.14, depthWrite: false, side: THREE.DoubleSide }));
-      beam.geometry.translate(0, -7, 0); beam.position.set(0, 7, -10); beam.rotation.order = 'YXZ'; beam.rotation.x = -1.2; meshGroup.add(beam);
-      beam.onBeforeRender = () => { const t = performance.now(); beam.rotation.y = t * 0.0012; lampB.color.setHex((t % 900) < 450 ? 0x3dff8a : 0x0b4023); };
 
     } else if (type === 'cannon') {
       const base = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 3.3, 1.5, 14), mat.steel); base.position.y = 0.75;
@@ -3493,9 +3554,7 @@ window.addEventListener('DOMContentLoaded', () => {
 
     } else if (type === 'wire') {
       // Tall border fence: steel posts, visible mesh panels and three barbed-wire strands.
-      const baseBar = new THREE.Mesh(new THREE.BoxGeometry(6.8, 0.22, 1.35), mat.darkMetal); baseBar.position.y = 0.11;
-      meshGroup.add(baseBar);
-      const postMat = mat.steel, meshMat = mat.brightSilver;
+            const postMat = mat.steel, meshMat = mat.brightSilver;
       for (let x = -3.25; x <= 3.26; x += 1.08) {
         const post = new THREE.Mesh(new THREE.BoxGeometry(0.16, 3.35, 0.16), postMat);
         post.position.set(x, 1.78, 0); meshGroup.add(post);
@@ -3676,8 +3735,9 @@ window.addEventListener('DOMContentLoaded', () => {
     // Full building footprint: a separate ground apron is part of the building skin, not the global map.
     const foundationGroup = new THREE.Group();
     foundationGroup.rotation.y = rotY;
+    const fit = new THREE.Box3().setFromObject(built.meshGroup), fw = fit.max.x - fit.min.x + 0.8, fd = fit.max.z - fit.min.z + 0.8;
     const foundationBase = new THREE.Mesh(
-      new THREE.BoxGeometry(spec.radius * 2.18, 0.20, spec.radius * 2.18),
+      new THREE.BoxGeometry(fw, 0.20, fd),
       mat.concreteDark
     );
     foundationBase.position.y = 0.025;
@@ -3685,17 +3745,19 @@ window.addEventListener('DOMContentLoaded', () => {
     foundationBase.castShadow = true;
     foundationGroup.add(foundationBase);
     const foundationTrim = new THREE.Mesh(
-      new THREE.BoxGeometry(spec.radius * 2.24, 0.075, spec.radius * 2.24),
+      new THREE.BoxGeometry(fw + 0.2, 0.075, fd + 0.2),
       mat.darkMetal
     );
     foundationTrim.position.y = 0.145;
     foundationGroup.add(foundationTrim);
     const foundationTop = new THREE.Mesh(
-      new THREE.BoxGeometry(spec.radius * 2.12, 0.045, spec.radius * 2.12),
+      new THREE.BoxGeometry(fw - 0.2, 0.045, fd - 0.2),
       mat.concrete
     );
     foundationTop.position.y = 0.17;
     foundationGroup.add(foundationTop);
+    foundationGroup.children.forEach(m => { m.position.x = (fit.min.x + fit.max.x) / 2; m.position.z = (fit.min.z + fit.max.z) / 2; });
+    if (type === 'wire' || type === 'aa') foundationGroup.clear();
     root.add(foundationGroup);
     const meshGroup = built.meshGroup;
     meshGroup.rotation.y = rotY;
@@ -3790,7 +3852,7 @@ window.addEventListener('DOMContentLoaded', () => {
     return bObj;
   }
 
-  function buildUnitModelGroup(type, team, registerAnimations = false) {
+  function buildUnitModelRaw(type, team, registerAnimations = false) {
     const bodyGroup = new THREE.Group();
     const tTrim = mat.neutralTeamTrim;
     const hullMeshes = [];
@@ -7125,12 +7187,12 @@ window.addEventListener('DOMContentLoaded', () => {
   let dynResScale = 1, dynAcc = 0, dynFrames = 0, dynGood = 0, dynCooldown = 0;
   function applyDynRes() {
     const tier = (typeof VFX !== 'undefined' && VFX && VFX.tier !== undefined) ? VFX.tier : 1;
-    const base = Math.min(window.devicePixelRatio || 1, tier >= 1 ? 1.5 : 1);
+    const base = Math.min(window.devicePixelRatio || 1, tier >= 1 ? 1.25 : 1);
     const pr = Math.max(0.6, base * dynResScale);
     if (Math.abs(renderer.getPixelRatio() - pr) > 0.01) renderer.setPixelRatio(pr);
   }
   function adaptiveResolution(rawDt) {
-    if (!state.gameStarted) return;
+    return;
     dynAcc += rawDt; dynFrames++; dynCooldown -= rawDt;
     if (dynAcc < 1.0) return;
     const fps = dynFrames / dynAcc; dynAcc = 0; dynFrames = 0;
@@ -8549,35 +8611,50 @@ window.addEventListener('DOMContentLoaded', () => {
 
   const mmCanvas = document.getElementById('minimap');
   const mmCtx = mmCanvas.getContext('2d');
+  const TN = 48, owner = new Uint8Array(TN * TN), explored = new Uint8Array(TN * TN);
+  const terrCanvas = document.createElement('canvas'), fogCanvas = document.createElement('canvas');
+  terrCanvas.width = terrCanvas.height = fogCanvas.width = fogCanvas.height = TN;
+  const fogTex = new THREE.CanvasTexture(fogCanvas);
+  const shroud = new THREE.Mesh(new THREE.PlaneGeometry(MAP_SIZE, MAP_SIZE), new THREE.MeshBasicMaterial({ map: fogTex, transparent: true, depthWrite: false, fog: false }));
+  shroud.rotation.x = -Math.PI / 2; shroud.position.y = 0.6; shroud.visible = false; scene.add(shroud);
+  const cellOf = v => Math.floor((v + HALF_MAP) / MAP_SIZE * TN);
+  function around(o, radius, fn) {
+    const r = Math.ceil(radius / MAP_SIZE * TN), cx = cellOf(o.x), cz = cellOf(o.z);
+    for (let z = Math.max(0, cz - r); z <= Math.min(TN - 1, cz + r); z++)
+      for (let x = Math.max(0, cx - r); x <= Math.min(TN - 1, cx + r); x++)
+        if ((x - cx) * (x - cx) + (z - cz) * (z - cz) <= r * r) fn(z * TN + x);
+  }
+  function updateTerritory() {
+    if (!state.gameStarted) { owner.fill(0); explored.fill(0); shroud.visible = false; return; }
+    const me = localTeam(), claim = new Uint8Array(TN * TN);
+    for (const [list, hold, see] of [[buildings, 24, 42], [units, 11, 30]]) for (const o of list) {
+      if (!o.alive || o.type === 'wire') continue;
+      if (!o.isAir) around(o, hold, i => { claim[i] |= o.team === 'player' ? 1 : 2; });
+      if (o.team === me) around(o, see, i => { explored[i] = 1; });
+    }
+    for (let i = 0; i < claim.length; i++) if (claim[i] === 1 || claim[i] === 2) owner[i] = claim[i];   // contested land keeps its owner
+    const tc = terrCanvas.getContext('2d'), fc = fogCanvas.getContext('2d');
+    fc.clearRect(0, 0, TN, TN); fc.fillStyle = '#050403';
+    for (let i = 0; i < owner.length; i++) {
+      const x = i % TN, z = (i / TN) | 0, o = owner[i];
+      const edge = o && ((x < TN - 1 && owner[i + 1] !== o) || (x > 0 && owner[i - 1] !== o) || (z < TN - 1 && owner[i + TN] !== o) || (z > 0 && owner[i - TN] !== o));
+      tc.fillStyle = edge ? '#fff3c4' : (o === 1 ? '#3f9b4f' : o === 2 ? '#b8433a' : '#6b4f32');
+      tc.fillRect(x, z, 1, 1);
+      if (!explored[i]) fc.fillRect(x, z, 1, 1);
+    }
+    fogTex.needsUpdate = true; shroud.visible = true;
+    const hide = o => { const root = o.root || o.mesh; if (!root) return;
+      const unseen = o.team !== me && !explored[cellOf(o.z) * TN + cellOf(o.x)];
+      if (unseen) { root.visible = false; o.shrouded = true; } else if (o.shrouded) { root.visible = true; o.shrouded = false; } };
+    units.forEach(hide); buildings.forEach(hide); supplyNodes.forEach(hide);
+  }
+  setInterval(updateTerritory, 400);
   function drawMinimap() {
     const W = mmCanvas.width, H = mmCanvas.height;
-    mmCtx.fillStyle = '#24170e'; mmCtx.fillRect(0, 0, W, H);
-    const toM = v => ((v + HALF_MAP) / MAP_SIZE) * W;
-    const toMY = v => ((v + HALF_MAP) / MAP_SIZE) * H;
-
-    mmCtx.fillStyle = '#facc15';
-    for (const s of supplyNodes) mmCtx.fillRect(toM(s.x) - 2, toMY(s.z) - 2, 4, 4);
-
-    for (const gz of guardZones) {
-      mmCtx.strokeStyle = 'rgba(74, 222, 128, 0.85)';
-      mmCtx.lineWidth = 1.2;
-      mmCtx.beginPath();
-      mmCtx.arc(toM(gz.x), toMY(gz.z), (gz.radius / MAP_SIZE) * W, 0, Math.PI * 2);
-      mmCtx.stroke();
-    }
-
-    for (const b of buildings) {
-      if (!b.alive) continue;
-      mmCtx.fillStyle = b.team === 'player' ? '#4ade80' : '#f87171';
-      mmCtx.fillRect(toM(b.x) - 3, toMY(b.z) - 3, 6, 6);
-    }
-    for (const u of units) {
-      if (!u.alive) continue;
-      mmCtx.fillStyle = u.team === 'player' ? '#bef264' : '#fca5a5';
-      mmCtx.fillRect(toM(u.x) - 1.5, toMY(u.z) - 1.5, 3, 3);
-    }
+    mmCtx.imageSmoothingEnabled = false;
+    mmCtx.drawImage(terrCanvas, 0, 0, W, H);
     mmCtx.strokeStyle = '#fbbf24'; mmCtx.lineWidth = 1.3;
-    mmCtx.strokeRect(toM(camTarget.x) - 14, toMY(camTarget.z) - 11, 28, 22);
+    mmCtx.strokeRect((camTarget.x + HALF_MAP) / MAP_SIZE * W - 14, (camTarget.z + HALF_MAP) / MAP_SIZE * H - 11, 28, 22);
   }
 
   mmCanvas.addEventListener('pointerdown', e => {
@@ -8617,7 +8694,7 @@ window.addEventListener('DOMContentLoaded', () => {
     try { const s = localStorage.getItem(KEY); if (s === '0' || s === '1' || s === '2' || s === 'auto') mode = s; } catch (e) {}
     const weakDevice = (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) ||
       /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent || '') || (navigator.hardwareConcurrency || 8) <= 4;
-    let tier = mode === 'auto' ? (weakDevice ? 1 : 2) : parseInt(mode, 10);
+    let tier = 1;   // one fixed quality
 
     function rng(seed) {
       let a = seed >>> 0;
@@ -8906,7 +8983,7 @@ window.addEventListener('DOMContentLoaded', () => {
         out.push({ x: px, z: pz });
       }
     }
-    safe('rocks', () => {
+    if (false) safe('rocks', () => {
       const R = rng(4242), N = 900;
       scatter(N, 60, 14, R, rockData);
       const rm = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95, metalness: 0.0, flatShading: true, envMapIntensity: 0.5 });
@@ -9039,7 +9116,7 @@ window.addEventListener('DOMContentLoaded', () => {
       btn.style.backgroundImage = fsBtn.style.backgroundImage;
       btn.style.backgroundSize = fsBtn.style.backgroundSize;
       btn.style.backgroundRepeat = fsBtn.style.backgroundRepeat;
-      fsBtn.parentNode.insertBefore(btn, fsBtn.nextSibling);
+      /* graphics button removed */
     }
     const TIER_NAME = ['L', 'M', 'H'];
     function updateLabel() { btn.textContent = '🎨 ' + (mode === 'auto' ? 'A·' : '') + TIER_NAME[tier]; }
@@ -9063,7 +9140,7 @@ window.addEventListener('DOMContentLoaded', () => {
       if (rocks) rocks.visible = tier >= 1;
       if (grass) grass.visible = tier >= 2;
       vignette.style.display = tier >= 1 ? 'block' : 'none';
-      const pr = Math.max(0.6, Math.min(window.devicePixelRatio || 1, tier >= 1 ? 1.5 : 1) * dynResScale);
+      const pr = Math.max(0.6, Math.min(window.devicePixelRatio || 1, tier >= 1 ? 1.25 : 1) * dynResScale);
       if (renderer.getPixelRatio() !== pr) renderer.setPixelRatio(pr);
       api.tier = tier;
       updateLabel();
@@ -9073,7 +9150,7 @@ window.addEventListener('DOMContentLoaded', () => {
     /* ---------- auto quality governor: only ever steps DOWN, so smoothness always wins ---------- */
     let warm = 0, acc = 0, frames = 0, lowWindows = 0, bestFps = 0;
     function governor(frameDt) {
-      if (mode !== 'auto' || !state.gameStarted) return;
+      return;
       warm += frameDt;
       if (warm < 4) return;
       acc += frameDt; frames++;
