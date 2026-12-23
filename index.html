@@ -1337,9 +1337,15 @@ window.addEventListener('DOMContentLoaded', () => {
   window.armySoundsOn = false;
   let armyCtx = null, armyOut = null, armyAir = null;
   const armyBuffers = {}, armyLead = {};
-  const listenerPos = { x: 0, y: 14, z: 0 };
+  const listenerPos = { x: 0, y: 14, z: 0 }, listenerFwd = { x: 0, z: -1 };
   const GUN_KEYS = { rifle: 1, heliGun: 1, apcFire: 1, aa: 1 };   // stop as soon as the shooter stops firing
-  const MAX_VOICES = 32;
+  const MAX_VOICES = 16;
+  // How many copies of each sound may play together, and the shortest gap between two starts.
+  // Past this a battle only turns into noise and the device starts to stutter.
+  const KEY_CAP = { rifle: 4, heliGun: 2, apcFire: 2, aa: 2, rocket: 3, tank: 3, mortar: 2, drone: 2, smallBoom: 2, largeBoom: 3,
+                    impactGround: 2, impactUnit: 2, impactBuilding: 2, burning: 2, ui: 2 };
+  const KEY_GAP = { rifle: 65, heliGun: 80, apcFire: 80, aa: 70, rocket: 60, tank: 60, smallBoom: 70, largeBoom: 70, impactGround: 110, impactUnit: 110, impactBuilding: 100 };
+  const lastStart = {};
   const voices = new Map();      // voice key -> playing sound
   let oneShotSeq = 0;
 
@@ -1357,15 +1363,17 @@ window.addEventListener('DOMContentLoaded', () => {
     if (armyCtx) return;
     try {
       const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
-      armyCtx = new AC({ latencyHint: 'interactive' });
-      armyOut = armyCtx.createDynamicsCompressor();   // keeps big battles from distorting
-      armyOut.connect(armyCtx.destination);
-      // short open-air echo, so shots and blasts carry through the wind
-      const n = Math.floor(armyCtx.sampleRate * 1.1), ir = armyCtx.createBuffer(2, n, armyCtx.sampleRate);
+      armyCtx = new AC({ latencyHint: 0.05 })   // a slightly larger buffer avoids crackling;
+      const comp = armyCtx.createDynamicsCompressor();   // keeps big battles from distorting
+      comp.threshold.value = -12; comp.knee.value = 10; comp.ratio.value = 6; comp.attack.value = 0.004; comp.release.value = 0.18;
+      comp.connect(armyCtx.destination);
+      armyOut = armyCtx.createGain(); armyOut.gain.value = 0.8; armyOut.connect(comp);
+      // one short echo shared by all sounds together (its cost does not grow with the number of shots)
+      const n = Math.floor(armyCtx.sampleRate * 0.6), ir = armyCtx.createBuffer(2, n, armyCtx.sampleRate);
       for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); let y = 0; for (let i = 0; i < n; i++) { y += 0.25 * ((Math.random() * 2 - 1) - y); d[i] = y * Math.pow(1 - i / n, 3); } }
       armyAir = armyCtx.createConvolver(); armyAir.buffer = ir;
-      const wet = armyCtx.createGain(); wet.gain.value = 0.28;
-      armyAir.connect(wet); wet.connect(armyOut);
+      const wet = armyCtx.createGain(); wet.gain.value = 0.2;
+      armyOut.connect(armyAir); armyAir.connect(wet); wet.connect(comp);
       Object.entries(armySoundFiles).forEach(([k, f]) => {
         fetch('assets/audio/' + f).then(r => r.ok ? r.arrayBuffer() : null)
           .then(ab => ab ? new Promise((res, rej) => armyCtx.decodeAudioData(ab, res, rej)) : null)
@@ -1382,16 +1390,15 @@ window.addEventListener('DOMContentLoaded', () => {
 
   window.armyListenerUpdate = function (px, py, pz, fx, fz) {
     listenerPos.x = px; listenerPos.y = py; listenerPos.z = pz;
-    if (!armyCtx) return;
-    const L = armyCtx.listener;
-    try {
-      if (L.positionX) {
-        L.positionX.value = px; L.positionY.value = py; L.positionZ.value = pz;
-        L.forwardX.value = fx; L.forwardY.value = 0; L.forwardZ.value = fz; L.upX.value = 0; L.upY.value = 1; L.upZ.value = 0;
-      } else { L.setPosition(px, py, pz); L.setOrientation(fx, 0, fz, 0, 1, 0); }
-    } catch (e) {}
+    const len = Math.hypot(fx, fz) || 1; listenerFwd.x = fx / len; listenerFwd.z = fz / len;
   };
   const distanceTo = pos => Math.hypot(pos.x - listenerPos.x, (pos.y || 0) - listenerPos.y, pos.z - listenerPos.z);
+  const distanceGain = d => 20 / (20 + 1.3 * Math.max(0, d - 20));
+  // left / right placement of a sound as seen by the camera
+  const panOf = pos => {
+    const dx = pos.x - listenerPos.x, dz = pos.z - listenerPos.z;
+    return Math.max(-0.85, Math.min(0.85, (dz * listenerFwd.x - dx * listenerFwd.z) / (Math.hypot(dx, dz) + 12)));
+  };
 
   // Every shooter keeps its own fixed "voice": slightly different pitch, tone and loudness.
   const unitIds = new WeakMap(); let unitSeq = 0;
@@ -1423,12 +1430,15 @@ window.addEventListener('DOMContentLoaded', () => {
     }
     if (pos) {
       const d = distanceTo(pos);
-      const air = armyCtx.createBiquadFilter(); air.type = 'lowpass';   // far sounds are muffled, near sounds are sharp
-      air.frequency.value = Math.max(800, Math.min(18000, 18000 * Math.exp(-(d - 25) / 55)));
-      const p = armyCtx.createPanner();
-      p.panningModel = 'HRTF'; p.distanceModel = 'inverse'; p.refDistance = 20; p.rolloffFactor = 1.3; p.maxDistance = 1000;
-      if (p.positionX) { p.positionX.value = pos.x; p.positionY.value = pos.y || 0; p.positionZ.value = pos.z; } else p.setPosition(pos.x, pos.y || 0, pos.z);
-      node.connect(air); air.connect(g); g.connect(p); p.connect(armyOut); if (armyAir) p.connect(armyAir);
+      if (d > 45) {   // far sounds are muffled, near sounds stay sharp
+        const air = armyCtx.createBiquadFilter(); air.type = 'lowpass';
+        air.frequency.value = Math.max(800, Math.min(18000, 18000 * Math.exp(-(d - 25) / 55)));
+        node.connect(air); node = air;
+      }
+      g.gain.value *= distanceGain(d);
+      node.connect(g);
+      if (armyCtx.createStereoPanner) { const p = armyCtx.createStereoPanner(); p.pan.value = panOf(pos); g.connect(p); p.connect(armyOut); }
+      else g.connect(armyOut);
     } else { node.connect(g); g.connect(armyOut); }
     src.onended = onEnd;
     src.start(0, armyLead[key] || 0);
@@ -1444,7 +1454,7 @@ window.addEventListener('DOMContentLoaded', () => {
     const base = armySoundPool[key]; if (!base) return null;
     const a = base.cloneNode();
     let v = volume * (voice ? voice.gain : 1);
-    if (pos) v *= 20 / (20 + 1.3 * Math.max(0, distanceTo(pos) - 20));
+    if (pos) v *= distanceGain(distanceTo(pos));
     a.volume = Math.max(0, Math.min(1, v));
     if (voice) { a.preservesPitch = false; a.webkitPreservesPitch = false; a.playbackRate = voice.rate; }
     a.onended = onEnd;
@@ -1458,9 +1468,31 @@ window.addEventListener('DOMContentLoaded', () => {
     const voice = voiceOf(shooter);
     const vk = voice ? 'u' + voice.id : 's' + (++oneShotSeq);
     try {
-      stopVoice(vk, 0.03);   // a new shot from the same shooter replaces the old tail
-      if (voices.size >= MAX_VOICES) stopVoice(voices.keys().next().value, 0.03);
-      const entry = { key, shooter, started: performance.now() };
+      const now = performance.now();
+      const loud = volume * (pos ? distanceGain(distanceTo(pos)) : 1);
+      if (now - (lastStart[key] || 0) < (KEY_GAP[key] || 30)) return;
+      if (!voices.has(vk)) {
+        let same = 0, oldK = null, oldT = Infinity, quietK = null, quiet = Infinity, anyK = null, anyL = Infinity;
+        voices.forEach((v, k) => {
+          if (v.loud < anyL) { anyL = v.loud; anyK = k; }
+          if (v.key !== key) return;
+          same++;
+          if (v.started < oldT) { oldT = v.started; oldK = k; }
+          if (v.loud < quiet) { quiet = v.loud; quietK = k; }
+        });
+        if (same >= (KEY_CAP[key] || 3)) {
+          // do not chop sounds that have only just begun, unless the new one is clearly nearer
+          if (now - oldT > 280) stopVoice(oldK, 0.09);
+          else if (loud > quiet * 1.6) stopVoice(quietK, 0.09);
+          else return;
+        } else if (voices.size >= MAX_VOICES) {
+          if (loud <= anyL) return;
+          stopVoice(anyK, 0.09);
+        }
+      }
+      lastStart[key] = now;
+      stopVoice(vk, 0.04);   // a new shot from the same shooter replaces the old tail
+      const entry = { key, shooter, loud, started: now };
       const onEnd = () => { if (voices.get(vk) === entry) voices.delete(vk); };
       const h = playBuffered(key, volume, pos, voice, onEnd) || playElement(key, volume, pos, voice, onEnd);
       if (!h) return;
@@ -2101,7 +2133,9 @@ window.addEventListener('DOMContentLoaded', () => {
   const geo = {
     ring: new THREE.RingGeometry(2.4, 2.9, 28),
     proj: new THREE.SphereGeometry(0.32, 10, 10),
-    bulletTracer: new THREE.CylinderGeometry(0.055, 0.055, 1.85, 8),
+    bulletRound: new THREE.LatheGeometry([[0, -0.36], [0.085, -0.36], [0.1, -0.31], [0.1, 0.1], [0.088, 0.22], [0.062, 0.34], [0.03, 0.43], [0, 0.47]].map(q => new THREE.Vector2(q[0], q[1])), 10),
+    artyShell: new THREE.LatheGeometry([[0, -0.55], [0.17, -0.55], [0.2, -0.45], [0.2, 0.15], [0.16, 0.38], [0.09, 0.6], [0, 0.72]].map(q => new THREE.Vector2(q[0], q[1])), 12),
+    tracerTail: new THREE.PlaneGeometry(0.3, 2.3),
     rocketMesh: new THREE.ConeGeometry(0.24, 1.75, 10),
     coalitionWarhead: new THREE.ConeGeometry(0.38, 2.5, 12),
     longAAMissile: new THREE.CylinderGeometry(0.12, 0.14, 2.55, 10),
@@ -2114,7 +2148,57 @@ window.addEventListener('DOMContentLoaded', () => {
     tailBlade: new THREE.BoxGeometry(0.05, 1.12, 0.19)
   };
   geo.ring.rotateX(-Math.PI / 2);
-  geo.bulletTracer.rotateX(Math.PI / 2);
+  geo.bulletRound.rotateX(Math.PI / 2);
+  geo.artyShell.rotateX(Math.PI / 2);
+  geo.tracerTail.rotateX(Math.PI / 2);      // lies along the flight direction, bright end forward
+  geo.tracerTail.translate(0, 0, -1.4);
+
+  mat.bulletProj = new THREE.MeshPhongMaterial({ color: 0xc98f2c, emissive: 0x4a2f08, specular: 0xaa8a45, shininess: 90 });
+  mat.shellSteel = new THREE.MeshPhongMaterial({ color: 0x8d949c, emissive: 0x2a2620, specular: 0xffffff, shininess: 100 });
+  {
+    const c = document.createElement('canvas'); c.width = 32; c.height = 256;
+    const x = c.getContext('2d');
+    const draw = (w, stops) => {
+      const g = x.createLinearGradient(0, 0, 0, 256); stops.forEach(q => g.addColorStop(q[0], q[1]));
+      x.fillStyle = g; x.beginPath(); x.moveTo(16 - w, 8); x.quadraticCurveTo(16, -6, 16 + w, 8); x.lineTo(16, 256); x.closePath(); x.fill();
+    };
+    draw(14, [[0, 'rgba(255,150,30,0.85)'], [0.5, 'rgba(255,110,10,0.4)'], [1, 'rgba(255,90,0,0)']]);
+    draw(6, [[0, 'rgba(255,255,225,1)'], [0.45, 'rgba(255,225,90,0.85)'], [1, 'rgba(255,180,40,0)']]);
+    const t = new THREE.CanvasTexture(c);   // canvas top = front of the tracer
+    mat.tracerTail = new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, side: THREE.DoubleSide });
+  }
+
+  // Guided missile: glossy silver body, black nose and bands, swept black fins and small front blades.
+  const missileParts = (() => {
+    const lathe = pts => { const g = new THREE.LatheGeometry(pts.map(q => new THREE.Vector2(q[0], q[1])), 14); g.rotateX(Math.PI / 2); return g; };
+    const blade = pts => {
+      const sh = new THREE.Shape(); sh.moveTo(pts[0][0], pts[0][1]); pts.slice(1).forEach(q => sh.lineTo(q[0], q[1]));
+      const g = new THREE.ExtrudeGeometry(sh, { depth: 0.035, bevelEnabled: false });
+      g.translate(0, 0, -0.0175); g.rotateY(-Math.PI / 2);   // shape x -> along the missile, shape y -> outward
+      return g;
+    };
+    return {
+      body: lathe([[0, -0.95], [0.15, -0.95], [0.15, 0.62]]),
+      nose: lathe([[0.152, 0.62], [0.14, 0.82], [0.11, 1.02], [0.06, 1.2], [0, 1.32]]),
+      band: lathe([[0.158, -0.06], [0.158, 0.06]]),
+      nozzle: lathe([[0.085, -1.1], [0.125, -0.94]]),
+      tailFin: blade([[-0.92, 0.13], [-0.98, 0.47], [-0.74, 0.47], [-0.42, 0.13]]),
+      canard: blade([[0.3, 0.13], [0.27, 0.31], [0.36, 0.31], [0.6, 0.13]]),
+      flame: (() => { const g = new THREE.ConeGeometry(0.09, 0.55, 10); g.rotateX(-Math.PI / 2); g.translate(0, 0, -1.36); return g; })(),
+      silver: new THREE.MeshPhongMaterial({ color: 0xc7ced6, emissive: 0x2b2f35, specular: 0xffffff, shininess: 80 }),
+      black: new THREE.MeshPhongMaterial({ color: 0x14161a, specular: 0xaab4c0, shininess: 100, side: THREE.DoubleSide }),
+      fire: new THREE.MeshBasicMaterial({ color: 0xffb547, transparent: true, opacity: 0.9 })
+    };
+  })();
+  function makeMissileModel(scale, lit = true) {
+    const P = missileParts, g = new THREE.Group(), inner = new THREE.Group();
+    const add = (geom, m, rz, z) => { const o = new THREE.Mesh(geom, m); o.rotation.z = rz || 0; o.position.z = z || 0; inner.add(o); };
+    add(P.body, P.silver); add(P.nose, P.black); add(P.nozzle, P.black); if (lit) add(P.flame, P.fire);
+    add(P.band, P.black, 0, 0.45); add(P.band, P.black, 0, -0.4);
+    for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2 + Math.PI / 4; add(P.tailFin, P.black, a); add(P.canard, P.silver, a); }
+    inner.scale.setScalar(scale); g.add(inner);
+    return g;
+  }
   geo.rocketMesh.rotateX(Math.PI / 2);
   geo.coalitionWarhead.rotateX(Math.PI / 2);
   geo.longAAMissile.rotateX(Math.PI / 2);
@@ -3237,24 +3321,35 @@ window.addEventListener('DOMContentLoaded', () => {
       meshGroup.add(pad, mainH, roof, bayFrame, bayRecess, shutterDoor);
 
     } else if (type === 'airfield') {
-      const tarmac = new THREE.Mesh(new THREE.BoxGeometry(38, 0.4, 24), mat.runwayAsphalt); tarmac.position.y = 0.2;
+      const tarmac = new THREE.Mesh(new THREE.BoxGeometry(38, 0.4, 24), mat.concrete); tarmac.position.y = 0.2;
       const leftLane = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.46, 20.4), mat.runwayLane); leftLane.position.set(-15.2, 0.24, 0);
       const rightLane = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.46, 20.4), mat.runwayLane); rightLane.position.set(15.2, 0.24, 0);
       const topConnector = new THREE.Mesh(new THREE.BoxGeometry(34.8, 0.46, 4.2), mat.runwayLane); topConnector.position.set(0, 0.24, -8.2);
       const bottomConnector = new THREE.Mesh(new THREE.BoxGeometry(34.8, 0.46, 4.2), mat.runwayLane); bottomConnector.position.set(0, 0.24, 8.2);
 
       [-9.2, 0.0, 9.2].forEach((mx) => {
-        const migRoom = new THREE.Mesh(new THREE.BoxGeometry(7.0, 3.4, 5.2), mat.brightSilver); migRoom.position.set(mx, 2.0, -3.6);
+        // arched aircraft shelter with a dark open mouth facing the apron
+        const shell = new THREE.Mesh(new THREE.CylinderGeometry(3.6, 3.6, 5.2, 20, 1, false, Math.PI / 2, Math.PI), mat.brightSilver);
+        shell.rotation.x = Math.PI / 2; shell.scale.z = 0.9; shell.position.set(mx, 0.4, -3.6);
+        const mouth = new THREE.Mesh(new THREE.CircleGeometry(2.9, 20, 0, Math.PI), mat.trackBlack);
+        mouth.scale.y = 0.88; mouth.position.set(mx, 0.4, -0.96);
+        const rim = new THREE.Mesh(new THREE.TorusGeometry(3.25, 0.17, 6, 20, Math.PI), mat.darkMetal);
+        rim.scale.y = 0.9; rim.position.set(mx, 0.4, -0.97);
+        meshGroup.add(shell, mouth, rim);
+        for (const rz of [-5.2, -3.6, -2.0]) {
+          const rib = new THREE.Mesh(new THREE.TorusGeometry(3.6, 0.09, 6, 20, Math.PI), mat.darkMetal);
+          rib.scale.y = 0.9; rib.position.set(mx, 0.4, rz); meshGroup.add(rib);
+        }
         const baySpot = new THREE.Mesh(new THREE.RingGeometry(1.45, 1.9, 20), tTrim);
         baySpot.rotation.x = -Math.PI / 2; baySpot.position.set(mx, 0.48, -1.2);
         const bayLine = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.05, 3.6), mat.yellow);
         bayLine.position.set(mx, 0.47, -1.2);
-        meshGroup.add(migRoom, baySpot, bayLine);
+        meshGroup.add(baySpot, bayLine);
         bays.push({ x: mx, z: -1.2, occupiedBy: null });
       });
 
       [-9.2, 0.0, 9.2].forEach((hx) => {
-        const heliPadBase = new THREE.Mesh(new THREE.BoxGeometry(7.0, 0.55, 6.0), mat.runwayPad); heliPadBase.position.set(hx, 0.28, 3.2);
+        const heliPadBase = new THREE.Mesh(new THREE.BoxGeometry(7.0, 0.55, 6.0), mat.concreteDark); heliPadBase.position.set(hx, 0.28, 3.2);
         const hCircle = new THREE.Mesh(new THREE.RingGeometry(1.5, 1.95, 24), tTrim);
         hCircle.rotation.x = -Math.PI / 2; hCircle.position.set(hx, 0.58, 3.2);
         meshGroup.add(heliPadBase, hCircle);
@@ -3264,6 +3359,11 @@ window.addEventListener('DOMContentLoaded', () => {
       const rBar = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.42, 0.22), mat.brightSilver);
       afRadar.add(rBar);
       if (registerAnimations) animatedParts.push({ mesh: afRadar, axis: 'y', speed: 2.5 });
+      // control tower cabin on the middle shelter, the radar turns on top of it
+      const towerPost = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.95, 1.1, 10), mat.concreteDark); towerPost.position.set(0, 3.9, -3.6);
+      const towerGlass = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 1.0, 0.75, 8), mat.trackBlack); towerGlass.position.set(0, 4.78, -3.6);
+      const towerRoof = new THREE.Mesh(new THREE.CylinderGeometry(1.45, 1.45, 0.16, 8), mat.darkMetal); towerRoof.position.set(0, 5.23, -3.6);
+      meshGroup.add(towerPost, towerGlass, towerRoof);
 
       const airFlag = createFlutteringTeamFlag(tTrim, 3.2, 0.85, team === 'player');
       airFlag.flagGroup.position.set(2.4, 4.8, -3.6);
@@ -3486,7 +3586,7 @@ window.addEventListener('DOMContentLoaded', () => {
     foundationGroup.rotation.y = rotY;
     const foundationBase = new THREE.Mesh(
       new THREE.BoxGeometry(spec.radius * 2.18, 0.20, spec.radius * 2.18),
-      type === 'airfield' ? mat.runwayAsphalt : mat.concreteDark
+      mat.concreteDark
     );
     foundationBase.position.y = 0.025;
     foundationBase.receiveShadow = true;
@@ -3494,13 +3594,13 @@ window.addEventListener('DOMContentLoaded', () => {
     foundationGroup.add(foundationBase);
     const foundationTrim = new THREE.Mesh(
       new THREE.BoxGeometry(spec.radius * 2.24, 0.075, spec.radius * 2.24),
-      type === 'airfield' ? mat.runwayLane : mat.darkMetal
+      mat.darkMetal
     );
     foundationTrim.position.y = 0.145;
     foundationGroup.add(foundationTrim);
     const foundationTop = new THREE.Mesh(
       new THREE.BoxGeometry(spec.radius * 2.12, 0.045, spec.radius * 2.12),
-      type === 'airfield' ? mat.runwayAsphalt : mat.concrete
+      mat.concrete
     );
     foundationTop.position.y = 0.17;
     foundationGroup.add(foundationTop);
@@ -3909,8 +4009,8 @@ window.addEventListener('DOMContentLoaded', () => {
       [[-1.65, -0.14, -0.45], [0, -0.34, -0.25], [1.65, -0.14, -0.45]].forEach(([mx, my, mz]) => {
         const pylon = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, 0.75), mat.darkMetal);
         pylon.position.set(mx, my + 0.09, mz);
-        const msl = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.095, 1.55, 10), mat.glowRed);
-        msl.rotation.x = Math.PI / 2; msl.position.set(mx, my, mz);
+        const msl = makeMissileModel(0.72, false);   // hanging under the wing: engine off
+        msl.position.set(mx, my - 0.06, mz);
         bodyGroup.add(pylon, msl);
         missileMeshes.push(msl);
       });
@@ -4157,8 +4257,11 @@ window.addEventListener('DOMContentLoaded', () => {
 
   for (let i = 0; i < 140; i++) {
     const m = new THREE.Mesh(geo.proj, mat.proj); m.visible = false; scene.add(m);
+    const tail = new THREE.Group();   // glowing tracer behind bullets and shells
+    for (let r = 0; r < 2; r++) { const q = new THREE.Mesh(geo.tracerTail, mat.tracerTail); q.rotation.z = r * Math.PI / 2; tail.add(q); }
+    tail.visible = false; m.add(tail);
     projectiles.push({
-      mesh: m, active: false, x: 0, y: 2, z: 0, vx: 0, vy: 0, vz: 0,
+      tail, mesh: m, active: false, x: 0, y: 2, z: 0, vx: 0, vy: 0, vz: 0,
       life: 0, team: 'player', dmg: 20, kind: 'shell', targetUnit: null, smokeTimer: 0, curveSign: 1, visualGroup: null
     });
   }
@@ -4216,7 +4319,18 @@ window.addEventListener('DOMContentLoaded', () => {
     spawnTrail(mx, y + 0.2, mz, 'smoke', fx * (isMissile ? 4.0 : 2.2), 1.25, fz * (isMissile ? 4.0 : 2.2), isMissile ? 1.45 : 1.05);
   }
 
+  const projectileProtos = {};
+  // Models are built once and then cloned (clones share geometry), so firing costs almost nothing.
   function makeProjectileVisual(kind) {
+    let proto = projectileProtos[kind];
+    if (!proto) proto = projectileProtos[kind] = kind === 'aa' ? makeMissileModel(1.2) : (kind === 'rocket' ? makeMissileModel(1.0) : buildProjectileProto(kind));
+    const group = proto.clone();
+    const rotors = group.children.filter(c => c.name === 'rotor');
+    if (rotors.length) group.userData.rotors = rotors;
+    scene.add(group);
+    return group;
+  }
+  function buildProjectileProto(kind) {
     const group = new THREE.Group();
     if (kind === 'net') {
       const body = new THREE.Mesh(new THREE.CylinderGeometry(0.075,0.075,0.78,10), mat.gunSteel); body.rotation.x=Math.PI/2; group.add(body);
@@ -4225,33 +4339,17 @@ window.addEventListener('DOMContentLoaded', () => {
       const body = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.18, 0.52), mat.gunDark);
       const nose = new THREE.Mesh(new THREE.SphereGeometry(0.13, 10, 8), mat.gunSteel);
       nose.position.z = 0.29; group.add(body, nose);
-      const arms = [];
       for (const [x, z] of [[-0.48,-0.38],[0.48,-0.38],[-0.48,0.38],[0.48,0.38]]) {
         const arm = new THREE.Mesh(new THREE.BoxGeometry(0.62,0.055,0.075), mat.gunSteel);
         arm.position.set(x*0.72,0,z*0.72); arm.rotation.y = Math.atan2(z,x); group.add(arm);
         const motor = new THREE.Mesh(new THREE.CylinderGeometry(0.105,0.105,0.12,12), mat.steel);
         motor.position.set(x,0.07,z); group.add(motor);
         const rotor = new THREE.Mesh(new THREE.BoxGeometry(0.48,0.025,0.055), mat.gunSteel);
-        rotor.position.set(x,0.15,z); group.add(rotor); arms.push(rotor);
+        rotor.position.set(x,0.15,z); rotor.name = 'rotor'; group.add(rotor);
       }
-      group.userData.rotors = arms;
       const cameraLens = new THREE.Mesh(new THREE.SphereGeometry(0.075,10,8), new THREE.MeshBasicMaterial({color:0x38bdf8}));
       cameraLens.position.set(0,-0.08,0.34); group.add(cameraLens);
-    } else {
-      const bodyMat = kind === 'aa' ? mat.aaProj : mat.rocketProj;
-      const body = new THREE.Mesh(new THREE.CylinderGeometry(kind === 'aa' ? 0.13 : 0.17, kind === 'aa' ? 0.13 : 0.17, kind === 'aa' ? 1.75 : 1.25, 12), bodyMat);
-      body.rotation.x = Math.PI/2; group.add(body);
-      const nose = new THREE.Mesh(new THREE.ConeGeometry(kind === 'aa' ? 0.13 : 0.18, 0.52, 12), mat.gunSteel);
-      nose.rotation.x = Math.PI/2; nose.position.z = 0.88; group.add(nose);
-      const nozzle = new THREE.Mesh(new THREE.CylinderGeometry(0.12,0.20,0.24,10), mat.gunDark);
-      nozzle.rotation.x = Math.PI/2; nozzle.position.z = -0.72; group.add(nozzle);
-      for (let k=0;k<4;k++) {
-        const fin = new THREE.Mesh(new THREE.BoxGeometry(0.055,0.36,0.28), mat.gunSteel);
-        fin.position.set(Math.cos(k*Math.PI/2)*0.23,Math.sin(k*Math.PI/2)*0.23,-0.52);
-        fin.rotation.z = k*Math.PI/2; group.add(fin);
-      }
     }
-    scene.add(group);
     return group;
   }
 
@@ -4284,7 +4382,7 @@ window.addEventListener('DOMContentLoaded', () => {
       p.vx = dx / flight; p.vz = dz / flight;
       p.vy = (ty - y + 0.5 * 30 * flight * flight) / flight;
       p.life = flight + 0.35;
-      p.mesh.geometry = geo.proj; p.mesh.material = mat.proj;
+      p.mesh.geometry = geo.artyShell; p.mesh.material = mat.shellSteel;
       p.mesh.position.set(x,y,z); p.mesh.visible = true;
     }
     else if (kind === 'rocket' && !targetUnit) {
@@ -4317,12 +4415,14 @@ window.addEventListener('DOMContentLoaded', () => {
         p.smokeTimer = 0.18;
       }
     } else if (kind === 'bullet') {
-      p.mesh.geometry = geo.bulletTracer; p.mesh.material = mat.bulletProj; p.mesh.lookAt(tx, ty, tz);
+      p.mesh.geometry = geo.bulletRound; p.mesh.material = mat.bulletProj; p.mesh.lookAt(tx, ty, tz);
       p.mesh.position.set(x, y, z); p.mesh.visible = true;
     } else {
-      p.mesh.geometry = geo.proj; p.mesh.material = mat.proj;
+      p.mesh.geometry = geo.artyShell; p.mesh.material = mat.shellSteel; p.mesh.lookAt(tx, ty, tz);
       p.mesh.position.set(x, y, z); p.mesh.visible = true;
     }
+    p.tail.visible = kind === 'bullet' || kind === 'shell';
+    p.tail.scale.setScalar(kind === 'shell' ? 1.7 : 1);
     return p;
   }
 
@@ -4352,7 +4452,8 @@ window.addEventListener('DOMContentLoaded', () => {
   }
 
   function queueCoalitionMissile(tx, tz, delaySec, team = 'player', cosmetic = false) {
-    const mesh = new THREE.Mesh(geo.coalitionWarhead, mat.coalitionMissileMat);
+    const mesh = makeProjectileVisual('rocket');
+    mesh.scale.setScalar(2.1);
     mesh.visible = false;
     scene.add(mesh);
     setTimeout(() => { if (window.playArmySoundOnce) window.playArmySoundOnce('coalitionMissile', 0.55, 300, { x: tx, y: 20, z: tz }); }, Math.max(0, delaySec * 1000));
