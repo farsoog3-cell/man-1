@@ -3395,7 +3395,13 @@ window.addEventListener('DOMContentLoaded', () => {
       [-8.2, 8.2].forEach(z => { for (let x = -11; x <= 11.1; x += 2.75) paint(1.4, 0.28, x, z); });
       const bulb = new THREE.SphereGeometry(0.22, 8, 6);
       const lampA = new THREE.MeshBasicMaterial({ color: 0xffd27a }), lampB = new THREE.MeshBasicMaterial({ color: 0x3dff8a });
-      [-17.6, -12.8, 12.8, 17.6].forEach(x => { for (let z = -9; z <= 9; z += 2.25) { const l = new THREE.Mesh(bulb, Math.abs(z) > 8 ? lampB : lampA); l.position.set(x, 0.65, z); meshGroup.add(l); } });
+      const spots = [];
+      [-17.6, -12.8, 12.8, 17.6].forEach(x => { for (let z = -9; z <= 9; z += 2.25) spots.push([x, z]); });
+      [[lampA, spots.filter(q => Math.abs(q[1]) <= 8)], [lampB, spots.filter(q => Math.abs(q[1]) > 8)]].forEach(([m, list]) => {
+        const lamps = new THREE.InstancedMesh(bulb, m, list.length), mx = new THREE.Matrix4();
+        list.forEach(([x, z], n) => lamps.setMatrixAt(n, mx.makeTranslation(x, 0.65, z)));
+        lamps.frustumCulled = false; meshGroup.add(lamps);
+      });
       const beam = new THREE.Mesh(new THREE.ConeGeometry(2.2, 14, 16, 1, true), new THREE.MeshBasicMaterial({ color: 0xfff1c4, transparent: true, opacity: 0.14, depthWrite: false, side: THREE.DoubleSide }));
       beam.geometry.translate(0, -7, 0); beam.position.set(0, 7, -10); beam.rotation.order = 'YXZ'; beam.rotation.x = -1.2; meshGroup.add(beam);
       beam.onBeforeRender = () => { const t = performance.now(); beam.rotation.y = t * 0.0012; lampB.color.setHex((t % 900) < 450 ? 0x3dff8a : 0x0b4023); };
@@ -3635,7 +3641,7 @@ window.addEventListener('DOMContentLoaded', () => {
     root.userData.collapsing = true;
     const r = b.radius || 8, x0 = root.position.x, y0 = root.position.y, z0 = root.position.z;
     const start = performance.now(), rnd = () => (Math.random() - 0.5) * r * 1.3;
-    let next = 0, finale = false;
+    let next = 0, finale = false, gone = false;
     const stuff = new THREE.Group(); scene.add(stuff);
     const scorch = new THREE.Mesh(new THREE.CircleGeometry(r * 0.95, 20), new THREE.MeshBasicMaterial({ color: 0x0d0a08, transparent: true, opacity: 0.7, depthWrite: false }));
     scorch.rotation.x = -Math.PI / 2; scorch.position.set(b.x, 0.09, b.z); stuff.add(scorch);
@@ -3649,9 +3655,11 @@ window.addEventListener('DOMContentLoaded', () => {
       }
       if (!finale && t > 4.2) { finale = true; boom(b.x, 2, b.z, 4, 'building', true); }
       const shake = t < 4.2 ? (Math.random() - 0.5) * 0.45 : 0;
+      if (!gone) {
       root.position.set(x0 + shake, y0 - k * k * 11, z0 + shake);   // sinks into its own dust
       root.rotation.z = k * 0.16; root.rotation.x = k * 0.07;
-      if (t > 4.4 && root.parent) removeNow(root);
+      if (t > 4.4) { gone = true; removeNow(root); }
+      }
       if (t > 7 && t < 14 && Math.random() < 0.05) spawnTrail(b.x + rnd() * 0.5, 0.5, b.z + rnd() * 0.5, 'dark_smoke', 0, 2, 0, 1.4);
       if (t > 14) stuff.position.y = -(t - 14) * 0.5;
       if (t < 17) requestAnimationFrame(step);
@@ -4709,7 +4717,7 @@ window.addEventListener('DOMContentLoaded', () => {
     if (scene.fog) { scene.fog.color.setHex(CINE_HORIZON); scene.fog.near = 55; scene.fog.far = 170; }
     dirLight.color.setHex(0xffa04d); backLight.color.setHex(0x5b78c8); backLight.intensity = 0.8;
   }
-  const cineProps = [];
+  const cineProps = [], cinePool = [];
   let cineBlast = 1.2, cineRaze = 2.5, cineClock = 0;
   function cineWar(dt) {
     cineClock += dt;
@@ -4724,14 +4732,12 @@ window.addEventListener('DOMContentLoaded', () => {
       const ground = introForwardActors.filter(a => !a.isJet);
       const act = ground[Math.floor(Math.random() * ground.length)];
       if (act) {
-        const u = act.unit, type = u.type, team = u.team;
+        const u = act.unit, team = u.team;
         boom(u.x, 1, u.z, 2.6);
-        for (let i = 0; i < 8; i++) spawnTrail(u.x, 1, u.z, i < 5 ? 'fire' : 'dark_smoke', (Math.random() - 0.5) * 9, 3 + Math.random() * 6, (Math.random() - 0.5) * 9, 1.3);
-        act.life = 0; CINE.shake = Math.min(1, CINE.shake + 0.4);
+        for (let i = 0; i < 4; i++) spawnTrail(u.x, 1, u.z, i < 3 ? 'fire' : 'dark_smoke', (Math.random() - 0.5) * 9, 3 + Math.random() * 6, (Math.random() - 0.5) * 9, 1.3);
+        CINE.shake = Math.min(1, CINE.shake + 0.4);
         const p = cinePoint((team === 'player' ? -1 : 1) * 27, (Math.random() - 0.5) * 40, 0);
-        const n = createUnit(type, team, p.x, p.z);
-        n.bodyGroup.rotation.y = team === 'player' ? Math.PI * 0.75 : -Math.PI * 0.25;
-        introForwardActors.push({ unit: n, vx: 0, vz: 0, fireCd: 0.3, life: Infinity });
+        u.x = p.x; u.z = p.z; u.root.position.set(u.x, 0, u.z);   // same unit returns as a reinforcement
       }
     }
     cineRaze -= dt;
@@ -4739,8 +4745,9 @@ window.addEventListener('DOMContentLoaded', () => {
       cineRaze = 4;
       const side = Math.random() < 0.5 ? -1 : 1, p = cinePoint(side * 14, (Math.random() < 0.5 ? -1 : 1) * (10 + Math.random() * 16), 0);
       if (!cineProps.some(o => !o.userData.collapsing && o.position.distanceTo(p) < 14)) {
-        const g = buildBuildingModelGroup(Math.random() < 0.5 ? 'barracks' : 'power', side < 0 ? 'player' : 'enemy').meshGroup;
-        g.position.copy(p); scene.add(g); cineProps.push(g);
+        let g = cinePool.find(o => !o.parent);
+        if (!g && cinePool.length < 4) cinePool.push(g = buildBuildingModelGroup(cinePool.length % 2 ? 'barracks' : 'power', side < 0 ? 'player' : 'enemy').meshGroup);
+        if (g && !cineProps.includes(g)) { g.userData.collapsing = false; g.rotation.set(0, 0, 0); g.position.copy(p); scene.add(g); cineProps.push(g); }
       }
       const old = cineProps.find(o => !o.userData.collapsing);
       if (old && cineProps.length > 2) collapse({ x: old.position.x, z: old.position.z, radius: 6 }, old);
@@ -7128,9 +7135,9 @@ window.addEventListener('DOMContentLoaded', () => {
     if (dynAcc < 1.0) return;
     const fps = dynFrames / dynAcc; dynAcc = 0; dynFrames = 0;
     if (dynCooldown > 0) return;
-    if (fps < 29 && dynResScale > 0.6) {
+    if (fps < 27 && dynResScale > 0.6) {
       dynResScale = Math.max(0.6, dynResScale - 0.12); dynGood = 0; dynCooldown = 1.5; applyDynRes();
-    } else if (fps > 56 && dynResScale < 1) {
+    } else if (fps > 29 && dynResScale < 1) {
       if (++dynGood >= 5) { dynResScale = Math.min(1, dynResScale + 0.12); dynGood = 0; dynCooldown = 3; applyDynRes(); }
     } else dynGood = 0;
   }
@@ -7140,8 +7147,9 @@ window.addEventListener('DOMContentLoaded', () => {
 
   function step(now) {
     requestAnimationFrame(step);
+    if (now - lastTime < 1000 / 30 - 3) return;
     const rawFrameDt = (now - lastTime) / 1000;
-    const dt = Math.min(0.05, rawFrameDt);
+    const dt = Math.min(0.067, rawFrameDt);
     lastTime = now;
     adaptiveResolution(Math.min(0.5, rawFrameDt));
 
@@ -7209,7 +7217,7 @@ window.addEventListener('DOMContentLoaded', () => {
 
     fpsFrames++; fpsTimer += dt;
     if (fpsTimer >= 0.4) {
-      document.getElementById('hud-fps').textContent = Math.round(fpsFrames / fpsTimer);
+      document.getElementById('hud-fps').textContent = Math.round(fpsFrames / fpsTimer) + ' | draws ' + renderer.info.render.calls;
       document.getElementById('hud-cull').textContent = state.visibleCount;
       fpsFrames = 0; fpsTimer = 0;
     }
