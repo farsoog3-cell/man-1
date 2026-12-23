@@ -1309,31 +1309,57 @@ window.addEventListener('DOMContentLoaded', () => {
     aa: 'anti_air_fire.wav', engine: 'engine_idle.wav', move: 'engine_move.wav',
     smallBoom: 'explosion_small.wav', largeBoom: 'explosion_large.wav',
     building: 'building_destroy.wav', ui: 'ui_click.wav', apcEngine: 'apc_engine.wav', apcFire: 'apc_machinegun.wav',
-    suicideEngine: 'suicide_engine.wav', suicideBlast: 'suicide_blast.wav', transportLoad: 'transport_load.wav', transportUnload: 'transport_unload.wav', tankTracks: 'tank_tracks.wav'
+    suicideEngine: 'suicide_engine.wav', dozerMove: 'dozer_move.wav', dozerIdle: 'dozer_idle.wav', tankMove: 'engine_move.wav', tankIdle: 'engine_idle.wav', suicideBlast: 'suicide_blast.wav', transportLoad: 'transport_load.wav', transportUnload: 'transport_unload.wav', tankTracks: 'tank_tracks.wav'
   }, GS.army || {});
+  /* ---- Battle sound engine: one voice per shooter, instant start, clean stop, 3D distance ---- */
   const armySoundPool = {};
   Object.entries(armySoundFiles).forEach(([key, file]) => {
-    const a = new Audio('assets/audio/' + file); a.preload = 'auto'; a.volume = 0.62;
+    const a = new Audio('assets/audio/' + file); a.preload = 'auto';
     armySoundPool[key] = a;
   });
   // Army sounds belong to the real match only. The animated battle behind the start menu stays silent.
   window.armySoundsOn = false;
-  /* ---- 3D audio: every battle sound is placed at its world position and heard relative to the camera ---- */
-  let armyCtx = null;
-  const armyBuffers = {};
-  window.armyAudioInit = function () {
-    if (armyCtx) { if (armyCtx.state === 'suspended') armyCtx.resume(); return; }
+  let armyCtx = null, armyOut = null;
+  const armyBuffers = {}, armyLead = {};
+  const listenerPos = { x: 0, y: 14, z: 0 };
+  const GUN_KEYS = { rifle: 1, heliGun: 1, apcFire: 1, aa: 1 };   // stop as soon as the shooter stops firing
+  const MAX_VOICES = 32;
+  const voices = new Map();      // voice key -> playing sound
+  let oneShotSeq = 0;
+
+  // Length of the silence at the start of a file, so a shot is heard the moment it is fired.
+  function leadingSilence(buf) {
+    const limit = Math.min(buf.length, Math.floor(buf.sampleRate * 1.5));
+    let first = limit;
+    for (let c = 0; c < buf.numberOfChannels; c++) {
+      const d = buf.getChannelData(c);
+      for (let i = 0; i < first; i++) if (Math.abs(d[i]) > 0.02) { first = i; break; }
+    }
+    return first >= limit ? 0 : Math.max(0, first / buf.sampleRate - 0.004);
+  }
+  function loadArmyAudio() {
+    if (armyCtx) return;
     try {
       const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
-      armyCtx = new AC(); if (armyCtx.resume) armyCtx.resume();
+      armyCtx = new AC({ latencyHint: 'interactive' });
+      armyOut = armyCtx.createDynamicsCompressor();   // keeps big battles from distorting
+      armyOut.connect(armyCtx.destination);
       Object.entries(armySoundFiles).forEach(([k, f]) => {
         fetch('assets/audio/' + f).then(r => r.ok ? r.arrayBuffer() : null)
           .then(ab => ab ? new Promise((res, rej) => armyCtx.decodeAudioData(ab, res, rej)) : null)
-          .then(b => { if (b) armyBuffers[k] = b; }).catch(() => {});
+          .then(b => { if (b) { armyBuffers[k] = b; armyLead[k] = leadingSilence(b); } }).catch(() => {});
       });
     } catch (e) { armyCtx = null; }
+  }
+  loadArmyAudio();   // decode at page load, not when the match starts
+  window.armyAudioInit = function () {
+    loadArmyAudio();
+    if (armyCtx && armyCtx.state !== 'running') armyCtx.resume().catch(() => {});
   };
+  ['pointerdown', 'touchend', 'keydown'].forEach(ev => document.addEventListener(ev, () => window.armyAudioInit(), { passive: true }));
+
   window.armyListenerUpdate = function (px, py, pz, fx, fz) {
+    listenerPos.x = px; listenerPos.y = py; listenerPos.z = pz;
     if (!armyCtx) return;
     const L = armyCtx.listener;
     try {
@@ -1343,54 +1369,144 @@ window.addEventListener('DOMContentLoaded', () => {
       } else { L.setPosition(px, py, pz); L.setOrientation(fx, 0, fz, 0, 1, 0); }
     } catch (e) {}
   };
-  function playSpatial(key, volume, pos) {
-    const buf = armyBuffers[key]; if (!armyCtx || !buf) return false;
-    try {
-      const src = armyCtx.createBufferSource(); src.buffer = buf;
-      const g = armyCtx.createGain(); g.gain.value = Math.max(0, Math.min(1.2, volume));
-      const p = armyCtx.createPanner();
-      p.panningModel = 'HRTF'; p.distanceModel = 'inverse'; p.refDistance = 22; p.rolloffFactor = 0.9; p.maxDistance = 1000;
-      if (p.positionX) { p.positionX.value = pos.x; p.positionY.value = pos.y || 0; p.positionZ.value = pos.z; } else p.setPosition(pos.x, pos.y || 0, pos.z);
-      src.connect(g); g.connect(p); p.connect(armyCtx.destination); src.start();
-      return true;
-    } catch (e) { return false; }
+  const distanceTo = pos => Math.hypot(pos.x - listenerPos.x, (pos.y || 0) - listenerPos.y, pos.z - listenerPos.z);
+
+  // Every shooter keeps its own fixed "voice": slightly different pitch, tone and loudness.
+  const unitIds = new WeakMap(); let unitSeq = 0;
+  function voiceOf(unit) {
+    if (!unit) return null;
+    let id = unitIds.get(unit);
+    if (!id) { id = ++unitSeq; unitIds.set(unit, id); }
+    const r = n => (id * n) % 1;
+    return { id, rate: 0.86 + 0.28 * r(0.6180339887), tone: 700 + 2300 * r(0.7548776662), gain: 0.85 + 0.15 * r(0.5698402909) };
   }
-  window.playArmySound = function(key, volume = 0.62, pos = null) {
+
+  function stopVoice(key, fade = 0.06) {
+    const v = voices.get(key); if (!v) return;
+    voices.delete(key); v.stop(fade);
+  }
+  function stopAllVoices() { Array.from(voices.keys()).forEach(k => stopVoice(k, 0.15)); }
+
+  function playBuffered(key, volume, pos, voice, onEnd) {
+    const buf = armyBuffers[key]; if (!armyCtx || armyCtx.state !== 'running' || !buf) return null;
+    const now = armyCtx.currentTime;
+    const src = armyCtx.createBufferSource(); src.buffer = buf;
+    const g = armyCtx.createGain();
+    g.gain.value = Math.max(0, Math.min(1.2, volume * (voice ? voice.gain : 1)));
+    let node = src;
+    if (voice) {
+      src.playbackRate.value = voice.rate;
+      const eq = armyCtx.createBiquadFilter(); eq.type = 'peaking'; eq.frequency.value = voice.tone; eq.Q.value = 1; eq.gain.value = 5;
+      node.connect(eq); node = eq;
+    }
+    if (pos) {
+      const d = distanceTo(pos);
+      const air = armyCtx.createBiquadFilter(); air.type = 'lowpass';   // far sounds are muffled, near sounds are sharp
+      air.frequency.value = Math.max(800, Math.min(18000, 18000 * Math.exp(-(d - 25) / 55)));
+      const p = armyCtx.createPanner();
+      p.panningModel = 'HRTF'; p.distanceModel = 'inverse'; p.refDistance = 20; p.rolloffFactor = 1.3; p.maxDistance = 1000;
+      if (p.positionX) { p.positionX.value = pos.x; p.positionY.value = pos.y || 0; p.positionZ.value = pos.z; } else p.setPosition(pos.x, pos.y || 0, pos.z);
+      node.connect(air); air.connect(g); g.connect(p); p.connect(armyOut);
+    } else { node.connect(g); g.connect(armyOut); }
+    src.onended = onEnd;
+    src.start(0, armyLead[key] || 0);
+    return {
+      stop(fade) {
+        const t = armyCtx.currentTime;
+        try { g.gain.setValueAtTime(g.gain.value, t); g.gain.linearRampToValueAtTime(0, t + fade); src.stop(t + fade + 0.01); } catch (e) {}
+      }
+    };
+  }
+  // Used when the files cannot be decoded (for example the game is opened straight from disk).
+  function playElement(key, volume, pos, voice, onEnd) {
+    const base = armySoundPool[key]; if (!base) return null;
+    const a = base.cloneNode();
+    let v = volume * (voice ? voice.gain : 1);
+    if (pos) v *= 20 / (20 + 1.3 * Math.max(0, distanceTo(pos) - 20));
+    a.volume = Math.max(0, Math.min(1, v));
+    if (voice) { a.preservesPitch = false; a.webkitPreservesPitch = false; a.playbackRate = voice.rate; }
+    a.onended = onEnd;
+    const p = a.play(); if (p && p.catch) p.catch(() => {});
+    return { stop() { a.pause(); } };
+  }
+
+  window.playArmySound = function (key, volume = 0.62, pos = null, shooter = null) {
     if (!window.armySoundsOn) return;
-    if (pos && playSpatial(key, volume, pos)) return;
-    const base = armySoundPool[key]; if (!base) return;
+    if (pos && distanceTo(pos) > 230) return;
+    const voice = voiceOf(shooter);
+    const vk = voice ? 'u' + voice.id : 's' + (++oneShotSeq);
     try {
-      const a = base.cloneNode(); a.volume = Math.max(0, Math.min(1, volume));
-      const p = a.play(); if (p && p.catch) p.catch(() => {});
+      stopVoice(vk, 0.03);   // a new shot from the same shooter replaces the old tail
+      if (voices.size >= MAX_VOICES) stopVoice(voices.keys().next().value, 0.03);
+      const entry = { key, shooter, started: performance.now() };
+      const onEnd = () => { if (voices.get(vk) === entry) voices.delete(vk); };
+      const h = playBuffered(key, volume, pos, voice, onEnd) || playElement(key, volume, pos, voice, onEnd);
+      if (!h) return;
+      entry.stop = h.stop;
+      if (GUN_KEYS[key]) entry.until = entry.started + Math.max(220, shooter && shooter.rate ? shooter.rate * 1000 + 120 : 600);
+      voices.set(vk, entry);
     } catch (_) {}
   };
+  setInterval(() => {
+    const t = performance.now();
+    voices.forEach((v, k) => {
+      if (!GUN_KEYS[v.key]) return;
+      const u = v.shooter;
+      const ceased = u && t - v.started > 180 && (u.alive === false || ('target' in u && !(u.target && u.target.alive)));
+      if (t > v.until || ceased) stopVoice(k, 0.08);
+    });
+  }, 50);
+
   const _thr = {};
   window.playArmySoundOnce = function (key, volume, ms, pos) {
     const t = performance.now(); if (_thr[key] && t - _thr[key] < (ms || 250)) return;
     _thr[key] = t; window.playArmySound(key, volume, pos || null);
   };
-  // Looping engine / rotor sounds. Volume follows how many such units are near the camera (computed in the game loop).
-  const loopAudio = {};
-  ['tankMove', 'tankTracks', 'tankIdle', 'engine', 'move', 'heliRotor', 'migEngine'].forEach(k => {
-    if (!armySoundFiles[k]) return;
-    const a = new Audio('assets/audio/' + armySoundFiles[k]); a.loop = true; a.preload = 'auto'; a.volume = 0; loopAudio[k] = a;
-  });
+
+  // Looping engine / rotor sounds. They always fade in and out, never cut.
+  const LOOP_KEYS = ['tankMove', 'tankTracks', 'tankIdle', 'engine', 'move', 'heliRotor', 'migEngine', 'dozerMove', 'dozerIdle', 'apcEngine', 'suicideEngine'];
+  const loops = {};
   window.armyLoopUpdate = function (levels, pans) {
-    for (const k in loopAudio) {
-      const a = loopAudio[k];
-      if (armyCtx && !a._pan && !a._noPan) {
-        try {
-          const node = armyCtx.createMediaElementSource(a);
-          if (armyCtx.createStereoPanner) { a._pan = armyCtx.createStereoPanner(); node.connect(a._pan); a._pan.connect(armyCtx.destination); }
-          else node.connect(armyCtx.destination);
-        } catch (e) { a._noPan = true; }
-      }
-      if (a._pan && pans && pans[k] !== undefined) a._pan.pan.setTargetAtTime(pans[k], armyCtx.currentTime, 0.2);
+    for (const k of LOOP_KEYS) {
+      if (!armySoundFiles[k]) continue;
       const v = window.armySoundsOn ? Math.max(0, Math.min(0.6, (levels && levels[k]) || 0)) : 0;
-      if (v > 0.015) { a.volume = v; if (a.paused) { const p = a.play(); if (p && p.catch) p.catch(() => {}); } }
-      else if (!a.paused) a.pause();
+      let l = loops[k];
+      if (!l) { if (v <= 0.015) continue; l = loops[k] = { cur: 0, target: 0, pan: 0 }; }
+      l.target = v > 0.015 ? v : 0;
+      if (pans && pans[k] !== undefined) l.pan = pans[k];
     }
   };
+  setInterval(() => {
+    if (!window.armySoundsOn) stopAllVoices();
+    for (const k in loops) {
+      const l = loops[k];
+      if (!window.armySoundsOn) l.target = 0;
+      l.cur += (l.target - l.cur) * (l.target > l.cur ? 0.25 : 0.1);
+      const silent = l.target === 0 && l.cur < 0.008;
+      // gapless Web Audio loop when the file is decoded, plain <audio> otherwise
+      if (!l.src && !l.el && !silent) {
+        if (armyCtx && armyCtx.state === 'running' && armyBuffers[k]) {
+          l.src = armyCtx.createBufferSource(); l.src.buffer = armyBuffers[k]; l.src.loop = true;
+          l.gain = armyCtx.createGain(); l.gain.gain.value = 0;
+          l.panner = armyCtx.createStereoPanner ? armyCtx.createStereoPanner() : null;
+          l.src.connect(l.gain);
+          if (l.panner) { l.gain.connect(l.panner); l.panner.connect(armyOut); } else l.gain.connect(armyOut);
+          l.src.start();
+        } else {
+          l.el = new Audio('assets/audio/' + armySoundFiles[k]); l.el.loop = true;
+        }
+      }
+      if (l.src) {
+        l.gain.gain.setTargetAtTime(l.cur, armyCtx.currentTime, 0.04);
+        if (l.panner) l.panner.pan.setTargetAtTime(l.pan, armyCtx.currentTime, 0.2);
+        if (silent) { l.src.stop(armyCtx.currentTime + 0.1); delete loops[k]; }
+      } else if (l.el) {
+        l.el.volume = Math.max(0, Math.min(1, l.cur));
+        if (silent) { l.el.pause(); delete loops[k]; }
+        else if (l.el.paused) { const p = l.el.play(); if (p && p.catch) p.catch(() => {}); }
+      }
+    }
+  }, 50);
   const menuMusic = new Audio(audioFiles.menu);
   const gameMusic = new Audio(audioFiles.game);
   const buttonSound = new Audio(audioFiles.click);
@@ -4082,7 +4198,7 @@ window.addEventListener('DOMContentLoaded', () => {
     return group;
   }
 
-  function fireProj(x, y, z, tx, ty, tz, team, dmg, kind = 'shell', targetUnit = null, soundKey = null) {
+  function fireProj(x, y, z, tx, ty, tz, team, dmg, kind = 'shell', targetUnit = null, soundKey = null, shooter = null) {
     const p = projectiles.find(item => !item.active);
     if (!p) return;
     p.active = true; p.team = team; p.dmg = dmg; p.kind = kind; p.targetUnit = targetUnit; p.targetProjectile = null; p.isFalling = false; p.smokeTimer = 0;
@@ -4094,7 +4210,7 @@ window.addEventListener('DOMContentLoaded', () => {
       if (soundKey) fe.sk = soundKey;
       netFxPush(fe);
     }
-    if (window.playArmySound) window.playArmySound(soundKey || ({ bullet: 'rifle', rocket: 'rocket', aa: 'aa', drone: 'drone', mortar_shell: 'mortar', shell: 'tank' }[kind] || 'ui'), kind === 'bullet' ? 0.28 : 0.58, { x, y, z });
+    if (window.playArmySound) window.playArmySound(soundKey || ({ bullet: 'rifle', rocket: 'rocket', aa: 'aa', drone: 'drone', mortar_shell: 'mortar', shell: 'tank' }[kind] || 'ui'), kind === 'bullet' ? 0.34 : 0.58, { x, y, z }, shooter);
     p.curveSign = Math.random() < 0.5 ? -1 : 1;
     p.x = x; p.y = y; p.z = z;
     const dx = tx - x, dy = ty - y, dz = tz - z;
@@ -6714,7 +6830,7 @@ window.addEventListener('DOMContentLoaded', () => {
     if (window.armyListenerUpdate) {
       camera.getWorldDirection(_armyDir);
       const fl = Math.hypot(_armyDir.x, _armyDir.z);
-      if (fl > 0.05) window.armyListenerUpdate(camTarget.x, 10, camTarget.z, _armyDir.x / fl, _armyDir.z / fl);
+      if (fl > 0.05) window.armyListenerUpdate(camTarget.x, Math.max(8, Math.min(70, camera.position.y * 0.45)), camTarget.z, _armyDir.x / fl, _armyDir.z / fl);
     }
     engineAudioTimer -= dt;
     if (engineAudioTimer <= 0 && window.armyLoopUpdate) {
@@ -6738,6 +6854,9 @@ window.addEventListener('DOMContentLoaded', () => {
           if (u.type === 'heli') add('heliRotor', u, d, 1);
           else if (u.type === 'mig') add('migEngine', u, d, 1);
           else if (u.isAir || isInfantryUnit(u.type)) continue;
+          else if (u.type === 'dozer') add(moving ? 'dozerMove' : 'dozerIdle', u, d, moving ? 1 : 0.7);
+          else if (u.type === 'apc') add(moving ? 'apcEngine' : 'engine', u, d, moving ? 1 : 0.5);
+          else if (u.type === 'suicide_car') add(moving ? 'suicideEngine' : 'engine', u, d, moving ? 1 : 0.5);
           else if (u.type === 'tank') { add(moving ? 'tankMove' : 'tankIdle', u, d, moving ? 1 : 0.5); if (moving) add('tankTracks', u, d, 1); }
           else add(moving ? 'move' : 'engine', u, d, moving ? 1 : 0.5);
         }
@@ -6969,7 +7088,7 @@ window.addEventListener('DOMContentLoaded', () => {
             const pKind = b.type === 'aa' ? 'aa' : (b.type === 'watchtower' ? 'bullet' : 'rocket');
             const fireY = b.type === 'watchtower' ? 6.4 : 3.2;
             const aaDamage = b.type === 'aa' ? (target.type === 'heli' ? 520 : (target.type === 'mig' ? 145 : 240)) : b.dmg;
-            fireProj(b.x, fireY, b.z, target.x, target.isAir ? target.curHeight : 1.2, target.z, b.team, aaDamage, pKind, target.kind === 'unit' ? target : null);
+            fireProj(b.x, fireY, b.z, target.x, target.isAir ? target.curHeight : 1.2, target.z, b.team, aaDamage, pKind, target.kind === 'unit' ? target : null, null, b);
           }
         }
       }
@@ -7370,7 +7489,7 @@ window.addEventListener('DOMContentLoaded', () => {
           if (distT < 105 && u.cooldown <= 0 && u.ammo > 0) {
             u.cooldown = 0.48; u.ammo--;
             if (state.selected.includes(u)) refreshHUD();
-            fireProj(u.x, u.curHeight - 0.5, u.z, u.target.x, u.target.isAir ? u.target.curHeight : 1.0, u.target.z, u.team, u.dmg * 1.28, 'rocket', u.target, 'migMissile');
+            fireProj(u.x, u.curHeight - 0.5, u.z, u.target.x, u.target.isAir ? u.target.curHeight : 1.0, u.target.z, u.team, u.dmg * 1.28, 'rocket', u.target, 'migMissile', u);
           }
           if (u.ammo <= 0) {
             u.airState = 'rtb_approach';
@@ -7527,7 +7646,7 @@ window.addEventListener('DOMContentLoaded', () => {
                 const spreadX = (Math.random() - 0.5) * 17;
                 const spreadZ = (Math.random() - 0.5) * 17;
                 fireProj(u.x + (Math.random()-0.5)*0.65, 2.4 + Math.random()*0.45, u.z + (Math.random()-0.5)*0.65,
-                  u.target.x + spreadX, 0.6, u.target.z + spreadZ, u.team, u.dmg * 1.25, 'rocket', null);
+                  u.target.x + spreadX, 0.6, u.target.z + spreadZ, u.team, u.dmg * 1.25, 'rocket', null, null, shot === 0 ? u : null);
               }
             } else {
               let muzzleX = u.x, muzzleZ = u.z, muzzleY = fireY;
@@ -7540,7 +7659,7 @@ window.addEventListener('DOMContentLoaded', () => {
                 muzzleZ = u.z + Math.cos(worldGunYaw) * 1.9 - 1.15;
                 muzzleY = u.type === 'apc' ? 3.05 : 2.55;
               }
-              fireProj(muzzleX, muzzleY, muzzleZ, u.target.x, u.target.isAir ? u.target.curHeight : 0.6, u.target.z, u.team, u.dmg, pKind, u.type === 'mortar_soldier' ? null : (u.target.kind === 'unit' ? u.target : null), u.type === 'apc' ? 'apcFire' : (u.type === 'sniper_soldier' ? 'sniper' : (u.type === 'rpg_soldier' ? 'rpg' : ((u.type === 'heli' || u.type === 'technical') ? 'heliGun' : null))));
+              fireProj(muzzleX, muzzleY, muzzleZ, u.target.x, u.target.isAir ? u.target.curHeight : 0.6, u.target.z, u.team, u.dmg, pKind, u.type === 'mortar_soldier' ? null : (u.target.kind === 'unit' ? u.target : null), u.type === 'apc' ? 'apcFire' : (u.type === 'sniper_soldier' ? 'sniper' : (u.type === 'rpg_soldier' ? 'rpg' : ((u.type === 'heli' || u.type === 'technical') ? 'heliGun' : (u.type === 'soldier' ? 'rifle' : null)))), u);
             }
           }
         }
@@ -7598,14 +7717,6 @@ window.addEventListener('DOMContentLoaded', () => {
           } else {
             u.hasMove = false;
           }
-        }
-      }
-
-      if ((u.type === 'apc' || u.type === 'suicide_car') && isMovingNow) {
-        u.vehicleSoundTick = (u.vehicleSoundTick || 0) - dt;
-        if (u.vehicleSoundTick <= 0) {
-          u.vehicleSoundTick = u.type === 'apc' ? 4.2 : 3.6;
-          if (window.playArmySound) window.playArmySound(u.type === 'apc' ? 'apcEngine' : 'suicideEngine', 0.22, {x:u.x,y:1,z:u.z});
         }
       }
 
