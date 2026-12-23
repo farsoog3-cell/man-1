@@ -888,6 +888,21 @@
   #faction-confirm { background:linear-gradient(90deg,#247a3c,#15552b)!important; border-color:#71bd79!important; }
   #faction-status { min-height:16px; color:#f5c879; font-size:11px; margin-top:8px; }
 
+  /* cinematic frame behind the start menu */
+  #cine-overlay { position:fixed; inset:0; z-index:90; pointer-events:none; overflow:hidden; box-shadow:inset 0 0 18vmin rgba(0,0,0,.75); }
+  #cine-overlay i, #cine-overlay b { position:absolute; left:0; right:0; height:8vh; background:#000; }
+  #cine-overlay i { top:0; } #cine-overlay b { bottom:0; }
+  #cine-fade { position:absolute; inset:0; background:#000; opacity:0; }
+  body.match-active #cine-overlay { display:none; }
+
+  /* flag-only faction picker */
+  #faction-title, #faction-card > p, #faction-confirm, .faction-choice-heading { display:none !important; }
+  #faction-list { display:grid; grid-template-columns:1fr 1fr !important; gap:12px; }
+  .faction-option { justify-content:center; padding:10px !important; }
+  .faction-option .faction-flag { width:100%; height:auto; aspect-ratio:3/2; flex:1 1 auto; }
+  #faction-actions { justify-content:center; }
+  #faction-actions button#faction-back { flex:0 0 56px; }
+
 </style>
 </head>
 <body>
@@ -896,6 +911,7 @@
   <p id="err-text">تعذر تحميل محرك 3D (Three.js).</p>
 </div>
 
+<div id="cine-overlay" aria-hidden="true"><div id="cine-fade"></div><i></i><b></b></div>
 <div id="start-screen">
   <button id="btn-lang-switch" title="Change language">🌐 EN | TR | AR</button>
   <div id="start-menu-stack">
@@ -911,7 +927,7 @@
     <p>Choose your country and the bot country by their national flags.</p>
     <div id="faction-list"></div>
     <div id="faction-actions">
-      <button type="button" id="faction-back">BACK</button>
+      <button type="button" id="faction-back" aria-label="Back">✕</button>
       <button type="button" id="faction-confirm">START BATTLE</button>
     </div>
     <div id="faction-status" aria-live="polite"></div>
@@ -1309,7 +1325,7 @@ window.addEventListener('DOMContentLoaded', () => {
     aa: 'anti_air_fire.wav', engine: 'engine_idle.wav', move: 'engine_move.wav',
     smallBoom: 'explosion_small.wav', largeBoom: 'explosion_large.wav',
     building: 'building_destroy.wav', ui: 'ui_click.wav', apcEngine: 'apc_engine.wav', apcFire: 'apc_machinegun.wav',
-    suicideEngine: 'suicide_engine.wav', dozerMove: 'dozer_move.wav', dozerIdle: 'dozer_idle.wav', tankMove: 'engine_move.wav', tankIdle: 'engine_idle.wav', suicideBlast: 'suicide_blast.wav', transportLoad: 'transport_load.wav', transportUnload: 'transport_unload.wav', tankTracks: 'tank_tracks.wav'
+    suicideEngine: 'suicide_engine.wav', impactBuilding: 'impact_building.wav', impactGround: 'impact_ground.wav', impactUnit: 'impact_unit.wav', wind: 'wind.wav', burning: 'tank_burning.wav', dozerMove: 'dozer_move.wav', dozerIdle: 'dozer_idle.wav', tankMove: 'engine_move.wav', tankIdle: 'engine_idle.wav', suicideBlast: 'suicide_blast.wav', transportLoad: 'transport_load.wav', transportUnload: 'transport_unload.wav', tankTracks: 'tank_tracks.wav'
   }, GS.army || {});
   /* ---- Battle sound engine: one voice per shooter, instant start, clean stop, 3D distance ---- */
   const armySoundPool = {};
@@ -1319,7 +1335,7 @@ window.addEventListener('DOMContentLoaded', () => {
   });
   // Army sounds belong to the real match only. The animated battle behind the start menu stays silent.
   window.armySoundsOn = false;
-  let armyCtx = null, armyOut = null;
+  let armyCtx = null, armyOut = null, armyAir = null;
   const armyBuffers = {}, armyLead = {};
   const listenerPos = { x: 0, y: 14, z: 0 };
   const GUN_KEYS = { rifle: 1, heliGun: 1, apcFire: 1, aa: 1 };   // stop as soon as the shooter stops firing
@@ -1344,6 +1360,12 @@ window.addEventListener('DOMContentLoaded', () => {
       armyCtx = new AC({ latencyHint: 'interactive' });
       armyOut = armyCtx.createDynamicsCompressor();   // keeps big battles from distorting
       armyOut.connect(armyCtx.destination);
+      // short open-air echo, so shots and blasts carry through the wind
+      const n = Math.floor(armyCtx.sampleRate * 1.1), ir = armyCtx.createBuffer(2, n, armyCtx.sampleRate);
+      for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); let y = 0; for (let i = 0; i < n; i++) { y += 0.25 * ((Math.random() * 2 - 1) - y); d[i] = y * Math.pow(1 - i / n, 3); } }
+      armyAir = armyCtx.createConvolver(); armyAir.buffer = ir;
+      const wet = armyCtx.createGain(); wet.gain.value = 0.28;
+      armyAir.connect(wet); wet.connect(armyOut);
       Object.entries(armySoundFiles).forEach(([k, f]) => {
         fetch('assets/audio/' + f).then(r => r.ok ? r.arrayBuffer() : null)
           .then(ab => ab ? new Promise((res, rej) => armyCtx.decodeAudioData(ab, res, rej)) : null)
@@ -1406,7 +1428,7 @@ window.addEventListener('DOMContentLoaded', () => {
       const p = armyCtx.createPanner();
       p.panningModel = 'HRTF'; p.distanceModel = 'inverse'; p.refDistance = 20; p.rolloffFactor = 1.3; p.maxDistance = 1000;
       if (p.positionX) { p.positionX.value = pos.x; p.positionY.value = pos.y || 0; p.positionZ.value = pos.z; } else p.setPosition(pos.x, pos.y || 0, pos.z);
-      node.connect(air); air.connect(g); g.connect(p); p.connect(armyOut);
+      node.connect(air); air.connect(g); g.connect(p); p.connect(armyOut); if (armyAir) p.connect(armyAir);
     } else { node.connect(g); g.connect(armyOut); }
     src.onended = onEnd;
     src.start(0, armyLead[key] || 0);
@@ -1464,7 +1486,7 @@ window.addEventListener('DOMContentLoaded', () => {
   };
 
   // Looping engine / rotor sounds. They always fade in and out, never cut.
-  const LOOP_KEYS = ['tankMove', 'tankTracks', 'tankIdle', 'engine', 'move', 'heliRotor', 'migEngine', 'dozerMove', 'dozerIdle', 'apcEngine', 'suicideEngine'];
+  const LOOP_KEYS = ['tankMove', 'tankTracks', 'tankIdle', 'engine', 'move', 'heliRotor', 'migEngine', 'dozerMove', 'dozerIdle', 'apcEngine', 'suicideEngine', 'wind'];
   const loops = {};
   window.armyLoopUpdate = function (levels, pans) {
     for (const k of LOOP_KEYS) {
@@ -1526,6 +1548,7 @@ window.addEventListener('DOMContentLoaded', () => {
   const RADIO = Object.assign({ calm: 0.10, battle: 0.22, fadeSeconds: 6 }, GS.radio || {});
   let radioCtx = null, radioGain = null, radioNoiseGain = null, radioCombat = 0, radioTimer = null;
   const radioSources = new WeakMap();
+  window.combatLevel = () => radioCombat;
   window.combatPing = function (w) { radioCombat = Math.min(1, radioCombat + (w || 0.05)); };
   function ensureRadio() {
     if (radioCtx) return radioCtx;
@@ -1553,7 +1576,7 @@ window.addEventListener('DOMContentLoaded', () => {
         radioCombat *= Math.exp(-0.1 / Math.max(1, RADIO.fadeSeconds));
         if (!activeMusic || activeMusic === menuMusic) return;
         const lvl = RADIO.calm + (RADIO.battle - RADIO.calm) * Math.min(1, radioCombat * 1.4);
-        radioGain.gain.setTargetAtTime(lvl, ctx.currentTime, 0.9);
+        radioGain.gain.setTargetAtTime(lvl * 0.45, ctx.currentTime, 0.9);
       }, 100);
     } catch (e) { radioCtx = null; }
     return radioCtx;
@@ -1571,7 +1594,7 @@ window.addEventListener('DOMContentLoaded', () => {
       // short "key-up" burst of static when the radio starts
       if (radioNoiseGain) { const t = ctx.currentTime; radioNoiseGain.gain.cancelScheduledValues(t); radioNoiseGain.gain.setValueAtTime(0.35, t); radioNoiseGain.gain.exponentialRampToValueAtTime(0.035, t + 0.35); }
       return true;
-    } catch (e) { track.volume = Math.min(1, RADIO.calm * 2); return false; }
+    } catch (e) { track.volume = Math.min(1, RADIO.calm * 0.9); return false; }
   }
   function playMusic(track) {
     if (activeMusic === track && !track.paused) return;
@@ -2044,6 +2067,11 @@ window.addEventListener('DOMContentLoaded', () => {
     bladeBlack: glossMat(0x141211, 0.45, 0.45),
     charredBlack: glossMat(0x141414, 0.2, 0.85),
     glass: glossMat(0x38bdf8, 0.75, 0.15),
+    blackGlass: glossMat(0x0a0c0e, 0.75, 0.15),
+    runwayAsphalt: glossMat(0x4a4d50, 0.08, 0.92),
+    runwayLane: glossMat(0x2c2f33, 0.08, 0.95),
+    runwayPad: glossMat(0x63666a, 0.08, 0.9),
+    runwayPaint: new THREE.MeshBasicMaterial({ color: 0xeeeee6 }),
     yellow: glossMat(0xeab308, 0.45, 0.45),
     glowGreen: new THREE.MeshBasicMaterial({ color: 0x22c55e }),
     glowRed: new THREE.MeshBasicMaterial({ color: 0xef4444 }),
@@ -3137,7 +3165,7 @@ window.addEventListener('DOMContentLoaded', () => {
       const baseTier2 = new THREE.Mesh(new THREE.BoxGeometry(13.2, 0.45, 12.2), mat.concrete); baseTier2.position.y = 0.75;
       const hqHull = new THREE.Mesh(new THREE.BoxGeometry(9.6, 3.8, 8.2), mat.brightSilver); hqHull.position.set(0, 2.8, -0.6);
       const hqUpper = new THREE.Mesh(new THREE.BoxGeometry(7.2, 2.1, 5.6), mat.silver); hqUpper.position.set(0, 5.7, -0.8);
-      const controlGlass = new THREE.Mesh(new THREE.BoxGeometry(6.2, 0.9, 0.3), mat.glass); controlGlass.position.set(0, 5.8, 2.05);
+      const controlGlass = new THREE.Mesh(new THREE.BoxGeometry(6.2, 0.9, 0.3), mat.blackGlass); controlGlass.position.set(0, 5.8, 2.05);
       const roofCap = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.5, 4.4), mat.steel); roofCap.position.set(0, 6.95, -0.8);
       const towerLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.55, 5.6, 12), mat.steel); towerLeg.position.set(-4.2, 7.4, -2.8);
       const radarDish = new THREE.Group(); radarDish.position.set(-4.2, 10.4, -2.8);
@@ -3209,11 +3237,11 @@ window.addEventListener('DOMContentLoaded', () => {
       meshGroup.add(pad, mainH, roof, bayFrame, bayRecess, shutterDoor);
 
     } else if (type === 'airfield') {
-      const tarmac = new THREE.Mesh(new THREE.BoxGeometry(38, 0.4, 24), mat.concreteDark); tarmac.position.y = 0.2;
-      const leftLane = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.46, 20.4), mat.darkMetal); leftLane.position.set(-15.2, 0.24, 0);
-      const rightLane = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.46, 20.4), mat.darkMetal); rightLane.position.set(15.2, 0.24, 0);
-      const topConnector = new THREE.Mesh(new THREE.BoxGeometry(34.8, 0.46, 4.2), mat.darkMetal); topConnector.position.set(0, 0.24, -8.2);
-      const bottomConnector = new THREE.Mesh(new THREE.BoxGeometry(34.8, 0.46, 4.2), mat.darkMetal); bottomConnector.position.set(0, 0.24, 8.2);
+      const tarmac = new THREE.Mesh(new THREE.BoxGeometry(38, 0.4, 24), mat.runwayAsphalt); tarmac.position.y = 0.2;
+      const leftLane = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.46, 20.4), mat.runwayLane); leftLane.position.set(-15.2, 0.24, 0);
+      const rightLane = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.46, 20.4), mat.runwayLane); rightLane.position.set(15.2, 0.24, 0);
+      const topConnector = new THREE.Mesh(new THREE.BoxGeometry(34.8, 0.46, 4.2), mat.runwayLane); topConnector.position.set(0, 0.24, -8.2);
+      const bottomConnector = new THREE.Mesh(new THREE.BoxGeometry(34.8, 0.46, 4.2), mat.runwayLane); bottomConnector.position.set(0, 0.24, 8.2);
 
       [-9.2, 0.0, 9.2].forEach((mx) => {
         const migRoom = new THREE.Mesh(new THREE.BoxGeometry(7.0, 3.4, 5.2), mat.brightSilver); migRoom.position.set(mx, 2.0, -3.6);
@@ -3226,7 +3254,7 @@ window.addEventListener('DOMContentLoaded', () => {
       });
 
       [-9.2, 0.0, 9.2].forEach((hx) => {
-        const heliPadBase = new THREE.Mesh(new THREE.BoxGeometry(7.0, 0.55, 6.0), mat.concrete); heliPadBase.position.set(hx, 0.28, 3.2);
+        const heliPadBase = new THREE.Mesh(new THREE.BoxGeometry(7.0, 0.55, 6.0), mat.runwayPad); heliPadBase.position.set(hx, 0.28, 3.2);
         const hCircle = new THREE.Mesh(new THREE.RingGeometry(1.5, 1.95, 24), tTrim);
         hCircle.rotation.x = -Math.PI / 2; hCircle.position.set(hx, 0.58, 3.2);
         meshGroup.add(heliPadBase, hCircle);
@@ -3249,6 +3277,9 @@ window.addEventListener('DOMContentLoaded', () => {
       landingPoint = { x: -15.2, z: 8.2 };
       takeoffPoint = { x: 15.2, z: 8.2 };
       meshGroup.add(tarmac, leftLane, rightLane, topConnector, bottomConnector, afRadar);
+      const paint = (w, d, x, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, 0.04, d), mat.runwayPaint); m.position.set(x, 0.485, z); meshGroup.add(m); };
+      [-15.2, 15.2].forEach(x => { for (let z = -5.4; z <= 5.5; z += 2.7) paint(0.28, 1.4, x, z); paint(0.16, 20.4, x - 2.0, 0); paint(0.16, 20.4, x + 2.0, 0); });
+      [-8.2, 8.2].forEach(z => { for (let x = -11; x <= 11.1; x += 2.75) paint(1.4, 0.28, x, z); });
 
     } else if (type === 'cannon') {
       const base = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 3.3, 1.5, 14), mat.steel); base.position.y = 0.75;
@@ -3364,7 +3395,29 @@ window.addEventListener('DOMContentLoaded', () => {
       }
     }
 
-    return { meshGroup, gunHead, bays, runwayPath, landingPoint, takeoffPoint, shutterDoor, chimneyTipLocal };
+    let exitFx = null;
+    if (type === 'factory' || type === 'barracks') {
+      const big = type === 'factory';
+      const lampMat = new THREE.MeshBasicMaterial({ color: 0x3a1c08 });
+      const haloMat = new THREE.MeshBasicMaterial({ color: 0xffb020, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false });
+      const halos = [], tips = [];
+      (big ? [-4.0, 4.0] : [-2.2, 2.2]).forEach(x => {
+        const y = big ? 3.4 : 2.7, z = big ? 5.7 : 4.5;
+        const post = new THREE.Mesh(new THREE.BoxGeometry(0.18, y, 0.18), mat.trackBlack); post.position.set(x, y / 2, z);
+        const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.42, 12, 10), lampMat); lamp.position.set(x, y + 0.2, z);
+        const halo = new THREE.Mesh(new THREE.SphereGeometry(1.2, 12, 10), haloMat); halo.position.copy(lamp.position); halo.visible = false;
+        meshGroup.add(post, lamp, halo); halos.push(halo);
+      });
+      (big ? [[-4.6, 8.0, -3.8], [-2.8, 8.0, -3.8]] : [[-2.4, 4.8, -2.8], [2.4, 4.8, -2.8]]).forEach(([x, y, z]) => {
+        const h = big ? 3.0 : 3.4;
+        const stack = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.42, h, 12), mat.trackBlack); stack.position.set(x, y - h / 2, z);
+        const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.46, 0.2, 12), mat.steel); cap.position.set(x, y, z);
+        meshGroup.add(stack, cap); tips.push(cap);
+      });
+      exitFx = { lampMat, halos, tips, timer: 0, smokeCd: 0 };
+    }
+
+    return { meshGroup, gunHead, bays, runwayPath, landingPoint, takeoffPoint, shutterDoor, chimneyTipLocal, exitFx };
   }
 
   function rebuildGhostModel() {
@@ -3433,7 +3486,7 @@ window.addEventListener('DOMContentLoaded', () => {
     foundationGroup.rotation.y = rotY;
     const foundationBase = new THREE.Mesh(
       new THREE.BoxGeometry(spec.radius * 2.18, 0.20, spec.radius * 2.18),
-      mat.concreteDark
+      type === 'airfield' ? mat.runwayAsphalt : mat.concreteDark
     );
     foundationBase.position.y = 0.025;
     foundationBase.receiveShadow = true;
@@ -3441,13 +3494,13 @@ window.addEventListener('DOMContentLoaded', () => {
     foundationGroup.add(foundationBase);
     const foundationTrim = new THREE.Mesh(
       new THREE.BoxGeometry(spec.radius * 2.24, 0.075, spec.radius * 2.24),
-      mat.darkMetal
+      type === 'airfield' ? mat.runwayLane : mat.darkMetal
     );
     foundationTrim.position.y = 0.145;
     foundationGroup.add(foundationTrim);
     const foundationTop = new THREE.Mesh(
       new THREE.BoxGeometry(spec.radius * 2.12, 0.045, spec.radius * 2.12),
-      mat.concrete
+      type === 'airfield' ? mat.runwayAsphalt : mat.concrete
     );
     foundationTop.position.y = 0.17;
     foundationGroup.add(foundationTop);
@@ -3515,7 +3568,7 @@ window.addEventListener('DOMContentLoaded', () => {
       cooldown: 0.4, queue: [], bays, runwayPath, landingPoint, takeoffPoint,
       rallyX: x, rallyZ: z + spec.radius + 7,
       root, meshGroup, ring, gunHead: built.gunHead,
-      shutterDoor: built.shutterDoor, doorOpenTimer: 0,
+      shutterDoor: built.shutterDoor, doorOpenTimer: 0, exitFx: built.exitFx,
       buildRigGroup, buildBarGroup, barFill,
       constructing: !!isConstructing,
       buildProgress: 0,
@@ -4281,9 +4334,9 @@ window.addEventListener('DOMContentLoaded', () => {
     m.visible = false; scene.add(m);
     explosions.push({ mesh: m, active: false, t: 0, dur: 0.46, scale: 1, rotZ: 0 });
   }
-  function boom(x, y, z, scale = 1, snd = null) {
+  function boom(x, y, z, scale = 1, snd = null, localOnly = false) {
     if (window.combatPing) window.combatPing(Math.min(0.2, 0.025 + 0.05 * scale));
-    if (netRole === 'host' && (scale > 0.4 || netFxBuf.length < 40)) netFxPush(snd ? { k: 'b', x: fxR(x), y: fxR(y), z: fxR(z), s: fxR(scale), sn: snd } : { k: 'b', x: fxR(x), y: fxR(y), z: fxR(z), s: fxR(scale) });   // tiny bullet puffs are dropped when the buffer is busy
+    if (!localOnly && netRole === 'host' && (scale > 0.4 || netFxBuf.length < 40)) netFxPush(snd ? { k: 'b', x: fxR(x), y: fxR(y), z: fxR(z), s: fxR(scale), sn: snd } : { k: 'b', x: fxR(x), y: fxR(y), z: fxR(z), s: fxR(scale) });   // tiny bullet puffs are dropped when the buffer is busy
     if (Math.hypot(x - camTarget.x, z - camTarget.z) > 210) return;
     const e = explosions.find(item => !item.active);
     if (!e) return;
@@ -4329,93 +4382,233 @@ window.addEventListener('DOMContentLoaded', () => {
     return true;
   }
 
+  /* ---------- Death effects: tanks burn then blow up; fallen soldiers leave blood for a few seconds ---------- */
+  const deathWatch = new Set(), corpses = [], wrecks = [], deathDone = new WeakSet();
+  const bloodTex = (() => {
+    const c = document.createElement('canvas'); c.width = c.height = 128;
+    const x = c.getContext('2d'); x.fillStyle = '#6e0505';
+    const dot = (px, py, r) => { x.beginPath(); x.arc(px, py, r, 0, Math.PI * 2); x.fill(); };
+    dot(64, 64, 30);
+    for (let i = 0; i < 14; i++) { const a = i * 2.4, d = 20 + (i * 7) % 18; dot(64 + Math.cos(a) * d, 64 + Math.sin(a) * d, 6 + (i * 5) % 11); }
+    for (let i = 0; i < 18; i++) { const a = i * 1.7, d = 44 + (i * 11) % 16; dot(64 + Math.cos(a) * d, 64 + Math.sin(a) * d, 1.5 + i % 4); }
+    return new THREE.CanvasTexture(c);
+  })();
+  const bloodGeo = new THREE.PlaneGeometry(1, 1); bloodGeo.rotateX(-Math.PI / 2);
+
+  function deathFx(u) {
+    if (deathDone.has(u) || !u.root || !u.bodyGroup) return;
+    const soldier = isInfantryUnit(u.type), tank = u.type === 'tank' || u.type === 'rocket';
+    if (!soldier && !tank) return;
+    deathDone.add(u);
+    const group = new THREE.Group();
+    group.position.set(u.x, 0, u.z);
+    scene.remove(u.root);
+    u.bodyGroup.visible = true;
+    group.add(u.bodyGroup);
+    scene.add(group);
+    if (soldier) {
+      const blood = new THREE.Mesh(bloodGeo, new THREE.MeshBasicMaterial({ map: bloodTex, transparent: true, opacity: 0.92, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 }));
+      blood.position.set(u.x, 0.09, u.z); blood.rotation.y = Math.random() * Math.PI * 2; blood.scale.setScalar(0.3);
+      scene.add(blood);
+      u.bodyGroup.rotation.order = 'YXZ';
+      corpses.push({ group, body: u.bodyGroup, blood, t: 0 });
+      if (corpses.length > 60) removeCorpse(corpses.shift());
+    } else {
+      group.traverse(m => { if (m.isMesh) m.material = mat.charredBlack; });
+      wrecks.push({ group, turret: u.turret, t: 0, fireCd: 0, smokeCd: 0, blown: false });
+      if (window.playArmySound) window.playArmySound('burning', 0.7, { x: u.x, y: 1, z: u.z });
+    }
+  }
+  function removeCorpse(c) { scene.remove(c.group); scene.remove(c.blood); c.blood.material.dispose(); }
+  function clearDeathFx() {
+    corpses.splice(0).forEach(removeCorpse);
+    wrecks.splice(0).forEach(w => scene.remove(w.group));
+    deathWatch.clear();
+  }
+
+  function updateDeathFx(dt) {
+    for (const u of units) if (u.alive) deathWatch.add(u);
+    deathWatch.forEach(u => {
+      if (u.alive) return;
+      deathWatch.delete(u);
+      if (u.hp <= 0) deathFx(u);   // boarding a transport also sets alive=false, but keeps its health
+    });
+    for (let i = corpses.length - 1; i >= 0; i--) {
+      const c = corpses[i]; c.t += dt;
+      const fall = Math.min(1, c.t / 0.35);
+      c.body.rotation.x = -Math.PI / 2 * fall; c.body.position.y = 0.3 * fall;
+      c.blood.scale.setScalar(0.3 + 2.9 * Math.min(1, c.t / 1.6));
+      if (c.t > 6) { c.blood.material.opacity = 0.92 * Math.max(0, 1 - (c.t - 6) / 2); c.group.position.y = -(c.t - 6) * 0.4; }
+      if (c.t > 8) { removeCorpse(c); corpses.splice(i, 1); }
+    }
+    for (let i = wrecks.length - 1; i >= 0; i--) {
+      const w = wrecks[i], x = w.group.position.x, z = w.group.position.z; w.t += dt;
+      w.fireCd -= dt; w.smokeCd -= dt;
+      if (w.fireCd <= 0 && w.t < 6) {
+        w.fireCd = w.blown ? 0.18 : 0.07;
+        spawnTrail(x + (Math.random() - 0.5) * 2.2, 1.4, z + (Math.random() - 0.5) * 2.6, 'fire', 0, 2.2, 0, w.blown ? 1.0 : 1.5);
+      }
+      if (w.smokeCd <= 0 && w.t < 7) { w.smokeCd = 0.22; spawnTrail(x, 2.4, z, 'dark_smoke', 0.3, 3, 0, 2); }
+      if (!w.blown && w.t >= 3) {   // the ammunition goes off
+        w.blown = true;
+        boom(x, 1.2, z, 3.4, null, true);
+        for (let k = 0; k < 14; k++) spawnTrail(x, 1.5, z, 'fire', (Math.random() - 0.5) * 14, 4 + Math.random() * 9, (Math.random() - 0.5) * 14, 1.1);
+        if (w.turret) { w.turret.userData.vy = 13; }
+      }
+      if (w.blown && w.turret && w.turret.userData.vy !== undefined) {   // turret is thrown off and lands
+        const tr = w.turret;
+        tr.userData.vy -= 22 * dt; tr.position.y += tr.userData.vy * dt;
+        tr.position.x += 2.2 * dt; tr.rotation.x += 3.5 * dt; tr.rotation.z += 2 * dt;
+        if (tr.position.y <= 0.4 && tr.userData.vy < 0) { tr.position.y = 0.4; delete tr.userData.vy; }
+      }
+      if (w.t > 7) w.group.position.y -= dt * 1.2;
+      if (w.t > 9) { scene.remove(w.group); wrecks.splice(i, 1); }
+    }
+  }
+
   const introForwardActors = [];
+  const _exitPos = new THREE.Vector3();
   let introSpawnTimer = 0.9;
   let introCamShift = 0;
 
+  /* ---------- Cinematic action scene behind the start menu ---------- */
+  const CINE = { x: -35, z: 35, t: 0, shot: 0, boomCd: 0.4, jetCd: 1.5, waveCd: 4.5, shake: 0, hero: null, look: null };
+  const cineA = { x: 0.7071, z: -0.7071 }, cineS = { x: 0.7071, z: 0.7071 };   // attack axis / front line
+  const cinePoint = (a, s, h) => new THREE.Vector3(CINE.x + cineA.x * a + cineS.x * s, h, CINE.z + cineA.z * a + cineS.z * s);
+
+  // Two fixed lines facing each other with open ground between them.
   function spawnIntroForwardWave() {
-    const baseOffset = introCamShift;
-    const frontX = -35 + baseOffset * 0.65;
-    const frontZ = 35 - baseOffset * 0.65;
-
-    const pTypes = ['tank', 'rocket', 'technical', 'soldier', 'rpg_soldier', 'soldier', 'heli'];
-    pTypes.forEach((t, i) => {
-      const spread = (i - 3) * 3.8;
-      const u = createUnit(t, 'player', frontX - 24 + spread * 0.65, frontZ + 24 + spread * 0.65);
-      u.bodyGroup.rotation.y = Math.PI * 0.25;
-      introForwardActors.push({
-        unit: u,
-        vx: Math.sin(Math.PI * 0.25) * u.speed * 0.88,
-        vz: Math.cos(Math.PI * 0.25) * u.speed * 0.88,
-        fireCd: 0.35 + Math.random() * 0.65,
-        life: 14
+    const types = ['tank', 'soldier', 'rocket', 'soldier', 'tank', 'rpg_soldier', 'soldier', 'technical'];
+    [['player', -1, Math.PI * 0.75], ['enemy', 1, -Math.PI * 0.25]].forEach(([team, side, yaw]) => {
+      types.forEach((t, i) => {
+        const p = cinePoint(side * (22 + (i % 2) * 5), (i - 3.5) * 5.4, 0);
+        const u = createUnit(t, team, p.x, p.z);
+        u.bodyGroup.rotation.y = yaw;
+        u.root.position.set(u.x, 0, u.z);
+        introForwardActors.push({ unit: u, vx: 0, vz: 0, fireCd: 0.2 + Math.random() * 1.2, life: Infinity });
       });
-    });
-
-    const eTypes = ['tank', 'rocket', 'technical', 'soldier', 'rpg_soldier', 'soldier', 'heli'];
-    eTypes.forEach((t, i) => {
-      const spread = (i - 3) * 3.8;
-      const eu = createUnit(t, 'enemy', frontX + 24 + spread * 0.65, frontZ - 24 + spread * 0.65);
-      eu.bodyGroup.rotation.y = -Math.PI * 0.75;
-      introForwardActors.push({
-        unit: eu,
-        vx: Math.sin(-Math.PI * 0.75) * eu.speed * 0.88,
-        vz: Math.cos(-Math.PI * 0.75) * eu.speed * 0.88,
-        fireCd: 0.4 + Math.random() * 0.7,
-        life: 14
-      });
-    });
-
-    const mig = createUnit('mig', 'player', frontX - 42, frontZ + 42);
-    mig.airState = 'hold';
-    mig.missionState = 'hold';
-    mig.curHeight = 14.5;
-    mig.root.position.y = 14.5;
-    mig.bodyGroup.rotation.y = Math.PI * 0.25;
-    introForwardActors.push({
-      unit: mig,
-      isJet: true,
-      vx: Math.sin(Math.PI * 0.25) * 35,
-      vz: Math.cos(Math.PI * 0.25) * 35,
-      fireCd: 0.45,
-      life: 6.5
     });
   }
 
+  function spawnCineJet(side, s, h) {
+    const p = cinePoint(side * 75, s, 0), yaw = side < 0 ? Math.PI * 0.75 : -Math.PI * 0.25;
+    const jet = createUnit('mig', side < 0 ? 'player' : 'enemy', p.x, p.z);
+    jet.airState = 'hold'; jet.missionState = 'hold'; jet.curHeight = h; jet.root.position.y = h;
+    jet.bodyGroup.rotation.y = yaw;
+    introForwardActors.push({ unit: jet, isJet: true, vx: Math.sin(yaw) * 34, vz: Math.cos(yaw) * 34, fireCd: 0.3, life: 4.6 });
+    return jet;
+  }
+
+  // Sunset war sky, used only behind the menu: a gradient sky dome, and no scenery on the horizon.
+  let cineSaved = null, cineSky = null;
+  const CINE_HORIZON = 0xd8894a;
+  function cineSkyDome() {
+    if (cineSky) return cineSky;
+    const g = new THREE.SphereGeometry(600, 32, 24), pos = g.attributes.position, col = [];
+    const low = new THREE.Color(CINE_HORIZON), mid = new THREE.Color(0x8d5560), top = new THREE.Color(0x1d2a4a), c = new THREE.Color();
+    for (let i = 0; i < pos.count; i++) {
+      const h = Math.max(0, pos.getY(i) / 600);
+      if (h < 0.16) c.copy(low).lerp(mid, h / 0.16); else c.copy(mid).lerp(top, Math.min(1, (h - 0.16) / 0.4));
+      col.push(c.r, c.g, c.b);
+    }
+    g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    cineSky = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false, depthWrite: false, toneMapped: false }));
+    cineSky.renderOrder = -10; cineSky.frustumCulled = false;
+    return cineSky;
+  }
+  function cineScenery(visible) {
+    scene.children.forEach(o => { if (o.userData.menuHide) o.visible = visible; });
+    supplyNodes.forEach(n => { n.mesh.visible = visible; });
+  }
+  function cineLook() {
+    if (!cineSaved) {
+      cineSaved = {
+        bg: scene.background && scene.background.clone(), fog: scene.fog ? { c: scene.fog.color.clone(), n: scene.fog.near, f: scene.fog.far } : null,
+        sun: dirLight.color.clone(), sunI: dirLight.intensity, rim: backLight.color.clone(), rimI: backLight.intensity
+      };
+    }
+    const sky = cineSkyDome(); if (!sky.parent) scene.add(sky);
+    sky.position.set(camera.position.x, 0, camera.position.z);
+    cineScenery(false);
+    if (scene.fog) { scene.fog.color.setHex(CINE_HORIZON); scene.fog.near = 55; scene.fog.far = 170; }
+    dirLight.color.setHex(0xffa04d); backLight.color.setHex(0x5b78c8); backLight.intensity = 0.8;
+  }
+  function cineRestore() {
+    if (!cineSaved) return;
+    if (cineSky) scene.remove(cineSky);
+    cineScenery(true);
+    if (cineSaved.bg && scene.background) scene.background.copy(cineSaved.bg);
+    if (cineSaved.fog && scene.fog) { scene.fog.color.copy(cineSaved.fog.c); scene.fog.near = cineSaved.fog.n; scene.fog.far = cineSaved.fog.f; }
+    dirLight.color.copy(cineSaved.sun); dirLight.intensity = cineSaved.sunI;
+    backLight.color.copy(cineSaved.rim); backLight.intensity = cineSaved.rimI;
+    cineSaved = null;
+  }
+
+  // Each shot: [seconds, camera position(k), look-at point(k)], k goes 0..1.
+  const CINE_SHOTS = [
+    [5.5, k => cinePoint(-50 + 20 * k, 11 - 4 * k, 6 + 3 * k), () => cinePoint(6, 0, 8)],            // push in over our line
+    [5.5, k => cinePoint(-20 + 36 * k, 46, 7), k => cinePoint(-6 + 12 * k, 0, 7)],                  // side tracking shot
+    [4.2, () => null, () => null],                                                                  // chase the jet
+    [5.5, k => cinePoint(46 - 18 * k, -16 + 6 * k, 5), () => cinePoint(-6, 0, 8)],                   // low, facing the enemy
+    [6.0, k => cinePoint(Math.cos(2.2 + 1.5 * k) * 48, Math.sin(2.2 + 1.5 * k) * 48, 10 + 24 * k), () => cinePoint(0, 0, 6)]  // crane up
+  ];
+  const cineFade = () => document.getElementById('cine-fade');
+
   function setupIntro3DBattleScene() {
     introForwardActors.length = 0;
-    introCamShift = 0;
-    introSpawnTimer = 1.3;
-    camTarget.set(-35, 0, 35);
-    camera.position.set(-35, 46, 81);
+    CINE.t = 0; CINE.shot = 0; CINE.hero = null;
+    camTarget.set(CINE.x, 0, CINE.z);
+    camera.position.copy(CINE_SHOTS[0][1](0));
     camera.lookAt(camTarget);
     spawnIntroForwardWave();
   }
 
-  function updateIntro3DBattle(dt) {
-    introCamShift += 5.2 * dt;
-    if (introCamShift > 110) introCamShift = -45;
-    const focusX = -35 + introCamShift * 0.65;
-    const focusZ = 35 - introCamShift * 0.65;
-    camTarget.lerp(new THREE.Vector3(focusX, 0, focusZ), Math.min(1, 3.5 * dt));
+  function updateCineCamera(dt) {
+    cineLook();
+    let shot = CINE_SHOTS[CINE.shot];
+    CINE.t += dt;
+    if (CINE.t >= shot[0]) {
+      CINE.t = 0; CINE.shot = (CINE.shot + 1) % CINE_SHOTS.length; shot = CINE_SHOTS[CINE.shot];
+      if (CINE.shot === 2) CINE.hero = spawnCineJet(-1, 6, 17);
+    }
+    const k = CINE.t / shot[0];
+    let pos = shot[1](k), look = shot[2](k);
+    if (CINE.shot === 2 && CINE.hero) {
+      const j = CINE.hero;
+      pos = new THREE.Vector3(j.x - cineA.x * 17 + cineS.x * 7, j.curHeight + 6, j.z - cineA.z * 17 + cineS.z * 7);
+      look = new THREE.Vector3(j.x + cineA.x * 12, j.curHeight - 2, j.z + cineA.z * 12);
+    }
+    camera.position.copy(pos);
+    CINE.shake = Math.max(0, CINE.shake - dt * 2.5);
+    camera.position.x += (Math.random() - 0.5) * CINE.shake;
+    camera.position.y += (Math.random() - 0.5) * CINE.shake;
+    camTarget.set(CINE.x, 0, CINE.z);
+    camera.lookAt(look);
+    const fade = cineFade();
+    if (fade) fade.style.opacity = String(Math.max(0, 1 - Math.min(CINE.t, shot[0] - CINE.t) / 0.3));
 
-    const orbitAngle = Math.sin(performance.now() * 0.00032) * 0.35;
-    const viewDist = 48;
-    const desiredCamPos = camTarget.clone().add(new THREE.Vector3(
-      Math.sin(orbitAngle) * viewDist,
-      44,
-      Math.cos(orbitAngle) * viewDist
-    ));
-    camera.position.lerp(desiredCamPos, Math.min(1, 3.8 * dt));
-    camera.lookAt(camTarget);
+    // artillery, burning ground and fly-bys
+    CINE.boomCd -= dt;
+    if (CINE.boomCd <= 0) {
+      CINE.boomCd = 0.3 + Math.random() * 0.6;
+      const p = cinePoint((Math.random() - 0.5) * 24, (Math.random() - 0.5) * 52, 0);
+      const big = Math.random() < 0.35;
+      boom(p.x, 0.6, p.z, big ? 3.4 : 1.7);
+      for (let i = 0; i < (big ? 7 : 3); i++) spawnTrail(p.x, 0.8, p.z, 'fire', (Math.random() - 0.5) * 7, 3 + Math.random() * 7, (Math.random() - 0.5) * 7, 0.8);
+      if (big) { spawnTrail(p.x, 2, p.z, 'dark_smoke', 0, 3.5, 0, 4); CINE.shake = Math.min(1.1, CINE.shake + 0.7); }
+    }
+    if (Math.random() < dt * 9) {
+      const i = Math.floor(Math.random() * 4), p = cinePoint([-8, 4, 10, -2][i], [-20, -6, 12, 22][i], 0);
+      spawnTrail(p.x, 0.5, p.z, Math.random() < 0.5 ? 'fire' : 'dark_smoke', 0.6, 3, 0, 2);
+    }
+    CINE.jetCd -= dt;
+    if (CINE.jetCd <= 0) { CINE.jetCd = 4.5 + Math.random() * 2; spawnCineJet(Math.random() < 0.5 ? -1 : 1, (Math.random() - 0.5) * 36, 13 + Math.random() * 6); }
+  }
+
+  function updateIntro3DBattle(dt) {
+    updateCineCamera(dt);
 
     for (const part of animatedParts) part.mesh.rotation[part.axis] += part.speed * dt;
-
-    introSpawnTimer -= dt;
-    if (introSpawnTimer <= 0) {
-      introSpawnTimer = 2.4;
-      spawnIntroForwardWave();
-    }
 
     for (let i = introForwardActors.length - 1; i >= 0; i--) {
       const act = introForwardActors[i];
@@ -4442,10 +4635,8 @@ window.addEventListener('DOMContentLoaded', () => {
         }
       } else {
         if (u.type === 'tank' || u.type === 'rocket' || u.type === 'technical') {
-          if (Math.random() < 0.32) spawnTankTracks(u.x, u.z, u.bodyGroup.rotation.y);
-          if (Math.random() < 0.25) spawnTrail(u.x - act.vx * 0.25, 0.85, u.z - act.vz * 0.25, 'smoke', 0, 1.4, 0, 0.78);
         } else if (isInfantryUnit(u.type) && u.soldierRig) {
-          const anim = u.type === 'rpg_soldier' ? 'run' : 'shoot_walk';
+          const anim = u.type === 'rpg_soldier' ? 'kneel_shoot' : 'shoot_idle';
           updateSoldierRigAnimation(u.soldierRig, anim, u.animTime, 1.0, u.recoilTimer * 4.5, 0);
         }
         const yPos = u.isAir ? (u.baseHeight + Math.sin(performance.now() * 0.004 + i) * 0.9) : 0;
@@ -4631,11 +4822,23 @@ window.addEventListener('DOMContentLoaded', () => {
       b + ' .tactical-panel, ' + b + ' #left-panel, ' + b + ' #center-panel, ' + b + ' #right-panel, ' + b + ' #coalition-menu { background-color:' + cfg.bg + ' !important; border-color:' + cfg.border + ' !important; }\n' +
       b + ' .modern-btn, ' + b + ' .modern-cmd-card, ' + b + ' .coalition-card { background-color:' + cfg.btn + '; border-color:' + cfg.border + '; }';
   }
+  // A unit appearing next to a friendly factory / barracks switches on its lamps and chimneys.
+  { const _cu0 = createUnit; createUnit = function () {
+      const u = _cu0.apply(this, arguments);
+      if (u && state.gameStarted && !u.isAir && u.type !== 'harvester') {
+        let best = null, bd = 16;
+        for (const b of buildings) { if (!b.exitFx || !b.alive || b.constructing || b.team !== u.team) continue; const d = Math.hypot(b.x - u.x, b.z - u.z); if (d < bd) { bd = d; best = b; } }
+        if (best) best.exitFx.timer = 3.5;
+      }
+      return u;
+  }; }
   // Every new unit / building receives its team's current skin.
   { const _cu = createUnit; createUnit = function () { const u = _cu.apply(this, arguments); if (u && u.root) applySkinToRoot(u.root, state.teamSkin[u.team] || 'default'); return u; }; }
   { const _cb = createBuilding; createBuilding = function () { const b = _cb.apply(this, arguments); if (b && b.root) applySkinToRoot(b.root, state.teamSkin[b.team] || 'default'); return b; }; }
 
   function initRealMatchWorld() {
+    cineRestore();
+    clearDeathFx();
     for (const u of units) scene.remove(u.root);
     for (const b of buildings) scene.remove(b.root);
     for (const cs of coalitionStrikes) scene.remove(cs.mesh);
@@ -4770,8 +4973,10 @@ window.addEventListener('DOMContentLoaded', () => {
     if (withBlast && obj.alive && !obj.selling) {
       boom(obj.x, obj.kind === 'building' ? 2 : 1, obj.z, obj.kind === 'building' ? 2.2 : (isInfantryUnit(obj.type) ? 0.6 : 1.3));
     }
+    const died = withBlast && obj.alive && obj.kind !== 'building';
     obj.alive = false;
     if (obj.root) scene.remove(obj.root);
+    if (died) deathFx(obj);
     netEntityMap.delete(id);
     const arr = obj.kind === 'building' ? buildings : units;
     const k = arr.indexOf(obj); if (k >= 0) arr.splice(k, 1);
@@ -5385,53 +5590,37 @@ window.addEventListener('DOMContentLoaded', () => {
   function renderFactionChoices(factions) {
     const list = document.getElementById('faction-list');
     list.innerHTML = '';
-    const groups = [
-      { key:'player', title:'YOUR COUNTRY', selected:selectedPlayerFactionId, set:id=>{selectedPlayerFactionId=id;} },
-      { key:'bot', title:'BOT COUNTRY', selected:selectedBotFactionId, set:id=>{selectedBotFactionId=id;} }
-    ];
-    groups.forEach(group => {
-      const section = document.createElement('section');
-      section.className = 'faction-choice-group';
-      const heading = document.createElement('div');
-      heading.className = 'faction-choice-heading';
-      heading.textContent = group.title;
-      section.appendChild(heading);
-      const options = document.createElement('div');
-      options.className = 'faction-choice-options';
-      factions.forEach(faction => {
-        const option = document.createElement('button');
-        option.type = 'button';
-        option.className = 'faction-option' + (group.selected === faction.id ? ' selected' : '');
-        option.setAttribute('aria-pressed', String(group.selected === faction.id));
-        const flag = document.createElement('span');
-        flag.className = 'faction-flag';
-        flag.innerHTML = faction.flagSvg;
-        const info = document.createElement('span');
-        const name = document.createElement('span'); name.className = 'faction-name'; name.textContent = faction.name;
-        const sub = document.createElement('div'); sub.className = 'faction-sub'; const denied = [].concat(faction.deniedUnits || [], faction.deniedBuildings || []).map(x => x.replace(/_/g, ' ').toUpperCase());
-        sub.textContent = denied.length ? 'No ' + denied.join(', ') : 'No restrictions';
-        info.append(name, sub); option.append(flag, info);
-        option.onclick = () => {
-          group.set(faction.id);
-          renderFactionChoices(factions);
-        };
-        options.appendChild(option);
-      });
-      section.appendChild(options);
-      list.appendChild(section);
+    let starting = false;
+    factions.forEach(faction => {
+      const option = document.createElement('button');
+      option.type = 'button';
+      option.className = 'faction-option';
+      option.setAttribute('aria-label', faction.name);
+      const flag = document.createElement('span');
+      flag.className = 'faction-flag';
+      flag.innerHTML = faction.flagSvg;
+      option.appendChild(flag);
+      option.onclick = () => {
+        if (starting) return; starting = true;
+        selectedPlayerFactionId = faction.id;
+        selectedBotFactionId = (factions.find(f => f.id !== faction.id) || faction).id;   // the bot takes the other flag
+        option.classList.add('selected');
+        document.getElementById('faction-confirm').onclick().finally(() => { starting = false; });
+      };
+      list.appendChild(option);
     });
   }
   document.getElementById('btn-start-game').onclick = async () => {
     const picker = document.getElementById('faction-picker');
     const status = document.getElementById('faction-status');
     picker.style.display = 'flex';
-    status.textContent = 'Loading country flags…';
+    status.textContent = '…';
     document.getElementById('faction-confirm').disabled = true;
     try {
       const factions = [];
       for (const id of AVAILABLE_FACTIONS) factions.push(await loadFactionFile(id));
       renderFactionChoices(factions);
-      status.textContent = 'Choose your country and the bot country.';
+      status.textContent = '';
       document.getElementById('faction-confirm').disabled = false;
     } catch (error) {
       status.textContent = 'Country loading failed: ' + error.message;
@@ -6769,10 +6958,16 @@ window.addEventListener('DOMContentLoaded', () => {
         p.z += p.vz * dt;
         if (p.kind === 'rocket' || p.kind === 'aa') p.vy -= 26 * dt;
         p.mesh.position.set(p.x, Math.max(0.2, p.y), p.z);
+        if (p.visualGroup) {   // rockets have their own model: move it with the shot
+          p.visualGroup.position.set(p.x, Math.max(0.2, p.y), p.z);
+          p.visualGroup.lookAt(p.x + p.vx, p.y + p.vy, p.z + p.vz);
+          if (Math.random() < 0.5) spawnTrail(p.x, p.y, p.z, 'smoke', 0, 0.4, 0, 0.6);
+        }
         if (p.life <= 0 || p.y <= 0.25) {
           boom(p.x, Math.max(0.3, p.y), p.z, p.kind === 'bullet' ? 0.35 : 0.85);
           p.active = false;
           p.mesh.visible = false;
+          if (p.visualGroup) { scene.remove(p.visualGroup); p.visualGroup = null; }
         }
       }
       if (VFX) VFX.beforeRender(); renderer.render(scene, camera);
@@ -6798,6 +6993,7 @@ window.addEventListener('DOMContentLoaded', () => {
 
     for (const part of animatedParts) part.mesh.rotation[part.axis] += part.speed * dt;
 
+    updateDeathFx(dt);
     const nowSec = now * 0.001;
     for (let i = flutteringFlags.length - 1; i >= 0; i--) {
       const fl = flutteringFlags[i];
@@ -6887,6 +7083,7 @@ window.addEventListener('DOMContentLoaded', () => {
           pans[k] = Math.max(-0.85, Math.min(0.85, (ax * rx + az * rz) / 45));
         }
       }
+      if (state.gameStarted && !state.gameOver) lv.wind = 0.09 + 0.2 * (window.combatLevel ? window.combatLevel() : 0);   // wind under the gunfire
       window.armyLoopUpdate(lv, pans);
     }
     if (netRole !== 'guest') {   // the guest receives its star count from the host snapshot
@@ -6961,6 +7158,17 @@ window.addEventListener('DOMContentLoaded', () => {
           refreshHUD();
         }
         continue;
+      }
+      const fx = b.exitFx;
+      if (fx && fx.timer > 0) {
+        fx.timer -= dt; fx.smokeCd -= dt;
+        const on = fx.timer > 0 && Math.floor(fx.timer * 5) % 2 === 0;
+        fx.lampMat.color.setHex(on ? 0xffd23f : 0x3a1c08);
+        fx.halos.forEach(h => { h.visible = on; });
+        if (fx.timer > 0 && fx.smokeCd <= 0) {
+          fx.smokeCd = 0.15;
+          fx.tips.forEach(tip => { tip.getWorldPosition(_exitPos); spawnTrail(_exitPos.x, _exitPos.y + 0.4, _exitPos.z, 'dark_smoke', 0.4, 2.4, 0, 0.9); });
+        }
       }
       if (b.shutterDoor) {
         if (b.doorOpenTimer > 0) b.doorOpenTimer -= dt;
@@ -7837,6 +8045,7 @@ window.addEventListener('DOMContentLoaded', () => {
       const p = projectiles[i];
       if (!p.active) continue;
       p.life -= dt;
+      let hitSurface = 'impactGround';
       if (p.kind === 'drone' && !p.isFalling && !p.cosmetic) {
         // Nearby riflemen fire automatically at hostile drones.
         for(const g of units){ if(!g.alive || g.team===p.team || !['soldier','machine_gunner'].includes(g.type)) continue; g.antiDroneTimer=Math.max(0,(g.antiDroneTimer||0)-dt); if(Math.hypot(g.x-p.x,g.z-p.z)<30 && g.antiDroneTimer<=0){g.antiDroneTimer=.9; const b=fireProj(g.x,1.5,g.z,p.x,p.y,p.z,g.team,0,'bullet',null,'rifle'); if(b)b.targetProjectile=p;} }
@@ -7928,7 +8137,7 @@ window.addEventListener('DOMContentLoaded', () => {
               checkEndGameCondition();
             }
           }
-          hit = true;
+          hit = true; hitSurface = 'impactUnit';
         }
       } }
       if (!hit && p.y <= 3.8) {
@@ -7945,7 +8154,7 @@ window.addEventListener('DOMContentLoaded', () => {
               refreshHUD();
               checkEndGameCondition();
             }
-            hit = true; break;
+            hit = true; hitSurface = 'impactBuilding'; break;
           }
         }
       }
@@ -8005,7 +8214,8 @@ window.addEventListener('DOMContentLoaded', () => {
       }
       if(p.kind==='drone'&&p.isFalling&&(p.y<=.25||p.life<=0)){boom(p.x,.4,p.z,1.1,p.impact);hit=true;}
       if (hit || (p.life <= 0 && p.kind!=='drone') || p.y <= 0.25) {
-        if(p.kind!=='net' && !(p.kind==='drone'&&p.isFalling)) boom(p.x, Math.max(0.3, p.y), p.z, p.kind === 'bullet' ? 0.35 : (p.kind === 'rocket' || p.kind === 'aa' ? 1.05 : (p.kind === 'drone' ? 2.8 : (p.kind === 'shell' || p.kind === 'mortar_shell' ? 1.9 : 0.72))), p.impact);
+        if (p.kind !== 'net' && p.kind !== 'bullet' && window.playArmySound) window.playArmySound(hitSurface, 0.6, { x: p.x, y: Math.max(0.3, p.y), z: p.z });
+        if(p.kind!=='net' && !(p.kind==='drone'&&p.isFalling)) boom(p.x, Math.max(0.3, p.y), p.z, p.kind === 'bullet' ? 0.35 : (p.kind === 'rocket' || p.kind === 'aa' ? 1.05 : (p.kind === 'drone' ? 2.8 : (p.kind === 'shell' || p.kind === 'mortar_shell' ? 1.9 : 0.72))), p.kind === 'bullet' ? hitSurface : p.impact);
         p.active = false;
         p.mesh.visible = false;
         if (p.visualGroup) { scene.remove(p.visualGroup); p.visualGroup = null; }
@@ -8317,7 +8527,7 @@ window.addEventListener('DOMContentLoaded', () => {
       cloudMesh.rotation.x = -Math.PI / 2;
       cloudMesh.position.y = 26;
       cloudMesh.renderOrder = -1;
-      scene.add(cloudMesh);
+      cloudMesh.userData.menuHide = true; scene.add(cloudMesh);
     });
 
     /* ---------- soft blob shadows: ONE instanced draw call for every unit and building ---------- */
@@ -8470,7 +8680,7 @@ window.addEventListener('DOMContentLoaded', () => {
         rockHidden.push(0);
       }
       rocks.frustumCulled = false;
-      scene.add(rocks);
+      rocks.userData.menuHide = true; scene.add(rocks);
     });
     safe('grass', () => {
       const R = rng(9917), N = 1200;
@@ -8517,7 +8727,7 @@ window.addEventListener('DOMContentLoaded', () => {
         grassHidden.push(0);
       }
       grass.frustumCulled = false;
-      scene.add(grass);
+      grass.userData.menuHide = true; scene.add(grass);
     });
     const _e = new THREE.Euler();
     function rebuildProps() {
