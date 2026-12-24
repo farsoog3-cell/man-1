@@ -1042,6 +1042,11 @@
   #profile-current-flag svg { object-fit:cover; }
   #profile-current-skin { border:1px solid #ffffff55; border-radius:4px; }
   .profile-menu-icon svg { width:100%; height:100%; filter:drop-shadow(0 2px 2px #0009); }
+  #btn-gfx { display:inline-flex; align-items:center; justify-content:center; gap:4px; }
+  #btn-gfx svg { width:14px; height:14px; }
+  #btn-gfx > * { pointer-events:none; }
+  .cmd-flag { display:inline-block; width:18px; height:12px; overflow:hidden; border:1px solid #ffffff66; border-radius:2px; vertical-align:middle; }
+  .cmd-flag svg { display:block; width:100%; height:100%; }
 </style>
 </head>
 <body>
@@ -6402,7 +6407,8 @@ window.addEventListener('DOMContentLoaded', () => {
     } else if (state.selected.length === 1) {
       const s = state.selected[0];
       const ammoIcons = s.type === 'mig' ? `<span class="cmd-cost">${'▲'.repeat(s.ammo)}</span>` : (s.type === 'apc' ? `<span class="cmd-cost">${(s.passengers||[]).length}/9</span>` : ((s.type === 'technical' || s.type === 'heli') ? `<span class="cmd-cost">${s.reloadTimer > 0 ? 'RELOAD' : `${s.shotsInClip}/60`}</span>` : ''));
-      const teamDot = s.team === 'enemy' ? '🔴' : '🟢';
+      const teamFlag = getFactionForTeam(s.team);
+      const teamDot = teamFlag && teamFlag.flagSvg ? `<i class="cmd-flag">${teamFlag.flagSvg}</i>` : (s.team === 'enemy' ? '🔴' : '🟢');
       badgeWrap.innerHTML = `${render3DImg(s.type, s.kind === 'building', 'render-3d-mini')}<span>${teamDot}</span><span class="cmd-count">×1</span>${ammoIcons}`;
       hpFill.style.width = Math.max(0, (s.hp / s.maxHp) * 100) + '%';
 
@@ -8633,7 +8639,7 @@ window.addEventListener('DOMContentLoaded', () => {
      - Every effect is a cheap trick: single draw calls, instancing, pooled
        sprites, one-time baked textures. No real-time shadow maps, no post FX.
      - Auto quality governor lowers the tier if the frame rate drops.
-     - Button "🎨" in the top bar: A (auto) / H / M / L.
+     - Graphics button in the top bar: A (auto) / H / M / L.
      ===================================================================== */
   VFX = (function () {
     const api = { beforeRender() {}, tier: 1 };
@@ -8944,7 +8950,7 @@ window.addEventListener('DOMContentLoaded', () => {
       fsBtn.parentNode.insertBefore(btn, fsBtn.nextSibling);
     }
     const TIER_NAME = ['L', 'M', 'H'];
-    function updateLabel() { btn.textContent = '🎨 ' + (mode === 'auto' ? 'A·' : '') + TIER_NAME[tier]; }
+    function updateLabel() { btn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h9M19 6h1M4 12h3M13 12h7M4 18h11M21 18h-1"/><circle cx="16" cy="6" r="2.4"/><circle cx="10" cy="12" r="2.4"/><circle cx="18" cy="18" r="2.4"/></svg><span>' + (mode === 'auto' ? 'A·' : '') + TIER_NAME[tier] + '</span>'; }
     btn.addEventListener('click', (ev) => {
       ev.stopPropagation();
       const order = ['auto', '2', '1', '0'];
