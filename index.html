@@ -2737,8 +2737,8 @@ window.addEventListener('DOMContentLoaded', () => {
     tank:        { cost: 750, hp: 380, speed: 8.2, range: 42, dmg: 115, rate: 1.4, radius: 2.1, time: 4.0 },
     harvester:   { cost: 600, hp: 340, speed: 5.5, range: 0, dmg: 0, rate: 0, radius: 2.3, time: 3.0 },
     apc:         { cost: 1250, hp: 680, speed: 8.8, range: 31, dmg: 10, rate: 0.16, radius: 2.65, time: 5.0 },
-    detector:    { cost: 600, hp: 260, speed: 13, range: 0, dmg: 0, rate: 0, radius: 2.0, time: 3.5 },
-    suicide_car:{ cost: 850, hp: 185, speed: 30, range: 10, dmg: 0, rate: 0, radius: 2.15, time: 3.8 },
+    detector:    { cost: 600, hp: 260, speed: 13, range: 30, dmg: 9, rate: 0.14, radius: 2.0, time: 3.5 },
+    suicide_car:{ cost: 850, hp: 185, speed: 22, range: 10, dmg: 0, rate: 0, radius: 2.15, time: 3.8 },
     heli:        { cost: 1100, hp: 320, speed: 18.5, range: 48, dmg: 11, rate: 0.075, radius: 2.0, time: 4.5 },
     mig:         { cost: 1400, hp: 380, speed: 31.0, range: 118, dmg: 225, rate: 0.48, radius: 2.2, time: 5.0 }
   };
@@ -4032,12 +4032,22 @@ window.addEventListener('DOMContentLoaded', () => {
       bodyGroup.add(hull,upper,nose,windshield,turret,rearDoor);
 
     } else if (type === 'detector') {
-      const add = (g, m, x, y, z) => { const o = trackMesh(new THREE.Mesh(g, m)); o.position.set(x, y, z); bodyGroup.add(o); return o; };
-      add(new THREE.BoxGeometry(2.1, 0.7, 3.6), mat.brightSilver, 0, 0.85, 0);
-      add(new THREE.BoxGeometry(1.9, 0.75, 1.5), mat.silver, 0, 1.55, 0.6);
-      [-1.1, 1.1].forEach(x => [-1.2, 1.2].forEach(z => { add(new THREE.CylinderGeometry(0.52, 0.52, 0.42, 14), mat.trackBlack, x, 0.52, z).rotation.z = Math.PI / 2; }));
-      add(new THREE.CylinderGeometry(0.09, 0.12, 1.5, 8), mat.migDark, 0, 1.95, -0.9);
-      add(new THREE.SphereGeometry(0.85, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), mat.migBody, 0, 2.75, -0.9).rotation.x = Math.PI * 0.62;
+      const G = buildUnitModelGroup.detGeo || (buildUnitModelGroup.detGeo = {
+        hull: new THREE.BoxGeometry(2.1, 0.7, 3.6), cab: new THREE.BoxGeometry(1.9, 0.75, 1.5),
+        wheel: new THREE.CylinderGeometry(0.52, 0.52, 0.42, 10).rotateZ(Math.PI / 2),
+        dish: new THREE.CylinderGeometry(0.75, 0.25, 0.3, 10).rotateX(Math.PI / 3),
+        barrel: new THREE.CylinderGeometry(0.07, 0.09, 1.5, 8).rotateX(Math.PI / 2), mount: new THREE.BoxGeometry(0.55, 0.4, 0.6)
+      });
+      const add = (parent, g, m, x, y, z) => { const o = trackMesh(new THREE.Mesh(g, m)); o.position.set(x, y, z); parent.add(o); return o; };
+      add(bodyGroup, G.hull, mat.brightSilver, 0, 0.85, 0);
+      add(bodyGroup, G.cab, mat.brightSilver, 0, 1.55, 0.6);
+      [-1.1, 1.1].forEach(x => [-1.2, 1.2].forEach(z => add(bodyGroup, G.wheel, mat.trackBlack, x, 0.52, z)));
+      add(bodyGroup, G.dish, mat.steel, 0, 1.75, -1.2);
+      turret = new THREE.Group(); turret.position.set(0, 2.1, 0.5);
+      barrelGroup = new THREE.Group();
+      add(turret, G.mount, mat.trackBlack, 0, 0, 0);
+      add(barrelGroup, G.barrel, mat.steel, 0, 0.08, 0.95);
+      turret.add(barrelGroup); bodyGroup.add(turret);
     } else if (type === 'suicide_car') {
       // مركبة هجومية خفيفة سريعة ذات هيكل منخفض وصندوق حمولة محمي.
       const chassis=trackMesh(new THREE.Mesh(new THREE.BoxGeometry(1.95,0.48,3.65),mat.brightSilver));
@@ -6276,7 +6286,7 @@ window.addEventListener('DOMContentLoaded', () => {
         if (selectedUnits.some(u => u.type === 'suicide_car')) {
           const btn = document.createElement('button');
           btn.className = 'modern-cmd-card' + (state.disguiseMode ? ' selected-build' : '');
-          btn.innerHTML = `${render3DImg('tank', false, 'render-3d-thumb')}<span class="cmd-name">${state.disguiseMode ? 'اختر دبابة العدو' : 'تنكّر'}</span>`;
+          btn.innerHTML = `${render3DImg('tank', false, 'render-3d-thumb')}<span class="cmd-name">${state.disguiseMode ? 'اختر وحدة للعدو' : 'تنكّر'}</span>`;
           btn.onclick = () => { state.disguiseMode = !state.disguiseMode; refreshHUD(); };
           rightPanel.appendChild(btn);
         }
@@ -6642,7 +6652,6 @@ window.addEventListener('DOMContentLoaded', () => {
   }
 
   function isHidden(o) { return !!(o && o.disguise); }
-  const DISGUISE_TYPES = ['tank', 'rocket', 'apc'];
   function setDisguise(u, type) {
     const built = buildUnitModelGroup(type || u.type, type ? (u.team === 'player' ? 'enemy' : 'player') : u.team, false);
     built.bodyGroup.rotation.y = u.bodyGroup.rotation.y;
@@ -6651,7 +6660,7 @@ window.addEventListener('DOMContentLoaded', () => {
     u.disguise = type || null;
   }
   function disguiseCars(cars, target) {
-    if (!target || target.kind !== 'unit' || !target.alive || !DISGUISE_TYPES.includes(target.type)) return;
+    if (!target || target.kind !== 'unit' || !target.alive || target.isAir || isInfantryUnit(target.type)) return;
     cars.forEach(u => { if (u.alive && u.type === 'suicide_car' && u.team !== target.team) { setDisguise(u, target.type); u.target = null; u.hasMove = false; } });
   }
   function handleDisguisePick(clicked) {
@@ -8286,13 +8295,13 @@ window.addEventListener('DOMContentLoaded', () => {
               if (u.type === 'mortar_soldier') {
                 muzzleX = u.x + Math.sin(u.bodyGroup.rotation.y) * 0.72;
                 muzzleZ = u.z + Math.cos(u.bodyGroup.rotation.y) * 0.72;
-              } else if ((u.type === 'technical' || u.type === 'apc') && u.turret) {
+              } else if ((u.type === 'technical' || u.type === 'apc' || u.type === 'detector') && u.turret) {
                 const worldGunYaw = u.bodyGroup.rotation.y + u.turret.rotation.y;
                 muzzleX = u.x + Math.sin(worldGunYaw) * 1.9;
                 muzzleZ = u.z + Math.cos(worldGunYaw) * 1.9 - 1.15;
                 muzzleY = u.type === 'apc' ? 3.05 : 2.55;
               }
-              fireProj(muzzleX, muzzleY, muzzleZ, u.target.x, u.target.isAir ? u.target.curHeight : 0.6, u.target.z, u.team, u.dmg, pKind, u.type === 'mortar_soldier' ? null : (u.target.kind === 'unit' ? u.target : null), u.type === 'apc' ? 'apcFire' : (u.type === 'sniper_soldier' ? 'sniper' : (u.type === 'rpg_soldier' ? 'rpg' : ((u.type === 'heli' || u.type === 'technical') ? 'heliGun' : (u.type === 'soldier' ? 'rifle' : null)))), u);
+              fireProj(muzzleX, muzzleY, muzzleZ, u.target.x, u.target.isAir ? u.target.curHeight : 0.6, u.target.z, u.team, u.dmg, pKind, u.type === 'mortar_soldier' ? null : (u.target.kind === 'unit' ? u.target : null), u.type === 'apc' ? 'apcFire' : (u.type === 'sniper_soldier' ? 'sniper' : (u.type === 'rpg_soldier' ? 'rpg' : ((u.type === 'heli' || u.type === 'technical' || u.type === 'detector') ? 'heliGun' : (u.type === 'soldier' ? 'rifle' : null)))), u);
             }
           }
         }
@@ -8356,7 +8365,7 @@ window.addEventListener('DOMContentLoaded', () => {
       if (u.recoilTimer > 0) {
         u.recoilTimer -= dt;
         if (u.barrelGroup) {
-          u.barrelGroup.position.z = u.type === 'technical' ? -0.055 * (u.recoilTimer / 0.16) : -0.32 * (u.recoilTimer / 0.16);
+          u.barrelGroup.position.z = (u.type === 'technical' || u.type === 'detector') ? -0.055 * (u.recoilTimer / 0.16) : -0.32 * (u.recoilTimer / 0.16);
           if (u.type === 'technical') u.barrelGroup.rotation.y = Math.sin(now * 0.075) * 0.018 * (u.recoilTimer / 0.16);
         }
       } else if (u.barrelGroup) {
