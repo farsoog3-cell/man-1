@@ -903,6 +903,145 @@
   #faction-actions { justify-content:center; }
   #faction-actions button#faction-back { flex:0 0 56px; }
 
+  /* ============ MENUS v2: gunmetal + teal, built for landscape phones ============ */
+  :root { --ui-bg:#0b1216; --ui-panel:#121d23; --ui-raised:#1a2a32; --ui-line:#2e4752; --ui-text:#eef6f7; --ui-dim:#93aab3; --ui-accent:#35c7b0; --ui-accent-ink:#04201c; --ui-danger:#e0645c; }
+  input { user-select:text; -webkit-user-select:text; }
+
+  /* main menu */
+  #start-menu-stack { width:clamp(190px,30vw,250px); gap:8px; right:max(18px,env(safe-area-inset-right)); transform:translateY(-50%); }
+  #start-game-logo { width:auto; max-width:100%; max-height:24vh; }
+  #start-menu-stack > button { box-sizing:border-box; position:relative; z-index:3; pointer-events:auto; touch-action:manipulation; width:100%; height:44px; min-height:44px; margin:0; padding:0 12px; border-radius:10px; border:1px solid var(--ui-line); background:rgba(14,24,30,.92); color:var(--ui-text); font-size:13px; font-weight:800; letter-spacing:.4px; box-shadow:0 6px 16px #0008; cursor:pointer; }
+  #start-menu-stack > #btn-start-game { height:50px; min-height:50px; font-size:15px; border-color:var(--ui-accent); background:var(--ui-accent); color:var(--ui-accent-ink); }
+  #start-menu-stack > button:active { transform:scale(.97); }
+  #btn-lang-switch { border-color:var(--ui-line)!important; background:rgba(14,24,30,.92); color:var(--ui-text); min-height:34px; }
+
+  /* shared dialog look */
+  #mp-panel, #profile-panel, #faction-picker { padding:8px; background:rgba(4,9,12,.82); }
+  #mp-card, #profile-card, #faction-card { box-sizing:border-box; border:1px solid var(--ui-line); border-radius:16px; background:var(--ui-panel); color:var(--ui-text); box-shadow:0 20px 60px #000c; }
+
+  /* multiplayer window */
+  #mp-card { display:flex; flex-direction:column; position:relative; width:min(760px,100%); height:min(430px,100%); max-height:100%; padding:12px 14px; overflow:hidden; }
+  #mp-card .mp-page { display:none; flex:1; min-height:0; flex-direction:column; gap:8px; }
+  #mp-card .mp-page.active { display:flex; }
+  #mp-card h2 { margin:0; font-size:17px; letter-spacing:.3px; color:var(--ui-text); }
+  #mp-card button { box-sizing:border-box; min-height:42px; margin:0; padding:8px 16px; border:1px solid var(--ui-line); border-radius:10px; background:var(--ui-raised); color:var(--ui-text); font-size:13px; font-weight:800; cursor:pointer; touch-action:manipulation; }
+  #mp-card button:active:not(:disabled) { transform:scale(.97); }
+  #mp-card button:disabled { opacity:.4; }
+  #mp-card button.mp-primary { border-color:var(--ui-accent); background:var(--ui-accent); color:var(--ui-accent-ink); }
+  #mp-card button.mp-ghost { background:transparent; }
+  #mp-card button.mp-danger { background:transparent; border-color:#6e3a39; color:#ffaaa3; }
+  .mp-head { display:flex; align-items:center; gap:10px; min-height:42px; }
+  .mp-head h2 { flex:1; }
+  #mp-close { position:absolute; top:12px; inset-inline-end:14px; width:42px; padding:0!important; font-size:0!important; z-index:2; }
+  #mp-close::before { content:'✕'; font-size:18px; }
+  #mp-card:not([data-page="mp-home-page"]) #mp-close { display:none; }
+  .mp-name-row { display:flex; align-items:center; gap:10px; }
+  .mp-name-row label { color:var(--ui-dim); font-size:12px; white-space:nowrap; }
+  #mp-card input { flex:1; min-width:0; min-height:42px; margin:0; padding:8px 12px; border:1px solid var(--ui-line); border-radius:10px; background:var(--ui-bg); color:var(--ui-text); font-size:16px; }
+  .mp-tiles { flex:1; min-height:0; display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  #mp-card .mp-tiles button { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px; font-size:17px; border-radius:14px; }
+  .mp-tiles button::before { font-size:34px; line-height:1; }
+  #mp-create::before { content:'＋'; }
+  #mp-show-rooms::before { content:'☰'; }
+  #mp-room-list { flex:1; min-height:0; overflow-y:auto; display:grid; grid-template-columns:1fr 1fr; grid-auto-rows:max-content; align-content:start; gap:8px; margin:0; color:var(--ui-dim); }
+  .mp-room { box-sizing:border-box; display:flex; align-items:center; gap:10px; min-width:0; padding:8px 10px; border:1px solid var(--ui-line); border-radius:12px; background:var(--ui-bg); color:var(--ui-text); }
+  .mp-room-info { flex:1; min-width:0; }
+  .mp-room-info b { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:14px; }
+  .mp-room-info small { color:var(--ui-dim); font-size:11px; letter-spacing:2px; }
+  .mp-scroll { flex:1; min-height:0; overflow-y:auto; display:grid; grid-template-columns:1fr 1fr; gap:10px; align-content:start; }
+  .mp-col { display:flex; flex-direction:column; gap:8px; min-width:0; }
+  .mp-player-slot { margin:0; padding:9px 12px; border:1px solid var(--ui-line); border-radius:12px; background:var(--ui-bg); font-size:13px; }
+  .mp-player-slot strong { display:block; color:var(--ui-dim); font-size:11px; }
+  .mp-code { display:block; direction:ltr; font-size:24px; font-weight:900; letter-spacing:6px; color:var(--ui-accent); }
+  .mp-players { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .mp-player-name { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; margin-top:3px; font-size:15px; font-weight:800; }
+  .mp-sub { margin:0; color:var(--ui-dim); font-size:11px; }
+  .mp-faction-row { margin-top:6px; }
+  #mp-card .mp-faction-btn { min-width:0; min-height:48px; justify-content:center; padding:6px; background:var(--ui-raised); border:2px solid var(--ui-line); }
+  #mp-card .mp-faction-btn.selected { border-color:var(--ui-accent); background:#153a38; box-shadow:none; }
+  #mp-requests { gap:6px; }
+  .mp-actions { display:flex; gap:10px; }
+  .mp-actions button:first-child { flex:1; }
+  #mp-status { margin:6px 0 0; min-height:16px; font-size:12px; text-align:center; }
+
+  /* profile + faction picker use the same palette */
+  #profile-card { width:min(720px,100%); max-height:100%; padding:14px; }
+  #profile-card h2, #profile-card h3 { color:var(--ui-text); }
+  #profile-main-menu { grid-template-columns:repeat(3,1fr); }
+  #profile-card .profile-menu-option { flex-direction:column; justify-content:center; text-align:center; min-height:120px; gap:10px; }
+  .profile-menu-arrow { display:none; }
+  #profile-card .profile-menu-option, #profile-card .profile-flag-option, #profile-card .skin-card, #profile-card .skin-country, #profile-close { border-color:var(--ui-line)!important; background:var(--ui-raised)!important; color:var(--ui-text); }
+  #profile-card .selected { border-color:var(--ui-accent)!important; box-shadow:none; }
+  .profile-flag-option i, .skin-card-check { background:var(--ui-accent); }
+  #profile-card input { border-color:var(--ui-line); background:var(--ui-bg); font-size:16px; }
+  #profile-card .profile-save-action { border-color:var(--ui-accent)!important; background:var(--ui-accent)!important; color:var(--ui-accent-ink)!important; }
+  .profile-flag-art { width:min(100%,150px); }
+  .skin-card-grid { max-height:calc(100dvh - 290px); min-height:70px; }
+  #faction-card { width:min(520px,100%); padding:16px; }
+  .faction-option { border-color:var(--ui-line); background:var(--ui-raised); }
+  .faction-option.selected { border-color:var(--ui-accent); background:#153a38; box-shadow:none; }
+  #faction-actions button { border-color:var(--ui-line); background:var(--ui-raised); }
+
+  @media (max-height:430px) {
+    #start-game-logo { max-height:20vh; }
+    #start-menu-stack { gap:6px; }
+    #start-menu-stack > button { height:40px; min-height:40px; }
+    #start-menu-stack > #btn-start-game { height:44px; min-height:44px; }
+    #mp-card { padding:8px 12px; height:100%; }
+    #mp-close { top:8px; }
+  }
+  @media (orientation:portrait) {
+    #mp-card { height:min(620px,100%); }
+    .mp-tiles, .mp-scroll, #mp-room-list, #profile-main-menu { grid-template-columns:1fr; }
+    #start-menu-stack { right:auto; top:auto; bottom:10vh; transform:none; }
+  }
+  /* compact sizes: normal phone-game proportions */
+  #mp-card { width:min(520px,100%); height:auto; min-height:0; max-height:100%; padding:10px 12px; border-radius:12px; }
+  #mp-card[data-page="mp-rooms-page"] { height:min(300px,100%); }
+  #mp-card .mp-page { flex:0 1 auto; gap:6px; }
+  #mp-card[data-page="mp-rooms-page"] .mp-page { flex:1; }
+  #mp-card h2 { font-size:14px; }
+  .mp-head { min-height:32px; }
+  #mp-card button { min-height:32px; padding:4px 12px; font-size:12px; border-radius:8px; }
+  #mp-close { top:10px; inset-inline-end:12px; width:32px; }
+  #mp-close::before { font-size:14px; }
+  #mp-card input { min-height:32px; padding:4px 10px; border-radius:8px; }
+  .mp-tiles { flex:none; gap:8px; }
+  #mp-card .mp-tiles button { flex-direction:row; gap:6px; height:40px; font-size:13px; border-radius:8px; }
+  .mp-tiles button::before { font-size:16px; }
+  #mp-room-list { gap:6px; }
+  .mp-room { padding:5px 8px; border-radius:8px; }
+  .mp-room-info b { font-size:12px; }
+  .mp-scroll { flex:0 1 auto; gap:8px; }
+  .mp-col { gap:6px; }
+  .mp-players { gap:6px; }
+  .mp-player-slot { padding:5px 8px; border-radius:8px; font-size:12px; }
+  .mp-code { font-size:17px; letter-spacing:4px; }
+  .mp-player-name { margin-top:0; font-size:12px; }
+  #mp-card .mp-faction-btn { min-height:34px; padding:3px; gap:6px; font-size:12px; }
+  #mp-card .faction-flag { width:30px; height:20px; flex:none; }
+  .mp-actions { justify-content:center; gap:8px; }
+  #mp-card .mp-actions button:first-child { flex:0 1 200px; }
+  #mp-status { margin-top:4px; font-size:11px; }
+  #start-menu-stack { width:clamp(150px,22vw,180px); gap:6px; }
+  #start-game-logo { max-height:18vh; }
+  #start-menu-stack > button, #start-menu-stack > #btn-start-game { height:34px; min-height:34px; font-size:12px; border-radius:8px; }
+  #profile-card { width:min(480px,100%); padding:10px 12px; border-radius:12px; }
+  #profile-card h2 { font-size:15px; }
+  #profile-card h3 { font-size:13px; margin:4px 0; }
+  #profile-card .profile-menu-option { min-height:70px; gap:4px; padding:6px; font-size:12px; }
+  #profile-card .profile-save-action { min-height:34px; padding:6px; font-size:12px; }
+  #profile-close { width:32px; height:32px; min-height:0; }
+  .profile-flag-art { width:min(100%,90px); }
+  #faction-card { width:min(320px,100%); padding:10px; border-radius:12px; }
+  @media (orientation:portrait) {
+    #mp-card { width:min(360px,100%); height:auto; }
+    #mp-card[data-page="mp-rooms-page"] { height:min(420px,100%); }
+  }
+  #profile-card .profile-menu-icon { box-sizing:border-box; width:48px; height:32px; flex:0 0 32px; }
+  #profile-current-flag svg { object-fit:cover; }
+  #profile-current-skin { border:1px solid #ffffff55; border-radius:4px; }
+  .profile-menu-icon svg { width:100%; height:100%; filter:drop-shadow(0 2px 2px #0009); }
 </style>
 </head>
 <body>
@@ -941,13 +1080,13 @@
     </div>
     <div id="profile-main-menu">
       <button type="button" class="profile-menu-option" id="profile-name-open">
-        <span class="profile-menu-icon">👤</span><span>الاسم الشخصي</span><span class="profile-menu-arrow">‹</span>
+        <span class="profile-menu-icon"><svg viewBox="0 0 48 48" aria-hidden="true" fill="#fff"><circle cx="24" cy="14" r="10"/><path d="M6 45c0-12 8-18 18-18s18 6 18 18z"/></svg></span><span>الاسم الشخصي</span><span class="profile-menu-arrow">‹</span>
       </button>
       <button type="button" class="profile-menu-option" id="profile-flag-open">
         <span class="profile-menu-icon" id="profile-current-flag"></span><span>اختيار العلم</span><span class="profile-menu-arrow">‹</span>
       </button>
       <button type="button" class="profile-menu-option" id="profile-skins-open">
-        <span class="profile-menu-icon">🎨</span><span>اختيار السكنات</span><span class="profile-menu-arrow">‹</span>
+        <span class="profile-menu-icon" id="profile-current-skin"></span><span>اختيار السكنات</span><span class="profile-menu-arrow">‹</span>
       </button>
     </div>
     <div id="profile-subpage" style="display:none">
@@ -984,46 +1123,69 @@
 </div>
 <button id="mp-live-badge" title="Tap to copy room code"></button>
 <div id="mp-panel">
-  <div id="mp-card">
+  <div id="mp-card" data-page="mp-home-page" dir="ltr">
+    <button type="button" id="mp-close" aria-label="Close">✕</button>
     <section id="mp-home-page" class="mp-page active">
-      <h2>ONLINE BATTLE</h2>
-      <div id="mp-status">Connecting to Firebase…</div>
-      <input id="mp-name" maxlength="18" placeholder="Player name" value="Commander">
-      <button type="button" id="mp-create">إنشاء غرفة جديدة · CREATE ROOM</button>
-      <button type="button" id="mp-show-rooms">قائمة غرف اللاعبين · PLAYER ROOMS</button>
-      <button type="button" id="mp-close">CLOSE</button>
+      <div class="mp-head"><h2 data-mp="online">ONLINE BATTLE</h2></div>
+      <div class="mp-name-row">
+        <label for="mp-name" data-mp="playerName">Player name</label>
+        <input id="mp-name" maxlength="18" value="Commander">
+      </div>
+      <div class="mp-tiles">
+        <button type="button" id="mp-create" class="mp-primary" data-mp="create">CREATE ROOM</button>
+        <button type="button" id="mp-show-rooms" data-mp="roomList">PLAYER ROOMS</button>
+      </div>
     </section>
     <section id="mp-rooms-page" class="mp-page">
-      <h2>غرف اللاعبين المتاحة · AVAILABLE ROOMS</h2>
-      <div class="mp-sub">Choose an open room and send a join request to its host.</div>
+      <div class="mp-head">
+        <button type="button" id="mp-back-home" class="mp-ghost" data-mp="back">BACK</button>
+        <h2 data-mp="openRooms">AVAILABLE ROOMS</h2>
+        <button type="button" id="mp-refresh" data-mp="refresh">REFRESH</button>
+      </div>
+      <div class="mp-sub" data-mp="roomsHint">Choose an open room and send a join request to its host.</div>
       <div id="mp-room-list"></div>
-      <button type="button" id="mp-refresh">REFRESH</button>
-      <button type="button" id="mp-back-home">BACK</button>
     </section>
     <section id="mp-lobby-page" class="mp-page">
-      <h2>ROOM LOBBY</h2>
-      <div id="mp-lobby-code" class="mp-player-slot"></div>
-      <div id="mp-host-slot" class="mp-player-slot"></div>
-      <div id="mp-guest-slot" class="mp-player-slot"></div>
-      <div id="mp-faction-box" class="mp-player-slot">
-        <strong>اختيار الدولة · COUNTRY</strong>
-        <div id="mp-faction-options" class="mp-faction-row"></div>
-        <div id="mp-faction-hint" class="mp-sub"></div>
+      <div class="mp-head"><h2 data-mp="lobby">ROOM LOBBY</h2></div>
+      <div class="mp-scroll">
+        <div class="mp-col">
+          <div id="mp-lobby-code" class="mp-player-slot"></div>
+          <div class="mp-players">
+            <div id="mp-host-slot" class="mp-player-slot"></div>
+            <div id="mp-guest-slot" class="mp-player-slot"></div>
+          </div>
+        </div>
+        <div class="mp-col">
+          <div id="mp-requests-title" class="mp-sub" data-mp="requests">JOIN REQUESTS</div>
+          <div id="mp-requests"></div>
+          <div id="mp-faction-box" class="mp-player-slot">
+            <strong data-mp="country">COUNTRY</strong>
+            <div id="mp-faction-options" class="mp-faction-row"></div>
+            <div id="mp-faction-hint" class="mp-sub"></div>
+          </div>
+        </div>
       </div>
-      <div id="mp-requests-title" class="mp-sub">JOIN REQUESTS</div>
-      <div id="mp-requests"></div>
-      <div id="mp-lobby-status" class="mp-status"></div>
-      <button type="button" id="mp-start-match" disabled>START BATTLE</button>
-      <button type="button" id="mp-leave-lobby">LEAVE ROOM</button>
+      <div id="mp-lobby-status" class="mp-sub"></div>
+      <div class="mp-actions">
+        <button type="button" id="mp-start-match" class="mp-primary" data-mp="start" disabled>START BATTLE</button>
+        <button type="button" id="mp-leave-lobby" class="mp-danger" data-mp="leave">LEAVE ROOM</button>
+      </div>
     </section>
     <section id="mp-approval-page" class="mp-page">
-      <h2>HOST INVITATION</h2>
-      <div id="mp-approval-info" class="mp-player-slot">The host has invited you to this room.</div>
-      <div id="mp-approval-faction" class="mp-player-slot"></div>
-      <div class="mp-sub">Confirm to accept the invitation. The match starts after both players agree.</div>
-      <button type="button" id="mp-confirm-invite">ACCEPT INVITATION</button>
-      <button type="button" id="mp-decline-invite">DECLINE</button>
+      <div class="mp-head"><h2 data-mp="invite">HOST INVITATION</h2></div>
+      <div class="mp-scroll">
+        <div class="mp-col">
+          <div id="mp-approval-info" class="mp-player-slot"></div>
+          <div class="mp-sub" data-mp="inviteHint">The match starts after both players agree.</div>
+        </div>
+        <div id="mp-approval-faction" class="mp-player-slot"></div>
+      </div>
+      <div class="mp-actions">
+        <button type="button" id="mp-confirm-invite" class="mp-primary" data-mp="accept">ACCEPT INVITATION</button>
+        <button type="button" id="mp-decline-invite" class="mp-danger" data-mp="decline">DECLINE</button>
+      </div>
     </section>
+    <div id="mp-status" role="status">Connecting to Firebase…</div>
   </div>
 </div>
 <script src="skins/skins.js"></script>
@@ -1059,7 +1221,17 @@ window.GAME_SKINS.forEach(k => { if (k.id !== 'default' && !k.texture) k.texture
     egypt: '<svg viewBox="0 0 300 200" xmlns="http://www.w3.org/2000/svg"><rect width="300" height="66.67" fill="#CE1126"/><rect y="66.67" width="300" height="66.67" fill="#fff"/><rect y="133.34" width="300" height="66.66" fill="#000"/><path fill="#C09300" d="M150 72c-5 0-8 4-8 8 0 3 2 6 5 7l-3 6c-9-2-17-8-23-16-2 12 3 22 14 28l-7 4c8 3 16 2 22-1v24h8V108c6 3 14 4 22 1l-7-4c11-6 16-16 14-28-6 8-14 14-23 16l-3-6c3-1 5-4 5-7 0-4-3-8-8-8z"/></svg>',
     syria: '<svg viewBox="0 0 300 200" xmlns="http://www.w3.org/2000/svg"><rect width="300" height="66.67" fill="#007A3D"/><rect y="66.67" width="300" height="66.67" fill="#fff"/><rect y="133.34" width="300" height="66.66" fill="#000"/><g fill="#CE1126"><path d="M75 78l5 14 15 0-12 9 5 15-13-9-13 9 5-15-12-9h15z"/><path d="M150 78l5 14 15 0-12 9 5 15-13-9-13 9 5-15-12-9h15z"/><path d="M225 78l5 14 15 0-12 9 5 15-13-9-13 9 5-15-12-9h15z"/></g></svg>'
   };
+  function renderProfileSkin(){
+    const box=$('profile-current-skin'); if(!box) return;
+    const id=readSkins()[readFlag()];
+    const skin=window.GAME_SKINS.find(k=>k.id===id) || window.GAME_SKINS[0];
+    box.style.background=skin.sw || 'linear-gradient(135deg,#59645b,#29332d)';
+    // the gradient stays underneath in case the texture file is missing
+    if(skin.texture) box.style.backgroundImage=`url('${skin.texture}'), ${skin.sw || 'none'}`;
+    box.style.backgroundSize='cover'; box.title=skin.ar;
+  }
   function showProfileHome(){
+    renderProfileSkin();
     $('profile-main-menu').style.display='grid';
     $('profile-subpage').style.display='none';
     document.querySelectorAll('.profile-subview').forEach(v=>v.style.display='none');
@@ -1072,7 +1244,7 @@ window.GAME_SKINS.forEach(k => { if (k.id !== 'default' && !k.texture) k.texture
   }
   function renderProfileFlag(){
     const current=$('profile-current-flag');
-    if(current) current.innerHTML=FLAG_SVGS[pendingFlag] || FLAG_SVGS.egypt;
+    if(current) { current.innerHTML=FLAG_SVGS[pendingFlag] || FLAG_SVGS.egypt; current.firstChild.setAttribute('preserveAspectRatio','none'); }
     document.querySelectorAll('.profile-flag-option').forEach(b=>{
       const selected=b.dataset.flag===pendingFlag;
       b.classList.toggle('selected',selected); b.setAttribute('aria-pressed',String(selected));
@@ -1158,7 +1330,7 @@ window.GAME_SKINS.forEach(k => { if (k.id !== 'default' && !k.texture) k.texture
   byId('mp-show-rooms')?.addEventListener('click', () => {
     if (typeof window.netShowPage === 'function') window.netShowPage('mp-rooms-page');
     const list = byId('mp-room-list');
-    if (list) list.textContent = 'جارٍ تحميل غرف اللاعبين…';
+    if (list) list.textContent = window.shaheenMpText ? window.shaheenMpText('loading') : '…';
     if (typeof window.netRefreshRooms === 'function') window.netRefreshRooms();
     else status('قائمة الغرف غير جاهزة بعد.', true);
   });
@@ -1762,13 +1934,16 @@ window.addEventListener('DOMContentLoaded', () => {
   let langIdx = 0;
   function getLangPack() { return I18N[LANG_ORDER[langIdx]]; }
 
+  const MP_UI = {"en": {"online": "Online Battle", "playerName": "Player name", "create": "Create Room", "roomList": "Player Rooms", "back": "Back", "openRooms": "Available Rooms", "refresh": "Refresh", "roomsHint": "Pick a room and send a join request to its host.", "lobby": "Room Lobby", "requests": "Join requests", "country": "Country", "start": "Start Battle", "leave": "Leave Room", "invite": "Host Invitation", "inviteHint": "The match starts after both players agree.", "accept": "Accept Invitation", "decline": "Decline", "code": "Room code", "host": "Player 1 · Host", "p2": "Player 2", "waiting": "Waiting for player…", "creator": "Room creator", "approved": "Approved", "confirmed": "Accepted ✓", "confirming": "Waiting for confirmation…", "waitingOpp": "Waiting for opponent…", "yes": "Accept", "no": "Reject", "join": "Request Join", "noRooms": "No open rooms right now.", "loading": "Loading rooms…", "creating": "Creating…", "ready": "Both players approved. You can start the battle.", "bothWait": "Waiting for both players to approve…", "second": "Waiting for a second player to request entry…", "yourCountry": "Your country", "opponent": "Opponent", "otherAuto": "The other player gets the remaining country.", "sent": "Request sent. Waiting for the host to approve…", "declined": "The host declined your request.", "asks": "The host accepted your request. Join this battle?", "acceptedWait": "Accepted. Waiting for the host to start…", "open": "Open", "mpOpen": "Online Multiplayer", "profile": "Player Profile"}, "ar": {"online": "معركة عبر الإنترنت", "playerName": "اسم اللاعب", "create": "إنشاء غرفة", "roomList": "قائمة الغرف", "back": "رجوع", "openRooms": "الغرف المتاحة", "refresh": "تحديث", "roomsHint": "اختر غرفة وأرسل طلب انضمام إلى المضيف.", "lobby": "ردهة الغرفة", "requests": "طلبات الانضمام", "country": "الدولة", "start": "ابدأ المعركة", "leave": "مغادرة الغرفة", "invite": "دعوة المضيف", "inviteHint": "تبدأ المباراة بعد موافقة اللاعبين.", "accept": "قبول الدعوة", "decline": "رفض", "code": "رمز الغرفة", "host": "اللاعب 1 · المضيف", "p2": "اللاعب 2", "waiting": "بانتظار لاعب…", "creator": "منشئ الغرفة", "approved": "تمت الموافقة", "confirmed": "قبل الدعوة ✓", "confirming": "بانتظار التأكيد…", "waitingOpp": "بانتظار الخصم…", "yes": "قبول", "no": "رفض", "join": "طلب انضمام", "noRooms": "لا توجد غرف مفتوحة حالياً.", "loading": "جارٍ تحميل الغرف…", "creating": "جارٍ الإنشاء…", "ready": "وافق اللاعبان. يمكنك بدء المعركة.", "bothWait": "بانتظار موافقة اللاعبين…", "second": "بانتظار طلب لاعب ثانٍ للانضمام…", "yourCountry": "دولتك", "opponent": "الخصم", "otherAuto": "اللاعب الآخر يحصل على الدولة المتبقية.", "sent": "أُرسل الطلب. بانتظار موافقة المضيف…", "declined": "رفض المضيف طلبك.", "asks": "قبل المضيف طلبك. هل تنضم إلى المعركة؟", "acceptedWait": "قبلت الدعوة. بانتظار المضيف ليبدأ…", "open": "مفتوحة", "mpOpen": "اللعب عبر الإنترنت", "profile": "الملف الشخصي"}, "tr": {"online": "Çevrimiçi Savaş", "playerName": "Oyuncu adı", "create": "Oda Oluştur", "roomList": "Oyuncu Odaları", "back": "Geri", "openRooms": "Açık Odalar", "refresh": "Yenile", "roomsHint": "Bir oda seçin ve ev sahibine katılma isteği gönderin.", "lobby": "Oda Lobisi", "requests": "Katılma istekleri", "country": "Ülke", "start": "Savaşı Başlat", "leave": "Odadan Ayrıl", "invite": "Ev Sahibi Daveti", "inviteHint": "Maç iki oyuncu da onaylayınca başlar.", "accept": "Daveti Kabul Et", "decline": "Reddet", "code": "Oda kodu", "host": "Oyuncu 1 · Ev sahibi", "p2": "Oyuncu 2", "waiting": "Oyuncu bekleniyor…", "creator": "Oda sahibi", "approved": "Onaylandı", "confirmed": "Kabul etti ✓", "confirming": "Onay bekleniyor…", "waitingOpp": "Rakip bekleniyor…", "yes": "Kabul et", "no": "Reddet", "join": "Katılma İsteği", "noRooms": "Şu anda açık oda yok.", "loading": "Odalar yükleniyor…", "creating": "Oluşturuluyor…", "ready": "İki oyuncu da onayladı. Savaşı başlatabilirsiniz.", "bothWait": "Oyuncuların onayı bekleniyor…", "second": "İkinci oyuncunun isteği bekleniyor…", "yourCountry": "Ülkeniz", "opponent": "Rakip", "otherAuto": "Diğer oyuncu kalan ülkeyi alır.", "sent": "İstek gönderildi. Ev sahibinin onayı bekleniyor…", "declined": "Ev sahibi isteğinizi reddetti.", "asks": "Ev sahibi isteğinizi kabul etti. Savaşa katılıyor musunuz?", "acceptedWait": "Kabul ettiniz. Ev sahibinin başlatması bekleniyor…", "open": "Açık", "mpOpen": "Çevrimiçi Oyun", "profile": "Oyuncu Profili"}};
+  const T = key => MP_UI[LANG_ORDER[langIdx]][key];
+  window.shaheenMpText = T;
+
   function applyLanguage() {
     const pack = getLangPack();
     document.documentElement.lang = pack.lang;
     document.getElementById('btn-lang-switch').textContent = pack.langBtn;
     document.getElementById('btn-start-game').textContent = pack.startBtn;
     document.getElementById('profile-title').textContent='صفحة شخصية';
-    document.getElementById('profile-open').textContent='صفحة شخصية';
     document.getElementById('btn-guard-area').textContent = pack.guardBtn;
     document.getElementById('btn-guard-area').title = pack.guardTitle;
     document.getElementById('btn-formation').title = pack.formTitle;
@@ -1781,22 +1956,12 @@ window.addEventListener('DOMContentLoaded', () => {
     document.getElementById('btn-rotate-ghost').title = pack.rotateTitle;
     document.getElementById('btn-restart').textContent = pack.restart;
     document.getElementById('err-text').textContent = pack.errThree;
-    // Translate the multiplayer screens too; this runs after every language switch.
-    const mpTranslations = {
-      en: {},
-      ar: {'ONLINE BATTLE':'معركة عبر الإنترنت','AVAILABLE ROOMS':'الغرف المتاحة','ROOM LOBBY':'ردهة الغرفة','HOST INVITATION':'دعوة المضيف','Choose an open room and send a join request to its host.':'اختر غرفة مفتوحة وأرسل طلب انضمام إلى المضيف.','JOIN REQUESTS':'طلبات الانضمام','START BATTLE':'ابدأ المعركة','LEAVE ROOM':'مغادرة الغرفة','The host has invited you to this room.':'قام المضيف بدعوتك إلى هذه الغرفة.','Confirm to accept the invitation. The match starts after both players agree.':'أكد قبول الدعوة. تبدأ المباراة بعد موافقة اللاعبين.','ACCEPT INVITATION':'قبول الدعوة','DECLINE':'رفض','CLOSE':'إغلاق','BACK':'رجوع','REFRESH':'تحديث','Player name':'اسم اللاعب','Connecting to Firebase…':'جارٍ الاتصال بالخادم…','MULTIPLAYER':'اللعب الجماعي','CREATE ROOM':'إنشاء غرفة','ROOM LIST':'قائمة الغرف','ROOM CODE':'رمز الغرفة','PLAYER 1 · HOST':'اللاعب 1 · المضيف','PLAYER 2':'اللاعب 2','ACCEPT':'قبول','REJECT':'رفض','REQUEST JOIN':'طلب انضمام','READY':'جاهز','START':'ابدأ','Waiting for player…':'بانتظار لاعب…','Waiting for opponent…':'بانتظار الخصم…','Room creator':'منشئ الغرفة','Approved':'تمت الموافقة','Both players approved. You can start the battle.':'وافق اللاعبان. يمكنك بدء المعركة.','Waiting for both players to approve…':'بانتظار موافقة اللاعبين…','Waiting for the second player to request entry…':'بانتظار طلب اللاعب الثاني للانضمام…','No open player rooms found.':'لا توجد غرف مفتوحة حالياً.','Room code copied: ':'تم نسخ رمز الغرفة: ','ONLINE':'متصل','HOST':'المضيف','GUEST':'ضيف','CREATING…':'جارٍ الإنشاء…','Connected. Create a room or join an open room.':'متصل. أنشئ غرفة أو انضم إلى غرفة مفتوحة.'},
-      tr: {'ONLINE BATTLE':'ÇEVRİMİÇİ SAVAŞ','AVAILABLE ROOMS':'AÇIK ODALAR','ROOM LOBBY':'ODA LOBİSİ','HOST INVITATION':'EV SAHİBİ DAVETİ','Choose an open room and send a join request to its host.':'Açık bir oda seçin ve ev sahibine katılma isteği gönderin.','JOIN REQUESTS':'KATILMA İSTEKLERİ','START BATTLE':'SAVAŞI BAŞLAT','LEAVE ROOM':'ODADAN AYRIL','The host has invited you to this room.':'Ev sahibi sizi bu odaya davet etti.','Confirm to accept the invitation. The match starts after both players agree.':'Daveti kabul edin. Maç iki oyuncu da onayladıktan sonra başlar.','ACCEPT INVITATION':'DAVETİ KABUL ET','DECLINE':'REDDET','CLOSE':'KAPAT','BACK':'GERİ','REFRESH':'YENİLE','Player name':'Oyuncu adı','Connecting to Firebase…':'Sunucuya bağlanılıyor…','MULTIPLAYER':'ÇOK OYUNCULU','CREATE ROOM':'ODA OLUŞTUR','ROOM LIST':'ODA LİSTESİ','ROOM CODE':'ODA KODU','PLAYER 1 · HOST':'OYUNCU 1 · EV SAHİBİ','PLAYER 2':'OYUNCU 2','ACCEPT':'KABUL ET','REJECT':'REDDET','REQUEST JOIN':'KATILMA İSTEĞİ','READY':'HAZIR','START':'BAŞLAT','Waiting for player…':'Oyuncu bekleniyor…','Waiting for opponent…':'Rakip bekleniyor…','Room creator':'Oda sahibi','Approved':'Onaylandı','Both players approved. You can start the battle.':'İki oyuncu da onayladı. Savaşı başlatabilirsiniz.','Waiting for both players to approve…':'Oyuncuların onayı bekleniyor…','Waiting for the second player to request entry…':'İkinci oyuncunun katılma isteği bekleniyor…','No open player rooms found.':'Açık oda bulunamadı.','CREATING…':'OLUŞTURULUYOR…','Connected. Create a room or join an open room.':'Bağlandı. Oda oluşturun veya açık bir odaya katılın.'}
-    };
-    const fixedMp = {
-      ar:{'mp-open':'اللعب الجماعي عبر الإنترنت','mp-create':'إنشاء غرفة جديدة','mp-show-rooms':'قائمة الغرف','mp-close':'إغلاق','mp-refresh':'تحديث','mp-back-home':'رجوع','mp-requests-title':'طلبات الانضمام','mp-start-match':'بدء المعركة','mp-leave-lobby':'مغادرة الغرفة','mp-confirm-invite':'قبول الدعوة','mp-decline-invite':'رفض','mp-name':'اسم اللاعب'},
-      tr:{'mp-open':'ÇEVRİMİÇİ ÇOK OYUNCULU','mp-create':'YENİ ODA OLUŞTUR','mp-show-rooms':'OYUNCU ODALARI','mp-close':'KAPAT','mp-refresh':'YENİLE','mp-back-home':'GERİ','mp-requests-title':'KATILMA İSTEKLERİ','mp-start-match':'SAVAŞI BAŞLAT','mp-leave-lobby':'ODADAN AYRIL','mp-confirm-invite':'DAVETİ KABUL ET','mp-decline-invite':'REDDET','mp-name':'Oyuncu adı'}
-    };
-    const fixed=fixedMp[LANG_ORDER[langIdx]]||{};
-    for(const [id,value] of Object.entries(fixed)){const el=document.getElementById(id);if(el){if(el.tagName==='INPUT')el.placeholder=value;else el.textContent=value;}}
-    const dict=mpTranslations[LANG_ORDER[langIdx]]||{};
-    document.querySelectorAll('#mp-card button, #mp-card strong, #mp-card .mp-sub, #mp-card .mp-page, #mp-card label, #mp-card h1, #mp-card h2, #mp-card h3').forEach(el=>{
-      if(el.children.length===0){const original=el.dataset.i18nOriginal||(el.dataset.i18nOriginal=el.textContent.trim());if(dict[original])el.textContent=dict[original];}
-    });
+    document.querySelectorAll('[data-mp]').forEach(el => { el.textContent = T(el.dataset.mp); });
+    document.getElementById('mp-open').textContent = T('mpOpen');
+    document.getElementById('profile-open').textContent = T('profile');
+    document.getElementById('mp-card').dir = pack.dir;
+    const st = document.getElementById('mp-status');
+    st.textContent = mpTranslate(st.dataset.msg || st.textContent);
     if (typeof refreshHUD === 'function') refreshHUD();
   }
 
@@ -2448,11 +2613,11 @@ window.addEventListener('DOMContentLoaded', () => {
     return netCommandRef.push({ ...command, from: netUid, at: firebase.database.ServerValue.TIMESTAMP }).then(() => true).catch(e => { netStatus('Command sync failed: ' + e.message, true); return false; });
   }
   const MP_TEXT = {
-    ar:{'Connected. Create a room or join an open room.':'متصل. أنشئ غرفة أو انضم إلى غرفة مفتوحة.','Waiting for player…':'بانتظار لاعب…','Waiting for opponent…':'بانتظار الخصم…','Room creator':'منشئ الغرفة','Approved':'تمت الموافقة','ACCEPT':'قبول','REJECT':'رفض','REQUEST JOIN':'طلب انضمام','ROOM CODE':'رمز الغرفة','PLAYER 1 · HOST':'اللاعب 1 · المضيف','PLAYER 2':'اللاعب 2','No open player rooms found.':'لا توجد غرف مفتوحة حالياً.','Room code copied: ':'تم نسخ رمز الغرفة: ','Room ':'الغرفة ',' started. Share the room code with your opponent.':' بدأت. شارك رمز الغرفة مع خصمك.','Joined room ':'انضممت إلى الغرفة ','Receiving live battlefield updates…':'جارٍ استقبال تحديثات ساحة المعركة…','Sync write error: ':'خطأ مزامنة: ','Command sync failed: ':'فشل إرسال الأمر: ','Could not create room: ':'تعذر إنشاء الغرفة: ','Room list error: ':'خطأ في قائمة الغرف: '},
-    tr:{'Connected. Create a room or join an open room.':'Bağlandı. Oda oluşturun veya açık bir odaya katılın.','Waiting for player…':'Oyuncu bekleniyor…','Waiting for opponent…':'Rakip bekleniyor…','Room creator':'Oda sahibi','Approved':'Onaylandı','ACCEPT':'KABUL ET','REJECT':'REDDET','REQUEST JOIN':'KATILMA İSTEĞİ','ROOM CODE':'ODA KODU','PLAYER 1 · HOST':'OYUNCU 1 · EV SAHİBİ','PLAYER 2':'OYUNCU 2','No open player rooms found.':'Açık oda bulunamadı.','Room code copied: ':'Oda kodu kopyalandı: ','Receiving live battlefield updates…':'Canlı savaş alanı güncellemeleri alınıyor…','Sync write error: ':'Eşitleme hatası: ','Command sync failed: ':'Komut eşitleme hatası: ','Could not create room: ':'Oda oluşturulamadı: ','Room list error: ':'Oda listesi hatası: '}
+    ar:{'Room created. Waiting for the second player.':'تم إنشاء الغرفة. بانتظار اللاعب الثاني.','Invitation sent. Waiting for player confirmation.':'أُرسلت الدعوة. بانتظار تأكيد اللاعب.','Host closed the room.':'أغلق المضيف الغرفة.','Could not request entry: ':'تعذر طلب الانضمام: ','Cannot start battle: ':'تعذر بدء المعركة: ','Connected. Create a room or join an open room.':'متصل. أنشئ غرفة أو انضم إلى غرفة مفتوحة.','Waiting for player…':'بانتظار لاعب…','Waiting for opponent…':'بانتظار الخصم…','Room creator':'منشئ الغرفة','Approved':'تمت الموافقة','ACCEPT':'قبول','REJECT':'رفض','REQUEST JOIN':'طلب انضمام','ROOM CODE':'رمز الغرفة','PLAYER 1 · HOST':'اللاعب 1 · المضيف','PLAYER 2':'اللاعب 2','No open player rooms found.':'لا توجد غرف مفتوحة حالياً.','Room code copied: ':'تم نسخ رمز الغرفة: ','Room ':'الغرفة ',' started. Share the room code with your opponent.':' بدأت. شارك رمز الغرفة مع خصمك.','Joined room ':'انضممت إلى الغرفة ','Receiving live battlefield updates…':'جارٍ استقبال تحديثات ساحة المعركة…','Sync write error: ':'خطأ مزامنة: ','Command sync failed: ':'فشل إرسال الأمر: ','Could not create room: ':'تعذر إنشاء الغرفة: ','Room list error: ':'خطأ في قائمة الغرف: '},
+    tr:{'Room created. Waiting for the second player.':'Oda oluşturuldu. İkinci oyuncu bekleniyor.','Invitation sent. Waiting for player confirmation.':'Davet gönderildi. Oyuncunun onayı bekleniyor.','Host closed the room.':'Ev sahibi odayı kapattı.','Could not request entry: ':'Katılma isteği gönderilemedi: ','Cannot start battle: ':'Savaş başlatılamadı: ','Connected. Create a room or join an open room.':'Bağlandı. Oda oluşturun veya açık bir odaya katılın.','Waiting for player…':'Oyuncu bekleniyor…','Waiting for opponent…':'Rakip bekleniyor…','Room creator':'Oda sahibi','Approved':'Onaylandı','ACCEPT':'KABUL ET','REJECT':'REDDET','REQUEST JOIN':'KATILMA İSTEĞİ','ROOM CODE':'ODA KODU','PLAYER 1 · HOST':'OYUNCU 1 · EV SAHİBİ','PLAYER 2':'OYUNCU 2','No open player rooms found.':'Açık oda bulunamadı.','Room code copied: ':'Oda kodu kopyalandı: ','Receiving live battlefield updates…':'Canlı savaş alanı güncellemeleri alınıyor…','Sync write error: ':'Eşitleme hatası: ','Command sync failed: ':'Komut eşitleme hatası: ','Could not create room: ':'Oda oluşturulamadı: ','Room list error: ':'Oda listesi hatası: '}
   };
   function mpTranslate(message) { const lang=LANG_ORDER[langIdx]; const dict=MP_TEXT[lang]||{}; if(dict[message]) return dict[message]; for(const [en,tr] of Object.entries(dict)) if(message.startsWith(en)) return tr+message.slice(en.length); return message; }
-  function netStatus(message, bad=false) { const el=document.getElementById('mp-status'); if(el){el.textContent=mpTranslate(message);el.style.color=bad?'#ff9b91':'#b9d9a2';} }
+  function netStatus(message, bad=false) { const el=document.getElementById('mp-status'); if(el){el.dataset.msg=message;el.textContent=mpTranslate(message);el.style.color=bad?'#ff9b91':'#b9d9a2';} }
 
   const animatedParts = [];
   const powerChimneys = [];
@@ -5480,12 +5645,15 @@ window.addEventListener('DOMContentLoaded', () => {
   }
   let netLobbyRole=null, netLobbyRequestRef=null, netLobbyListeners=[];
   function netShowPage(id){
+    document.getElementById('mp-card').dataset.page=id;
     document.querySelectorAll('#mp-card .mp-page').forEach(el=>el.classList.remove('active'));
     const page=document.getElementById(id); if(page)page.classList.add('active');
   }
   function netListen(ref,event,fn){ref.on(event,fn);netLobbyListeners.push({ref,event,fn});}
   function netClearLobbyListeners(){for(const x of netLobbyListeners)x.ref.off(x.event,x.fn);netLobbyListeners=[];}
-  function netRoomPlayerName(player){return player&&player.name?player.name:'Waiting for player…';}
+  function netRoomPlayerName(player){return player&&player.name?player.name:T('waiting');}
+  // Names come from other players, so they are only ever inserted as text, never as HTML.
+  function netFill(id,parts){const el=document.getElementById(id);el.textContent='';for(const [tag,cls,text] of parts){const n=document.createElement(tag);n.className=cls;n.textContent=text;el.appendChild(n);}}
   // Two countries only: the host picks one and the other player automatically receives the remaining one.
   const MP_FACTIONS = ['egypt','syria'];
   let mpFactionCache = null;
@@ -5515,34 +5683,34 @@ window.addEventListener('DOMContentLoaded', () => {
       const nm=document.createElement('span'); nm.className='faction-name'; nm.textContent=f.name;
       btn.append(flag,nm); btn.onclick=()=>netChooseFaction(f.id); row.appendChild(btn);
     });
-    const other=list.find(f=>f.id===pair.guest);
-    hint.textContent='اللاعب 1 (المضيف): '+(list.find(f=>f.id===pair.host)||{}).name+'  ·  اللاعب 2: '+(other?other.name:'')+' — الدولة الأخرى تُعيَّن تلقائياً · the other player gets the remaining country';
+    hint.textContent=T('otherAuto');
   }
   async function netRenderApprovalFaction(meta){
     const box=document.getElementById('mp-approval-faction'); if(!box) return;
     try{
       const list=await netLoadFactions(); const pair=netFactionPair(meta);
       const mine=list.find(f=>f.id===pair.guest), theirs=list.find(f=>f.id===pair.host);
-      box.innerHTML='<strong>دولتك · YOUR COUNTRY</strong><div class="mp-faction-row"><span class="mp-faction-btn selected" style="display:flex;align-items:center;gap:8px;padding:7px;border-radius:6px"><span class="faction-flag" style="width:54px;height:35px"></span><span class="faction-name"></span></span></div><div class="mp-sub"></div>';
+      box.innerHTML='<strong></strong><div class="mp-faction-row"><span class="mp-faction-btn selected" style="display:flex;align-items:center;gap:8px;padding:7px;border-radius:6px"><span class="faction-flag" style="width:54px;height:35px"></span><span class="faction-name"></span></span></div><div class="mp-sub"></div>';
+      box.querySelector('strong').textContent=T('yourCountry');
       box.querySelector('.faction-flag').innerHTML=mine.flagSvg; box.querySelector('.faction-name').textContent=mine.name;
-      box.querySelector('.mp-sub').textContent='الخصم · Opponent: '+theirs.name+'  (اختارها المضيف · chosen by the host)';
+      box.querySelector('.mp-sub').textContent=T('opponent')+': '+theirs.name;
     }catch(e){ box.textContent=''; }
   }
   function netRenderLobby(meta,players,requests){
     const host=players&&players[meta.host];
     const guestEntry=Object.entries(players||{}).find(([uid,p])=>uid!==meta.host&&p.online!==false);
     const guest=guestEntry?guestEntry[1]:null;
-    document.getElementById('mp-lobby-code').innerHTML='<strong>'+mpTranslate('ROOM CODE')+'</strong><div style="font-size:25px;letter-spacing:4px;margin-top:5px">'+(netRoomId||'------')+'</div>';
-    document.getElementById('mp-host-slot').innerHTML='<strong>'+mpTranslate('PLAYER 1 · HOST')+'</strong><div>'+netRoomPlayerName(host)+'</div><div class="mp-sub">'+(host&&host.approved?'Approved':'Room creator')+'</div>';
-    document.getElementById('mp-guest-slot').innerHTML='<strong>'+mpTranslate('PLAYER 2')+'</strong><div>'+netRoomPlayerName(guest)+'</div><div class="mp-sub">'+(guest?(guest.approved?'Accepted invitation ✓':'Waiting for confirmation…'):'Waiting for opponent…')+'</div>';
+    netFill('mp-lobby-code',[['strong','',T('code')],['span','mp-code',netRoomId||'------']]);
+    netFill('mp-host-slot',[['strong','',T('host')],['div','mp-player-name',netRoomPlayerName(host)],['div','mp-sub',host&&host.approved?T('approved'):T('creator')]]);
+    netFill('mp-guest-slot',[['strong','',T('p2')],['div','mp-player-name',netRoomPlayerName(guest)],['div','mp-sub',guest?(guest.approved?T('confirmed'):T('confirming')):T('waitingOpp')]]);
     const reqBox=document.getElementById('mp-requests');reqBox.innerHTML='';
     const pending=Object.entries(requests||{}).filter(([uid,r])=>r&&r.status==='pending');
-    document.getElementById('mp-requests-title').style.display=netLobbyRole==='host'?'block':'none';
-    pending.forEach(([uid,r])=>{const row=document.createElement('div');row.className='mp-room';const name=document.createElement('span');name.textContent=r.name||'Player';const accept=document.createElement('button');accept.textContent=mpTranslate('ACCEPT');accept.onclick=()=>netAcceptRequest(uid);const reject=document.createElement('button');reject.textContent=mpTranslate('REJECT');reject.onclick=()=>netRejectRequest(uid);row.append(name,accept,reject);reqBox.appendChild(row);});
+    document.getElementById('mp-requests-title').style.display=netLobbyRole==='host'&&pending.length?'block':'none';
+    pending.forEach(([uid,r])=>{const row=document.createElement('div');row.className='mp-room';const name=document.createElement('span');name.textContent=r.name||'Player';const accept=document.createElement('button');accept.textContent=T('yes');accept.className='mp-primary';accept.onclick=()=>netAcceptRequest(uid);const reject=document.createElement('button');reject.textContent=T('no');reject.className='mp-danger';reject.onclick=()=>netRejectRequest(uid);row.append(name,accept,reject);reqBox.appendChild(row);});
     if(netLobbyRole!=='host')reqBox.style.display='none';else reqBox.style.display='grid';
     const canStart=netLobbyRole==='host'&&!!guest&&guest.approved===true;
     document.getElementById('mp-start-match').disabled=!canStart;
-    document.getElementById('mp-lobby-status').textContent=canStart?'Both players approved. You can start the battle.':(guest?'Waiting for both players to approve…':'Waiting for the second player to request entry…');
+    document.getElementById('mp-lobby-status').textContent=canStart?T('ready'):(guest?T('bothWait'):T('second'));
     netRenderFactionBox(meta);
   }
   async function netOpenHostLobby(roomId){
@@ -5554,7 +5722,7 @@ window.addEventListener('DOMContentLoaded', () => {
     netListen(netRoomRef,'value',render);await render();
   }
   async function netCreateRoom(){
-    const btn=document.getElementById('mp-create');if(btn.disabled)return;btn.disabled=true;const old=btn.textContent;btn.textContent='CREATING…';
+    const btn=document.getElementById('mp-create');if(btn.disabled)return;btn.disabled=true;const old=btn.textContent;btn.textContent=T('creating');
     try{
       if(!netDb||!netAuthReady)throw new Error('Server connection is not ready. Check your internet connection.');
       await netWaitFor(netAuthReady,15000,'Server sign-in timed out.');if(!netUid)throw new Error('Player authentication failed.');
@@ -5573,9 +5741,9 @@ window.addEventListener('DOMContentLoaded', () => {
       const active=Object.entries(data.players||{}).filter(([uid,p])=>p.online!==false&&uid!==netUid);if(active.length>=2)throw new Error('This room is full.');
       const name=(window.shaheenGetPlayerName ? window.shaheenGetPlayerName() : document.getElementById('mp-name').value||'Commander').trim().slice(0,18)||'Commander';netRoomId=id;netLobbyRole='guest';netRoomRef=room;netLobbyRequestRef=room.child('requests/'+netUid);
       await netLobbyRequestRef.set({uid:netUid,name,status:'pending',requestedAt:firebase.database.ServerValue.TIMESTAMP});
-      netShowPage('mp-approval-page');document.getElementById('mp-confirm-invite').disabled=true;document.getElementById('mp-approval-info').textContent='Request sent to '+(data.meta.hostName||'the host')+'. Waiting for approval…';
+      netShowPage('mp-approval-page');document.getElementById('mp-confirm-invite').disabled=true;document.getElementById('mp-approval-info').textContent=T('sent');
       netClearLobbyListeners();
-      const requestHandler=snap=>{const req=snap.val();if(!req)return;if(req.status==='rejected'){document.getElementById('mp-approval-info').textContent='The host declined your request.';document.getElementById('mp-confirm-invite').disabled=true;}else if(req.status==='invited'){document.getElementById('mp-approval-info').textContent=(data.meta.hostName||'The host')+' accepted your request. Do you agree to join this battle?';document.getElementById('mp-confirm-invite').disabled=false;}};
+      const requestHandler=snap=>{const req=snap.val();if(!req)return;if(req.status==='rejected'){document.getElementById('mp-approval-info').textContent=T('declined');document.getElementById('mp-confirm-invite').disabled=true;}else if(req.status==='invited'){document.getElementById('mp-approval-info').textContent=T('asks');document.getElementById('mp-confirm-invite').disabled=false;}};
       netListen(netLobbyRequestRef,'value',requestHandler);
       netListen(room.child('meta'),'value',snap=>netRenderApprovalFaction(snap.val()||{}));
     }catch(e){netStatus('Could not request entry: '+e.message,true);netShowPage('mp-rooms-page');}
@@ -5591,7 +5759,7 @@ window.addEventListener('DOMContentLoaded', () => {
       const name=(window.shaheenGetPlayerName ? window.shaheenGetPlayerName() : document.getElementById('mp-name').value||'Commander').trim().slice(0,18)||'Commander';
       await netRoomRef.child('players/'+netUid).set({uid:netUid,name,role:'guest',online:true,approved:true,joinedAt:firebase.database.ServerValue.TIMESTAMP});
       await netLobbyRequestRef.update({status:'accepted',acceptedAt:firebase.database.ServerValue.TIMESTAMP});
-      document.getElementById('mp-approval-info').textContent='You accepted. Waiting for the host to start the battle…';
+      document.getElementById('mp-approval-info').textContent=T('acceptedWait');
       document.getElementById('mp-confirm-invite').disabled=true;
       const metaHandler=snap=>{if(snap.val()==='playing'){netClearLobbyListeners();netLaunch('guest',netRoomId).catch(e=>netStatus('Could not enter battle: '+e.message,true));}};
       netListen(netRoomRef.child('meta/status'),'value',metaHandler);
@@ -5616,8 +5784,13 @@ window.addEventListener('DOMContentLoaded', () => {
     if(!netDb){if(list)list.textContent='تعذر الاتصال بالخادم. تحقق من الإنترنت ثم اضغط تحديث.';netStatus('Firebase is not connected.',true);return;}
     try{await netWaitFor(netAuthReady,15000,'Server sign-in timed out.');const ss=await netDb.ref('rooms').once('value');const list=document.getElementById('mp-room-list');list.innerHTML='';const rooms=ss.val()||{};
       Object.entries(rooms).filter(([id,r])=>r.meta?.status==='waiting'&&Object.values(r.players||{}).filter(p=>p.online!==false).length<2).slice(0,30).forEach(([id,r])=>{
-        const row=document.createElement('div');row.className='mp-room';const label=document.createElement('span');label.textContent=(r.meta.hostName||'Player')+' · '+id;const btn=document.createElement('button');btn.textContent=mpTranslate('REQUEST JOIN');btn.onclick=()=>netRequestJoin(id);row.append(label,btn);list.appendChild(row);
-      });if(!list.children.length)list.textContent='No open player rooms found.';
+        const row=document.createElement('div');row.className='mp-room';
+        const info=document.createElement('div');info.className='mp-room-info';
+        const who=document.createElement('b');who.textContent=r.meta.hostName||'Player';
+        const code=document.createElement('small');code.textContent=id;info.append(who,code);
+        const btn=document.createElement('button');btn.className='mp-primary';btn.textContent=T('join');btn.onclick=()=>netRequestJoin(id);
+        row.append(info,btn);list.appendChild(row);
+      });if(!list.children.length)list.textContent=T('noRooms');
     }catch(e){netStatus('Room list error: '+e.message,true);}
   }
   // Publish lobby functions for the early UI script, which runs outside this
