@@ -1075,48 +1075,48 @@
 <div id="profile-panel" role="dialog" aria-modal="true" aria-labelledby="profile-title">
   <div id="profile-card">
     <div id="profile-topbar">
-      <h2 id="profile-title">صفحة شخصية</h2>
+      <h2 id="profile-title" data-mp="profileTitle">صفحة شخصية</h2>
       <button id="profile-close" type="button" aria-label="إغلاق">×</button>
     </div>
     <div id="profile-main-menu">
       <button type="button" class="profile-menu-option" id="profile-name-open">
-        <span class="profile-menu-icon"><svg viewBox="0 0 48 48" aria-hidden="true" fill="#fff"><circle cx="24" cy="14" r="10"/><path d="M6 45c0-12 8-18 18-18s18 6 18 18z"/></svg></span><span>الاسم الشخصي</span><span class="profile-menu-arrow">‹</span>
+        <span class="profile-menu-icon"><svg viewBox="0 0 48 48" aria-hidden="true" fill="#fff"><circle cx="24" cy="14" r="10"/><path d="M6 45c0-12 8-18 18-18s18 6 18 18z"/></svg></span><span data-mp="pName">الاسم الشخصي</span><span class="profile-menu-arrow">‹</span>
       </button>
       <button type="button" class="profile-menu-option" id="profile-flag-open">
-        <span class="profile-menu-icon" id="profile-current-flag"></span><span>اختيار العلم</span><span class="profile-menu-arrow">‹</span>
+        <span class="profile-menu-icon" id="profile-current-flag"></span><span data-mp="pFlag">اختيار العلم</span><span class="profile-menu-arrow">‹</span>
       </button>
       <button type="button" class="profile-menu-option" id="profile-skins-open">
-        <span class="profile-menu-icon" id="profile-current-skin"></span><span>اختيار السكنات</span><span class="profile-menu-arrow">‹</span>
+        <span class="profile-menu-icon" id="profile-current-skin"></span><span data-mp="pSkins">اختيار السكنات</span><span class="profile-menu-arrow">‹</span>
       </button>
     </div>
     <div id="profile-subpage" style="display:none">
       <section class="profile-subview" id="profile-name-page" style="display:none">
-        <h3>الاسم الشخصي</h3>
+        <h3 data-mp="pName">الاسم الشخصي</h3>
         <input id="profile-name" maxlength="18" autocomplete="nickname" placeholder="اكتب اسمك">
-        <button id="profile-save" type="button" class="profile-save-action">حفظ</button>
+        <button id="profile-save" type="button" class="profile-save-action" data-mp="save">حفظ</button>
       </section>
       <section class="profile-subview" id="profile-flag-page" style="display:none">
-        <h3>اختيار العلم</h3>
+        <h3 data-mp="pFlag">اختيار العلم</h3>
         <div id="profile-flag-grid">
           <button type="button" class="profile-flag-option" data-flag="egypt" aria-pressed="false">
             <span class="profile-flag-art"><svg viewBox="0 0 300 200" xmlns="http://www.w3.org/2000/svg"><rect width="300" height="66.67" fill="#CE1126"/><rect y="66.67" width="300" height="66.67" fill="#fff"/><rect y="133.34" width="300" height="66.66" fill="#000"/><path fill="#C09300" d="M150 72c-5 0-8 4-8 8 0 3 2 6 5 7l-3 6c-9-2-17-8-23-16-2 12 3 22 14 28l-7 4c8 3 16 2 22-1v24h8V108c6 3 14 4 22 1l-7-4c11-6 16-16 14-28-6 8-14 14-23 16l-3-6c3-1 5-4 5-7 0-4-3-8-8-8z"/></svg></span>
-            <strong>مصر</strong><i>✓</i>
+            <strong data-mp="egypt">مصر</strong><i>✓</i>
           </button>
           <button type="button" class="profile-flag-option" data-flag="syria" aria-pressed="false">
             <span class="profile-flag-art"><svg viewBox="0 0 300 200" xmlns="http://www.w3.org/2000/svg"><rect width="300" height="66.67" fill="#007A3D"/><rect y="66.67" width="300" height="66.67" fill="#fff"/><rect y="133.34" width="300" height="66.66" fill="#000"/><g fill="#CE1126"><path d="M75 78l5 14 15 0-12 9 5 15-13-9-13 9 5-15-12-9h15z"/><path d="M150 78l5 14 15 0-12 9 5 15-13-9-13 9 5-15-12-9h15z"/><path d="M225 78l5 14 15 0-12 9 5 15-13-9-13 9 5-15-12-9h15z"/></g></svg></span>
-            <strong>سوريا</strong><i>✓</i>
+            <strong data-mp="syria">سوريا</strong><i>✓</i>
           </button>
         </div>
-        <button id="profile-flag-save" type="button" class="profile-save-action">حفظ</button>
+        <button id="profile-flag-save" type="button" class="profile-save-action" data-mp="save">حفظ</button>
       </section>
       <section class="profile-subview" id="profile-skins-page" style="display:none">
-        <h3>اختيار السكنات</h3>
+        <h3 data-mp="pSkins">اختيار السكنات</h3>
         <div id="skin-country-picker" aria-label="Choose country">
-          <button type="button" class="skin-country selected" data-country="egypt"><span class="country-emblem egypt-emblem">EG</span><span><b>مصر</b></span><i>✓</i></button>
-          <button type="button" class="skin-country" data-country="syria"><span class="country-emblem syria-emblem">SY</span><span><b>سوريا</b></span><i>✓</i></button>
+          <button type="button" class="skin-country selected" data-country="egypt"><span class="country-emblem egypt-emblem">EG</span><span><b data-mp="egypt">مصر</b></span><i>✓</i></button>
+          <button type="button" class="skin-country" data-country="syria"><span class="country-emblem syria-emblem">SY</span><span><b data-mp="syria">سوريا</b></span><i>✓</i></button>
         </div>
         <div id="skin-card-grid" class="skin-card-grid"></div>
-        <button id="skin-save" type="button" class="profile-save-action">حفظ</button>
+        <button id="skin-save" type="button" class="profile-save-action" data-mp="save">حفظ</button>
       </section>
     </div>
   </div>
@@ -1228,7 +1228,7 @@ window.GAME_SKINS.forEach(k => { if (k.id !== 'default' && !k.texture) k.texture
     box.style.background=skin.sw || 'linear-gradient(135deg,#59645b,#29332d)';
     // the gradient stays underneath in case the texture file is missing
     if(skin.texture) box.style.backgroundImage=`url('${skin.texture}'), ${skin.sw || 'none'}`;
-    box.style.backgroundSize='cover'; box.title=skin.ar;
+    box.style.backgroundSize='cover'; box.title=(window.shaheenMpText && window.shaheenMpText('sk_'+skin.id)) || skin.ar;
   }
   function showProfileHome(){
     renderProfileSkin();
@@ -1260,7 +1260,7 @@ window.GAME_SKINS.forEach(k => { if (k.id !== 'default' && !k.texture) k.texture
       b.setAttribute('aria-pressed', k.id === current ? 'true' : 'false');
       const sw = document.createElement('span'); sw.className = 'skin-card-swatch'; sw.style.background = k.sw || 'linear-gradient(135deg,#59645b,#29332d)'; if (k.texture) { sw.style.backgroundImage = `url('${k.texture}')`; sw.style.backgroundSize = 'cover'; }
       const no = document.createElement('span'); no.className = 'skin-card-number'; no.textContent = String(index + 1).padStart(2,'0');
-      const title = document.createElement('strong'); title.textContent = k.ar;
+      const title = document.createElement('strong'); title.textContent = (window.shaheenMpText && window.shaheenMpText('sk_'+k.id)) || k.ar;
       const tick = document.createElement('span'); tick.className = 'skin-card-check'; tick.textContent = '✓';
       b.append(sw,no,title,tick);
       b.onclick = () => { pendingSkins[activeSkinCountry] = k.id; renderSkins(); };
@@ -1934,7 +1934,7 @@ window.addEventListener('DOMContentLoaded', () => {
   let langIdx = 0;
   function getLangPack() { return I18N[LANG_ORDER[langIdx]]; }
 
-  const MP_UI = {"en": {"online": "Online Battle", "playerName": "Player name", "create": "Create Room", "roomList": "Player Rooms", "back": "Back", "openRooms": "Available Rooms", "refresh": "Refresh", "roomsHint": "Pick a room and send a join request to its host.", "lobby": "Room Lobby", "requests": "Join requests", "country": "Country", "start": "Start Battle", "leave": "Leave Room", "invite": "Host Invitation", "inviteHint": "The match starts after both players agree.", "accept": "Accept Invitation", "decline": "Decline", "code": "Room code", "host": "Player 1 · Host", "p2": "Player 2", "waiting": "Waiting for player…", "creator": "Room creator", "approved": "Approved", "confirmed": "Accepted ✓", "confirming": "Waiting for confirmation…", "waitingOpp": "Waiting for opponent…", "yes": "Accept", "no": "Reject", "join": "Request Join", "noRooms": "No open rooms right now.", "loading": "Loading rooms…", "creating": "Creating…", "ready": "Both players approved. You can start the battle.", "bothWait": "Waiting for both players to approve…", "second": "Waiting for a second player to request entry…", "yourCountry": "Your country", "opponent": "Opponent", "otherAuto": "The other player gets the remaining country.", "sent": "Request sent. Waiting for the host to approve…", "declined": "The host declined your request.", "asks": "The host accepted your request. Join this battle?", "acceptedWait": "Accepted. Waiting for the host to start…", "open": "Open", "mpOpen": "Online Multiplayer", "profile": "Player Profile"}, "ar": {"online": "معركة عبر الإنترنت", "playerName": "اسم اللاعب", "create": "إنشاء غرفة", "roomList": "قائمة الغرف", "back": "رجوع", "openRooms": "الغرف المتاحة", "refresh": "تحديث", "roomsHint": "اختر غرفة وأرسل طلب انضمام إلى المضيف.", "lobby": "ردهة الغرفة", "requests": "طلبات الانضمام", "country": "الدولة", "start": "ابدأ المعركة", "leave": "مغادرة الغرفة", "invite": "دعوة المضيف", "inviteHint": "تبدأ المباراة بعد موافقة اللاعبين.", "accept": "قبول الدعوة", "decline": "رفض", "code": "رمز الغرفة", "host": "اللاعب 1 · المضيف", "p2": "اللاعب 2", "waiting": "بانتظار لاعب…", "creator": "منشئ الغرفة", "approved": "تمت الموافقة", "confirmed": "قبل الدعوة ✓", "confirming": "بانتظار التأكيد…", "waitingOpp": "بانتظار الخصم…", "yes": "قبول", "no": "رفض", "join": "طلب انضمام", "noRooms": "لا توجد غرف مفتوحة حالياً.", "loading": "جارٍ تحميل الغرف…", "creating": "جارٍ الإنشاء…", "ready": "وافق اللاعبان. يمكنك بدء المعركة.", "bothWait": "بانتظار موافقة اللاعبين…", "second": "بانتظار طلب لاعب ثانٍ للانضمام…", "yourCountry": "دولتك", "opponent": "الخصم", "otherAuto": "اللاعب الآخر يحصل على الدولة المتبقية.", "sent": "أُرسل الطلب. بانتظار موافقة المضيف…", "declined": "رفض المضيف طلبك.", "asks": "قبل المضيف طلبك. هل تنضم إلى المعركة؟", "acceptedWait": "قبلت الدعوة. بانتظار المضيف ليبدأ…", "open": "مفتوحة", "mpOpen": "اللعب عبر الإنترنت", "profile": "الملف الشخصي"}, "tr": {"online": "Çevrimiçi Savaş", "playerName": "Oyuncu adı", "create": "Oda Oluştur", "roomList": "Oyuncu Odaları", "back": "Geri", "openRooms": "Açık Odalar", "refresh": "Yenile", "roomsHint": "Bir oda seçin ve ev sahibine katılma isteği gönderin.", "lobby": "Oda Lobisi", "requests": "Katılma istekleri", "country": "Ülke", "start": "Savaşı Başlat", "leave": "Odadan Ayrıl", "invite": "Ev Sahibi Daveti", "inviteHint": "Maç iki oyuncu da onaylayınca başlar.", "accept": "Daveti Kabul Et", "decline": "Reddet", "code": "Oda kodu", "host": "Oyuncu 1 · Ev sahibi", "p2": "Oyuncu 2", "waiting": "Oyuncu bekleniyor…", "creator": "Oda sahibi", "approved": "Onaylandı", "confirmed": "Kabul etti ✓", "confirming": "Onay bekleniyor…", "waitingOpp": "Rakip bekleniyor…", "yes": "Kabul et", "no": "Reddet", "join": "Katılma İsteği", "noRooms": "Şu anda açık oda yok.", "loading": "Odalar yükleniyor…", "creating": "Oluşturuluyor…", "ready": "İki oyuncu da onayladı. Savaşı başlatabilirsiniz.", "bothWait": "Oyuncuların onayı bekleniyor…", "second": "İkinci oyuncunun isteği bekleniyor…", "yourCountry": "Ülkeniz", "opponent": "Rakip", "otherAuto": "Diğer oyuncu kalan ülkeyi alır.", "sent": "İstek gönderildi. Ev sahibinin onayı bekleniyor…", "declined": "Ev sahibi isteğinizi reddetti.", "asks": "Ev sahibi isteğinizi kabul etti. Savaşa katılıyor musunuz?", "acceptedWait": "Kabul ettiniz. Ev sahibinin başlatması bekleniyor…", "open": "Açık", "mpOpen": "Çevrimiçi Oyun", "profile": "Oyuncu Profili"}};
+  const MP_UI = {"en": {"online": "Online Battle", "playerName": "Player name", "create": "Create Room", "roomList": "Player Rooms", "back": "Back", "openRooms": "Available Rooms", "refresh": "Refresh", "roomsHint": "Pick a room and send a join request to its host.", "lobby": "Room Lobby", "requests": "Join requests", "country": "Country", "start": "Start Battle", "leave": "Leave Room", "invite": "Host Invitation", "inviteHint": "The match starts after both players agree.", "accept": "Accept Invitation", "decline": "Decline", "code": "Room code", "host": "Player 1 · Host", "p2": "Player 2", "waiting": "Waiting for player…", "creator": "Room creator", "approved": "Approved", "confirmed": "Accepted ✓", "confirming": "Waiting for confirmation…", "waitingOpp": "Waiting for opponent…", "yes": "Accept", "no": "Reject", "join": "Request Join", "noRooms": "No open rooms right now.", "loading": "Loading rooms…", "creating": "Creating…", "ready": "Both players approved. You can start the battle.", "bothWait": "Waiting for both players to approve…", "second": "Waiting for a second player to request entry…", "yourCountry": "Your country", "opponent": "Opponent", "otherAuto": "The other player gets the remaining country.", "sent": "Request sent. Waiting for the host to approve…", "declined": "The host declined your request.", "asks": "The host accepted your request. Join this battle?", "acceptedWait": "Accepted. Waiting for the host to start…", "open": "Open", "mpOpen": "Online Multiplayer", "profile": "Player Profile", "profileTitle": "Player Profile", "pName": "Player Name", "pFlag": "Choose Flag", "pSkins": "Choose Skin", "save": "Save", "namePh": "Type your name", "egypt": "Egypt", "syria": "Syria", "sk_default": "Classic", "sk_white": "Arctic", "sk_sand": "Desert", "sk_lightbrown": "Tan", "sk_silverred": "Strike", "sk_desertcamo": "Digital", "sk_woodland": "Woodland", "sk_urban": "Urban", "sk_blackops": "Black Ops", "sk_rustcamo": "Rustforge"}, "ar": {"online": "معركة عبر الإنترنت", "playerName": "اسم اللاعب", "create": "إنشاء غرفة", "roomList": "قائمة الغرف", "back": "رجوع", "openRooms": "الغرف المتاحة", "refresh": "تحديث", "roomsHint": "اختر غرفة وأرسل طلب انضمام إلى المضيف.", "lobby": "ردهة الغرفة", "requests": "طلبات الانضمام", "country": "الدولة", "start": "ابدأ المعركة", "leave": "مغادرة الغرفة", "invite": "دعوة المضيف", "inviteHint": "تبدأ المباراة بعد موافقة اللاعبين.", "accept": "قبول الدعوة", "decline": "رفض", "code": "رمز الغرفة", "host": "اللاعب 1 · المضيف", "p2": "اللاعب 2", "waiting": "بانتظار لاعب…", "creator": "منشئ الغرفة", "approved": "تمت الموافقة", "confirmed": "قبل الدعوة ✓", "confirming": "بانتظار التأكيد…", "waitingOpp": "بانتظار الخصم…", "yes": "قبول", "no": "رفض", "join": "طلب انضمام", "noRooms": "لا توجد غرف مفتوحة حالياً.", "loading": "جارٍ تحميل الغرف…", "creating": "جارٍ الإنشاء…", "ready": "وافق اللاعبان. يمكنك بدء المعركة.", "bothWait": "بانتظار موافقة اللاعبين…", "second": "بانتظار طلب لاعب ثانٍ للانضمام…", "yourCountry": "دولتك", "opponent": "الخصم", "otherAuto": "اللاعب الآخر يحصل على الدولة المتبقية.", "sent": "أُرسل الطلب. بانتظار موافقة المضيف…", "declined": "رفض المضيف طلبك.", "asks": "قبل المضيف طلبك. هل تنضم إلى المعركة؟", "acceptedWait": "قبلت الدعوة. بانتظار المضيف ليبدأ…", "open": "مفتوحة", "mpOpen": "اللعب عبر الإنترنت", "profile": "الملف الشخصي", "profileTitle": "صفحة شخصية", "pName": "الاسم الشخصي", "pFlag": "اختيار العلم", "pSkins": "اختيار السكنات", "save": "حفظ", "namePh": "اكتب اسمك", "egypt": "مصر", "syria": "سوريا", "sk_default": "الأصلي", "sk_white": "أبيض", "sk_sand": "رملي", "sk_lightbrown": "بني فاتح", "sk_silverred": "فضي أحمر", "sk_desertcamo": "تمويه صحراوي", "sk_woodland": "تمويه غابات", "sk_urban": "تمويه حضري", "sk_blackops": "عمليات خاصة", "sk_rustcamo": "صدأ وتمويه"}, "tr": {"online": "Çevrimiçi Savaş", "playerName": "Oyuncu adı", "create": "Oda Oluştur", "roomList": "Oyuncu Odaları", "back": "Geri", "openRooms": "Açık Odalar", "refresh": "Yenile", "roomsHint": "Bir oda seçin ve ev sahibine katılma isteği gönderin.", "lobby": "Oda Lobisi", "requests": "Katılma istekleri", "country": "Ülke", "start": "Savaşı Başlat", "leave": "Odadan Ayrıl", "invite": "Ev Sahibi Daveti", "inviteHint": "Maç iki oyuncu da onaylayınca başlar.", "accept": "Daveti Kabul Et", "decline": "Reddet", "code": "Oda kodu", "host": "Oyuncu 1 · Ev sahibi", "p2": "Oyuncu 2", "waiting": "Oyuncu bekleniyor…", "creator": "Oda sahibi", "approved": "Onaylandı", "confirmed": "Kabul etti ✓", "confirming": "Onay bekleniyor…", "waitingOpp": "Rakip bekleniyor…", "yes": "Kabul et", "no": "Reddet", "join": "Katılma İsteği", "noRooms": "Şu anda açık oda yok.", "loading": "Odalar yükleniyor…", "creating": "Oluşturuluyor…", "ready": "İki oyuncu da onayladı. Savaşı başlatabilirsiniz.", "bothWait": "Oyuncuların onayı bekleniyor…", "second": "İkinci oyuncunun isteği bekleniyor…", "yourCountry": "Ülkeniz", "opponent": "Rakip", "otherAuto": "Diğer oyuncu kalan ülkeyi alır.", "sent": "İstek gönderildi. Ev sahibinin onayı bekleniyor…", "declined": "Ev sahibi isteğinizi reddetti.", "asks": "Ev sahibi isteğinizi kabul etti. Savaşa katılıyor musunuz?", "acceptedWait": "Kabul ettiniz. Ev sahibinin başlatması bekleniyor…", "open": "Açık", "mpOpen": "Çevrimiçi Oyun", "profile": "Oyuncu Profili", "profileTitle": "Oyuncu Profili", "pName": "Oyuncu Adı", "pFlag": "Bayrak Seç", "pSkins": "Kaplama Seç", "save": "Kaydet", "namePh": "Adınızı yazın", "egypt": "Mısır", "syria": "Suriye", "sk_default": "Klasik", "sk_white": "Kutup", "sk_sand": "Çöl", "sk_lightbrown": "Açık Kahve", "sk_silverred": "Gümüş Kırmızı", "sk_desertcamo": "Dijital Çöl", "sk_woodland": "Orman", "sk_urban": "Şehir", "sk_blackops": "Özel Harekât", "sk_rustcamo": "Pas Kamuflaj"}};
   const T = key => MP_UI[LANG_ORDER[langIdx]][key];
   window.shaheenMpText = T;
 
@@ -1960,6 +1960,8 @@ window.addEventListener('DOMContentLoaded', () => {
     document.getElementById('mp-open').textContent = T('mpOpen');
     document.getElementById('profile-open').textContent = T('profile');
     document.getElementById('mp-card').dir = pack.dir;
+    document.getElementById('profile-card').dir = pack.dir;
+    document.getElementById('profile-name').placeholder = T('namePh');
     const st = document.getElementById('mp-status');
     st.textContent = mpTranslate(st.dataset.msg || st.textContent);
     if (typeof refreshHUD === 'function') refreshHUD();
@@ -2004,7 +2006,7 @@ window.addEventListener('DOMContentLoaded', () => {
   try {
     renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('game-canvas'), antialias: true, powerPreference: 'high-performance' });
     renderer.setSize(window.innerWidth, window.innerHeight);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   } catch (webglError) {
     const errorBox = document.getElementById('error-msg');
     errorBox.style.display = 'flex';
@@ -7159,7 +7161,7 @@ window.addEventListener('DOMContentLoaded', () => {
   let dynResScale = 1, dynAcc = 0, dynFrames = 0, dynGood = 0, dynCooldown = 0;
   function applyDynRes() {
     const tier = (typeof VFX !== 'undefined' && VFX && VFX.tier !== undefined) ? VFX.tier : 1;
-    const base = Math.min(window.devicePixelRatio || 1, tier >= 1 ? 1.5 : 1);
+    const base = Math.min(window.devicePixelRatio || 1, tier >= 1 ? 2 : 1.25);
     const pr = Math.max(0.6, base * dynResScale);
     if (Math.abs(renderer.getPixelRatio() - pr) > 0.01) renderer.setPixelRatio(pr);
   }
@@ -7169,8 +7171,8 @@ window.addEventListener('DOMContentLoaded', () => {
     if (dynAcc < 1.0) return;
     const fps = dynFrames / dynAcc; dynAcc = 0; dynFrames = 0;
     if (dynCooldown > 0) return;
-    if (fps < 29 && dynResScale > 0.6) {
-      dynResScale = Math.max(0.6, dynResScale - 0.12); dynGood = 0; dynCooldown = 1.5; applyDynRes();
+    if (fps < 29 && dynResScale > 0.7) {
+      dynResScale = Math.max(0.7, dynResScale - 0.1); dynGood = 0; dynCooldown = 1.5; applyDynRes();
     } else if (fps > 56 && dynResScale < 1) {
       if (++dynGood >= 5) { dynResScale = Math.min(1, dynResScale + 0.12); dynGood = 0; dynCooldown = 3; applyDynRes(); }
     } else dynGood = 0;
@@ -8962,7 +8964,7 @@ window.addEventListener('DOMContentLoaded', () => {
       if (cloudMesh) cloudMesh.visible = tier >= 1;
       vignette.style.display = tier >= 1 ? 'block' : 'none';
       renderer.domElement.style.filter = tier >= 2 ? 'contrast(1.08) saturate(0.86)' : '';
-      const pr = Math.max(0.6, Math.min(window.devicePixelRatio || 1, tier >= 1 ? 1.5 : 1) * dynResScale);
+      const pr = Math.max(0.6, Math.min(window.devicePixelRatio || 1, tier >= 1 ? 2 : 1.25) * dynResScale);
       if (renderer.getPixelRatio() !== pr) renderer.setPixelRatio(pr);
       api.tier = tier;
       updateLabel();
