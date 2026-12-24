@@ -2737,7 +2737,7 @@ window.addEventListener('DOMContentLoaded', () => {
     tank:        { cost: 750, hp: 380, speed: 8.2, range: 42, dmg: 115, rate: 1.4, radius: 2.1, time: 4.0 },
     harvester:   { cost: 600, hp: 340, speed: 5.5, range: 0, dmg: 0, rate: 0, radius: 2.3, time: 3.0 },
     apc:         { cost: 1250, hp: 680, speed: 8.8, range: 31, dmg: 10, rate: 0.16, radius: 2.65, time: 5.0 },
-    suicide_car:{ cost: 850, hp: 185, speed: 17.5, range: 10, dmg: 0, rate: 0, radius: 2.15, time: 3.8 },
+    suicide_car:{ cost: 850, hp: 185, speed: 30, range: 10, dmg: 0, rate: 0, radius: 2.15, time: 3.8 },
     heli:        { cost: 1100, hp: 320, speed: 18.5, range: 48, dmg: 11, rate: 0.075, radius: 2.0, time: 4.5 },
     mig:         { cost: 1400, hp: 380, speed: 31.0, range: 118, dmg: 225, rate: 0.48, radius: 2.2, time: 5.0 }
   };
@@ -4587,14 +4587,15 @@ window.addEventListener('DOMContentLoaded', () => {
         p.smokeTimer = 0.18;
       }
     } else if (kind === 'bullet') {
-      p.mesh.geometry = geo.bulletRound; p.mesh.material = mat.bulletProj; p.mesh.lookAt(tx, ty, tz);
-      p.mesh.position.set(x, y, z); p.mesh.visible = true;
+      p.mesh.geometry = geo.bulletRound; p.mesh.material = mat.bulletProj;
+      p.mesh.position.set(x, y, z); p.mesh.lookAt(tx, ty, tz); p.mesh.visible = true;
     } else {
-      p.mesh.geometry = geo.artyShell; p.mesh.material = mat.shellSteel; p.mesh.lookAt(tx, ty, tz);
-      p.mesh.position.set(x, y, z); p.mesh.visible = true;
+      p.mesh.geometry = geo.artyShell; p.mesh.material = mat.shellSteel;
+      p.mesh.position.set(x, y, z); p.mesh.lookAt(tx, ty, tz); p.mesh.visible = true;
     }
     p.tail.visible = kind === 'bullet' || kind === 'shell';
-    p.tail.scale.setScalar(kind === 'shell' ? 1.7 : 1);
+    p.tail.scale.setScalar(kind === 'shell' ? 1.3 : 1);
+    p.mesh.scale.setScalar(kind === 'bullet' ? 0.6 : (kind === 'shell' ? 0.6 : 1));   // meshes are pooled: set for every kind
     return p;
   }
 
@@ -5384,6 +5385,7 @@ window.addEventListener('DOMContentLoaded', () => {
     try {
       if (ev.k === 'b') boom(ev.x, ev.y, ev.z, ev.s || 1, ev.sn || null);
       else if (ev.k === 'f') fireProj(ev.x, ev.y, ev.z, ev.tx, ev.ty, ev.tz, ev.tm || 'player', 0, ev.kd || 'shell', null, ev.sk || null);
+      else if (ev.k === 'cb') carBombFx(ev.x, ev.z);
       else if (ev.k === 'cs') queueCoalitionMissile(ev.tx, ev.tz, ev.d || 0, ev.tm || 'player', true);
     } catch (e) { console.warn('fx replay failed:', e); }
   }
@@ -6568,16 +6570,69 @@ window.addEventListener('DOMContentLoaded', () => {
     return passengers.length;
   }
 
+  /* Car bomb visuals (host and guest): fireball, smoke column, burning wreck and camera shake. */
+  let camShake = 0;
+  const smolders = [];
+  function carBombFx(x, z) {
+    const far = Math.hypot(x - camTarget.x, z - camTarget.z);
+    // strong when the blast is on screen, a light tremor when it is far away
+    camShake = Math.max(camShake, far < 60 ? 2.0 : (far < 130 ? 1.0 : 0.45));
+    boom(x, 1.4, z, 6.5, 'largeBoom', true);
+    for (let i = 0; i < 9; i++) {
+      const a = i / 9 * Math.PI * 2 + Math.random() * 0.5, r = 4 + Math.random() * 9;
+      setTimeout(() => boom(x + Math.cos(a) * r, 0.8 + Math.random() * 2.5, z + Math.sin(a) * r, 1.8 + Math.random() * 1.4, null, true), 50 + i * 45);
+    }
+    for (let i = 0; i < 26; i++) {
+      const a = Math.random() * Math.PI * 2, v = 5 + Math.random() * 14;
+      spawnTrail(x, 1.2, z, i % 3 ? 'fire' : 'dark_smoke', Math.cos(a) * v, 1 + Math.random() * 6, Math.sin(a) * v, 2.4 + Math.random() * 1.6);
+    }
+    smolders.push({ x, z, t: 0, next: 0 });
+  }
+  function updateCarBombFx(dt) {
+    for (let i = smolders.length - 1; i >= 0; i--) {
+      const f = smolders[i];
+      f.t += dt; f.next -= dt;
+      if (f.t > 4.5) { smolders.splice(i, 1); continue; }
+      if (f.next > 0) continue;
+      f.next = 0.09;
+      const ox = (Math.random() - 0.5) * 7, oz = (Math.random() - 0.5) * 7;
+      if (f.t < 2.8) spawnTrail(f.x + ox, 0.8, f.z + oz, 'fire', 0, 2.5, 0, 2.2);
+      spawnTrail(f.x + ox * 0.5, 2.5, f.z + oz * 0.5, 'dark_smoke', 0, 5, 0, 3.0);
+    }
+  }
+  function applyCameraShake(dt) {
+    if (camShake <= 0) return;
+    camera.position.x += (Math.random() - 0.5) * camShake;
+    camera.position.y += (Math.random() - 0.5) * camShake;
+    camera.position.z += (Math.random() - 0.5) * camShake;
+    camShake = camShake < 0.05 ? 0 : camShake * Math.exp(-4 * dt);
+  }
+  // The loaded car rocks from side to side while it drives (visual only).
+  function updateCarSway(dt, nowMs) {
+    for (let i = 0; i < units.length; i++) {
+      const u = units[i];
+      if (u.type !== 'suicide_car' || !u.alive) continue;
+      const speed = u._swayX === undefined ? 0 : Math.hypot(u.x - u._swayX, u.z - u._swayZ) / Math.max(dt, 0.001);
+      u._swayX = u.x; u._swayZ = u.z;
+      u._sway = (u._sway || 0) + ((speed > 1.5 ? 1 : 0) - (u._sway || 0)) * Math.min(1, 6 * dt);
+      const wave = Math.sin(nowMs * 0.012 + i) * u._sway, yaw = u.bodyGroup.rotation.y;
+      u.bodyGroup.rotation.z = wave * 0.14;
+      u.bodyGroup.position.x = Math.cos(yaw) * wave * 0.28;
+      u.bodyGroup.position.z = -Math.sin(yaw) * wave * 0.28;
+    }
+  }
+
   function detonateSuicideVehicle(u) {
     if (!u || !u.alive || u.type !== 'suicide_car') return;
-    const blastRadius = 17.5;
-    boom(u.x,1.2,u.z,3.8);
+    const blastRadius = 23;
+    carBombFx(u.x,u.z);
+    if (netRole === 'host') netFxPush({ k: 'cb', x: fxR(u.x), z: fxR(u.z) });
     if (window.playArmySound) window.playArmySound('suicideBlast',0.9,{x:u.x,y:1,z:u.z});
     for (const victim of units) {
       if (!victim.alive || victim.team === u.team || victim.isAir) continue;
       const d = Math.hypot(victim.x-u.x,victim.z-u.z);
       if (d <= blastRadius) {
-        victim.hp -= 610 * Math.max(0.18,1-d/blastRadius);
+        victim.hp -= 950 * Math.max(0.2,1-d/blastRadius);
         if (victim.hp <= 0) {
           victim.alive = false;
           if (victim.type==='apc' && victim.passengers) { victim.passengers.forEach(pax=>{pax.alive=false;pax.enteringTransport=null;scene.remove(pax.root);}); victim.passengers.length=0; }
@@ -6591,7 +6646,7 @@ window.addEventListener('DOMContentLoaded', () => {
       if (!b.alive || b.team === u.team) continue;
       const d = Math.hypot(b.x-u.x,b.z-u.z);
       if (d <= blastRadius + b.radius*0.25) {
-        b.hp -= 720 * Math.max(0.16,1-d/(blastRadius+b.radius*0.25));
+        b.hp -= 1150 * Math.max(0.18,1-d/(blastRadius+b.radius*0.25));
         if (b.hp <= 0) {
           b.alive=false; scene.remove(b.root); state.selected=state.selected.filter(item=>item!==b);
           boom(b.x,2,b.z,2.2,'building'); recalcAllPower();
@@ -7272,6 +7327,9 @@ window.addEventListener('DOMContentLoaded', () => {
     camTarget.z = THREE.MathUtils.clamp(camTarget.z, -HALF_MAP + 25, HALF_MAP - 25);
     camera.position.copy(camTarget).add(camOffset);
     camera.lookAt(camTarget);
+    applyCameraShake(dt);
+    updateCarSway(dt, now);
+    updateCarBombFx(dt);
 
     for (const part of animatedParts) part.mesh.rotation[part.axis] += part.speed * dt;
 
