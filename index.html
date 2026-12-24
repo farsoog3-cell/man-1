@@ -1867,7 +1867,7 @@ window.addEventListener('DOMContentLoaded', () => {
       },
       units: {
         soldier: 'جندي مشاة', rpg_soldier: 'جندي قاذف (RPG)', sniper_soldier: 'قناص', mortar_soldier: 'جندي هاون', drone_soldier: 'جندي درون', dozer: 'تركس البناء', technical: 'عربة دوشكا',
-        rocket: 'دبابة صواريخ', tank: 'دبابة قتال', harvester: 'شاحنة نقل المال', apc: 'ناقلة جنود', suicide_car: 'سيارة انتحارية',
+        rocket: 'دبابة صواريخ', tank: 'دبابة قتال', harvester: 'شاحنة نقل المال', apc: 'ناقلة جنود', suicide_car: 'سيارة انتحارية', detector: 'سيارة كشف',
         heli: 'هليكوبتر قتالية', mig: 'طائرة ميغ'
       }
     },
@@ -1898,7 +1898,7 @@ window.addEventListener('DOMContentLoaded', () => {
       },
       units: {
         soldier: 'Rifleman', rpg_soldier: 'RPG Trooper', sniper_soldier: 'Sniper', mortar_soldier: 'Mortar Team', drone_soldier: 'Drone Operator', dozer: 'Dozer', technical: 'Technical',
-        rocket: 'Missile Tank', tank: 'Battle Tank', harvester: 'Supply Truck', apc: 'Armored Personnel Carrier', suicide_car: 'Suicide Attack Vehicle',
+        rocket: 'Missile Tank', tank: 'Battle Tank', harvester: 'Supply Truck', apc: 'Armored Personnel Carrier', suicide_car: 'Suicide Attack Vehicle', detector: 'Detector Vehicle',
         heli: 'Gunship Heli', mig: 'MiG Jet'
       }
     },
@@ -1929,7 +1929,7 @@ window.addEventListener('DOMContentLoaded', () => {
       },
       units: {
         soldier: 'Piyade', rpg_soldier: 'RPG Askeri', sniper_soldier: 'Keskin Nişancı', mortar_soldier: 'Havan Ekibi', drone_soldier: 'Drone Operatörü', dozer: 'Dozer', technical: 'Saldırı Aracı',
-        rocket: 'Roket Tankı', tank: 'Ana Tank', harvester: 'İkmal Kamyonu', apc: 'Zırhlı Personel Taşıyıcı', suicide_car: 'İntihar Aracı',
+        rocket: 'Roket Tankı', tank: 'Ana Tank', harvester: 'İkmal Kamyonu', apc: 'Zırhlı Personel Taşıyıcı', suicide_car: 'İntihar Aracı', detector: 'Tespit Aracı',
         heli: 'Taarruz Helikopteri', mig: 'MiG Uçağı'
       }
     }
@@ -2737,6 +2737,7 @@ window.addEventListener('DOMContentLoaded', () => {
     tank:        { cost: 750, hp: 380, speed: 8.2, range: 42, dmg: 115, rate: 1.4, radius: 2.1, time: 4.0 },
     harvester:   { cost: 600, hp: 340, speed: 5.5, range: 0, dmg: 0, rate: 0, radius: 2.3, time: 3.0 },
     apc:         { cost: 1250, hp: 680, speed: 8.8, range: 31, dmg: 10, rate: 0.16, radius: 2.65, time: 5.0 },
+    detector:    { cost: 600, hp: 260, speed: 13, range: 0, dmg: 0, rate: 0, radius: 2.0, time: 3.5 },
     suicide_car:{ cost: 850, hp: 185, speed: 30, range: 10, dmg: 0, rate: 0, radius: 2.15, time: 3.8 },
     heli:        { cost: 1100, hp: 320, speed: 18.5, range: 48, dmg: 11, rate: 0.075, radius: 2.0, time: 4.5 },
     mig:         { cost: 1400, hp: 380, speed: 31.0, range: 118, dmg: 225, rate: 0.48, radius: 2.2, time: 5.0 }
@@ -2777,6 +2778,7 @@ window.addEventListener('DOMContentLoaded', () => {
     return !denied.includes(itemId);
   }
   function isUnitAllowedForTeam(team, unitType) {
+    if (unitType === 'detector' && getFactionForTeam(team)?.id !== 'egypt') return false;
     return factionAllows(getFactionForTeam(team), 'unit', unitType);
   }
   function isBuildingAllowedForTeam(team, buildingType) {
@@ -4029,6 +4031,13 @@ window.addEventListener('DOMContentLoaded', () => {
       }
       bodyGroup.add(hull,upper,nose,windshield,turret,rearDoor);
 
+    } else if (type === 'detector') {
+      const add = (g, m, x, y, z) => { const o = trackMesh(new THREE.Mesh(g, m)); o.position.set(x, y, z); bodyGroup.add(o); return o; };
+      add(new THREE.BoxGeometry(2.1, 0.7, 3.6), mat.brightSilver, 0, 0.85, 0);
+      add(new THREE.BoxGeometry(1.9, 0.75, 1.5), mat.silver, 0, 1.55, 0.6);
+      [-1.1, 1.1].forEach(x => [-1.2, 1.2].forEach(z => { add(new THREE.CylinderGeometry(0.52, 0.52, 0.42, 14), mat.trackBlack, x, 0.52, z).rotation.z = Math.PI / 2; }));
+      add(new THREE.CylinderGeometry(0.09, 0.12, 1.5, 8), mat.migDark, 0, 1.95, -0.9);
+      add(new THREE.SphereGeometry(0.85, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), mat.migBody, 0, 2.75, -0.9).rotation.x = Math.PI * 0.62;
     } else if (type === 'suicide_car') {
       // مركبة هجومية خفيفة سريعة ذات هيكل منخفض وصندوق حمولة محمي.
       const chassis=trackMesh(new THREE.Mesh(new THREE.BoxGeometry(1.95,0.48,3.65),mat.brightSilver));
@@ -5232,7 +5241,7 @@ window.addEventListener('DOMContentLoaded', () => {
         _netId: u._netId, type: u.type, team: u.team, x: netR2(u.x), z: netR2(u.z),
         hp: netR2(u.hp), maxHp: u.maxHp, alive: !!u.alive,
         destX: netR2(u.destX), destZ: netR2(u.destZ), hasMove: !!u.hasMove,
-        curHeight: netR2(u.curHeight), ch: u.parachuting ? 1 : 0, airState: u.airState || null, ammo: u.ammo,
+        dg: u.disguise || null, curHeight: netR2(u.curHeight), ch: u.parachuting ? 1 : 0, airState: u.airState || null, ammo: u.ammo,
         guardX: u.guardX, guardZ: u.guardZ, shotsInClip: u.shotsInClip,
         rot: netR2(u.bodyGroup.rotation.y), trot: netR2(u.turret ? u.turret.rotation.y : 0),
         buildTask: u.buildTask ? { bType: u.buildTask.bType, x: netR2(u.buildTask.x), z: netR2(u.buildTask.z), rotY: netR2(u.buildTask.rotY),
@@ -5307,6 +5316,7 @@ window.addEventListener('DOMContentLoaded', () => {
           fresh = true;
           if (netSnapCount > 0 && d.team === localTeam() && !d.ch && window.playArmySoundOnce) window.playArmySoundOnce('unitReady', 0.5, 400);
         }
+        if (u && (d.dg || null) !== (u.disguise || null)) setDisguise(u, d.dg || null);
         if (!u) continue;
         u._nx = d.x; u._nz = d.z; u._nrot = d.rot || 0; u._ntrot = d.trot || 0; u._nh = d.curHeight || 0;
         Object.assign(u, { hp: d.hp, maxHp: d.maxHp, alive: !!d.alive, destX: d.destX, destZ: d.destZ, hasMove: !!d.hasMove,
@@ -5556,6 +5566,8 @@ window.addEventListener('DOMContentLoaded', () => {
     } else if (cmd.type === 'attack') {
       const target = netEntityMap.get(cmd.targetId);
       if (target && target.alive && target.team !== team) triggerAttackOrder(selected, target);
+    } else if (cmd.type === 'disguise') {
+      disguiseCars(selected, netEntityMap.get(cmd.targetId));
     } else if (cmd.type === 'repair') {
       const worker = selected.find(u => u.type === 'dozer'); const building = netEntityMap.get(cmd.buildingId);
       if (worker && building && building.kind === 'building' && building.team === team && building.alive) orderDozerRepairBuilding(worker, building);
@@ -6085,7 +6097,7 @@ window.addEventListener('DOMContentLoaded', () => {
   function canBuildingMake(bType, uType) {
     if (bType === 'command' && uType === 'dozer') return true;
     if (bType === 'barracks' && isInfantryUnit(uType)) return true;
-    if (bType === 'factory' && (uType === 'tank' || uType === 'rocket' || uType === 'technical' || uType === 'apc' || uType === 'suicide_car')) return true;
+    if (bType === 'factory' && (uType === 'tank' || uType === 'rocket' || uType === 'technical' || uType === 'apc' || uType === 'suicide_car' || uType === 'detector')) return true;
     if (bType === 'airfield' && (uType === 'heli' || uType === 'mig')) return true;
     return false;
   }
@@ -6261,6 +6273,13 @@ window.addEventListener('DOMContentLoaded', () => {
           card.innerHTML = `${render3DImg(type, false, 'render-3d-thumb')}<span class="cmd-name">${getUnitName(type)}</span><div class="cmd-meta-row"><span class="cmd-count">×${count}</span><span class="cmd-cost">SELECTED</span></div>`;
           rightPanel.appendChild(card);
         });
+        if (selectedUnits.some(u => u.type === 'suicide_car')) {
+          const btn = document.createElement('button');
+          btn.className = 'modern-cmd-card' + (state.disguiseMode ? ' selected-build' : '');
+          btn.innerHTML = `${render3DImg('tank', false, 'render-3d-thumb')}<span class="cmd-name">${state.disguiseMode ? 'اختر دبابة العدو' : 'تنكّر'}</span>`;
+          btn.onclick = () => { state.disguiseMode = !state.disguiseMode; refreshHUD(); };
+          rightPanel.appendChild(btn);
+        }
       }
       return;
     }
@@ -6330,7 +6349,7 @@ window.addEventListener('DOMContentLoaded', () => {
           key: 'rocket', title: getUnitName('rocket'), isBuilding: false, countText: `×${countTeamUnits(team, 'rocket')}`,
           cost: '$950', disabled: !(team==='enemy'?state.enemyHasPower:state.hasPower) || localCash() < 950, onClick: () => enqueueUnit('rocket')
         });
-        ['apc','suicide_car'].filter(key => isUnitAllowedForTeam(team,key)).forEach(key => {
+        ['apc','suicide_car','detector'].filter(key => isUnitAllowedForTeam(team,key)).forEach(key => {
           const sp = UNIT_SPECS[key];
           buttons.push({ key, title: getUnitName(key), isBuilding: false,
             countText: `×${countTeamUnits(team,key)}`, cost: '$'+sp.cost,
@@ -6611,7 +6630,7 @@ window.addEventListener('DOMContentLoaded', () => {
   function updateCarSway(dt, nowMs) {
     for (let i = 0; i < units.length; i++) {
       const u = units[i];
-      if (u.type !== 'suicide_car' || !u.alive) continue;
+      if (u.type !== 'suicide_car' || !u.alive || u.disguise) continue;
       const speed = u._swayX === undefined ? 0 : Math.hypot(u.x - u._swayX, u.z - u._swayZ) / Math.max(dt, 0.001);
       u._swayX = u.x; u._swayZ = u.z;
       u._sway = (u._sway || 0) + ((speed > 1.5 ? 1 : 0) - (u._sway || 0)) * Math.min(1, 6 * dt);
@@ -6619,6 +6638,35 @@ window.addEventListener('DOMContentLoaded', () => {
       u.bodyGroup.rotation.z = wave * 0.14;
       u.bodyGroup.position.x = Math.cos(yaw) * wave * 0.28;
       u.bodyGroup.position.z = -Math.sin(yaw) * wave * 0.28;
+    }
+  }
+
+  function isHidden(o) { return !!(o && o.disguise); }
+  const DISGUISE_TYPES = ['tank', 'rocket', 'apc'];
+  function setDisguise(u, type) {
+    const built = buildUnitModelGroup(type || u.type, type ? (u.team === 'player' ? 'enemy' : 'player') : u.team, false);
+    built.bodyGroup.rotation.y = u.bodyGroup.rotation.y;
+    u.root.remove(u.bodyGroup); u.root.add(built.bodyGroup);
+    u.bodyGroup = built.bodyGroup; u.turret = built.turret; u.barrelGroup = built.barrelGroup; u.hullMeshes = built.hullMeshes;
+    u.disguise = type || null;
+  }
+  function disguiseCars(cars, target) {
+    if (!target || target.kind !== 'unit' || !target.alive || !DISGUISE_TYPES.includes(target.type)) return;
+    cars.forEach(u => { if (u.alive && u.type === 'suicide_car' && u.team !== target.team) { setDisguise(u, target.type); u.target = null; u.hasMove = false; } });
+  }
+  function handleDisguisePick(clicked) {
+    state.disguiseMode = false;
+    const cars = state.selected.filter(u => u.alive && u.type === 'suicide_car' && u.team === localTeam());
+    if (clicked && clicked.team !== localTeam()) {
+      if (netRole === 'guest') netSendCommand({ type: 'disguise', unitIds: cars.map(u => u._netId), targetId: clicked._netId });
+      else disguiseCars(cars, clicked);
+    }
+    refreshHUD();
+  }
+  function updateDetectors() {
+    for (const d of units) {
+      if (!d.alive || d.type !== 'detector') continue;
+      for (const c of units) if (c.alive && c.disguise && c.team !== d.team && Math.hypot(c.x - d.x, c.z - d.z) <= 34) setDisguise(c, null);
     }
   }
 
@@ -6818,6 +6866,7 @@ window.addEventListener('DOMContentLoaded', () => {
     }
 
     const clicked = pickEntityAt(e.clientX, e.clientY);
+    if (state.disguiseMode) { handleDisguisePick(clicked); return; }
     const playerUnits = state.selected.filter(s => s.kind === 'unit' && s.team === localTeam());
     const selectedDozer = playerUnits.find(u => u.type === 'dozer');
 
@@ -6855,6 +6904,7 @@ window.addEventListener('DOMContentLoaded', () => {
     if (!state.gameStarted) return;
     if (state.placementType || state.coalitionTargetType || state.guardTargetMode) { cancelPlacement(); return; }
     const clicked = pickEntityAt(e.clientX, e.clientY);
+    if (state.disguiseMode) { handleDisguisePick(clicked); return; }
     const playerUnits = state.selected.filter(s => s.kind === 'unit' && s.team === localTeam());
     const selectedDozer = playerUnits.find(u => u.type === 'dozer');
     if (selectedDozer && clicked && clicked.kind === 'building' && clicked.team === localTeam() && clicked.constructing) {
@@ -7070,6 +7120,7 @@ window.addEventListener('DOMContentLoaded', () => {
         if (fc.queue.length < 3) {
           const apcCount = countTeamUnits('enemy','apc');
           const suicideCount = countTeamUnits('enemy','suicide_car');
+          if (countTeamUnits('player','suicide_car') > 0 && countTeamUnits('enemy','detector') < 1 && !buildings.some(b => (b.queue || []).some(q => q.unitType === 'detector'))) enqueueUnitForTeam('enemy','detector');
           const infantryCount = units.filter(u=>u.alive && u.team==='enemy' && isInfantryUnit(u.type)).length
             + units.filter(u=>u.alive && u.team==='enemy' && u.type==='apc').reduce((sum,c)=>sum+(c.passengers||[]).length,0);
           const roll = Math.random();
@@ -7330,6 +7381,7 @@ window.addEventListener('DOMContentLoaded', () => {
     applyCameraShake(dt);
     updateCarSway(dt, now);
     updateCarBombFx(dt);
+    if (netRole !== 'guest') updateDetectors();
 
     for (const part of animatedParts) part.mesh.rotation[part.axis] += part.speed * dt;
 
@@ -7632,7 +7684,7 @@ window.addEventListener('DOMContentLoaded', () => {
         b.cooldown -= dt;
         let target = null, bestD = b.range;
         for (const u of units) {
-          if (!u.alive || u.team === b.team || u.airState === 'crashing') continue;
+          if (!u.alive || u.team === b.team || u.airState === 'crashing' || isHidden(u)) continue;
           if (b.type === 'cannon' && u.isAir) continue;
           if (b.type === 'aa' && !u.isAir) continue;
           const d = Math.hypot(u.x - b.x, u.z - b.z);
@@ -7762,7 +7814,7 @@ window.addEventListener('DOMContentLoaded', () => {
         // إذا أعطى اللاعب الناقلة أمر حركة مباشر، احترم وجهتها ولا تستبدلها بهدف آلي.
         if (!threat && !u.hasMove) {
           let nearest=38;
-          for (const enemy of units) if (enemy.alive && enemy.team!==u.team && !enemy.isAir) {
+          for (const enemy of units) if (enemy.alive && enemy.team!==u.team && !enemy.isAir && !isHidden(enemy)) {
             const d=Math.hypot(enemy.x-u.x,enemy.z-u.z);
             if (d<nearest) { nearest=d; threat=enemy; }
           }
@@ -7933,6 +7985,8 @@ window.addEventListener('DOMContentLoaded', () => {
         }
       }
 
+      if (isHidden(u.target) && u.target.team !== u.team) u.target = null;
+
       if (u.type === 'mig') {
         u.missileMeshes.forEach((m, idx) => { m.visible = idx < u.ammo; });
         const af = u.homeAirfield && u.homeAirfield.alive ? u.homeAirfield : buildings.find(b => b.alive && !b.constructing && b.team === u.team && b.type === 'airfield');
@@ -8039,6 +8093,19 @@ window.addEventListener('DOMContentLoaded', () => {
           continue;
         }
 
+        u.cooldown -= dt;
+        if ((u.airState === 'attack_order' || u.airState === 'guard' || u.airState === 'hold') && u.ammo > 0) {
+          if (u.target && !u.target.alive) { u.target = null; if (u.missionState === 'attack') u.missionState = 'hold'; u.airState = u.missionState === 'guard' ? 'guard' : 'hold'; }
+          if (!u.target && u.missionState === 'guard') {
+            let bd = (u.guardRadius || 24) + 30;
+            for (const o of units.concat(buildings)) {
+              if (!o.alive || o.team === u.team || o.airState === 'crashing' || isHidden(o)) continue;
+              const d = Math.hypot(o.x - u.guardX, o.z - u.guardZ);
+              if (d < bd) { bd = d; u.target = o; }
+            }
+          }
+          if (u.target && Math.hypot(u.target.x - u.x, u.target.z - u.z) <= 100 + (u.target.radius || 0)) { u.airState = 'dive_attack'; u.diveTimer = 2.2; }
+        }
         u.afterburnerFlame.visible = true;
         u.afterburnerFlame.scale.set(1, 0.9 + Math.random() * 0.45, 1);
         if (u.migSoundTick === undefined) u.migSoundTick = 0; u.migSoundTick -= dt; if (u.migSoundTick <= 0) { u.migSoundTick = 5.5; if (window.playArmySound) window.playArmySound('migAfterburner', 0.20, {x:u.x,y:u.curHeight,z:u.z}); }
@@ -8060,7 +8127,6 @@ window.addEventListener('DOMContentLoaded', () => {
           }
           if (u.ammo <= 0) {
             u.airState = 'rtb_approach';
-            u.target = null;
           } else if (u.diveTimer <= 0 || distT < 11) {
             u.airState = 'climb_out';
             u.diveTimer = 1.0;
@@ -8136,7 +8202,7 @@ window.addEventListener('DOMContentLoaded', () => {
 
         let best = null, bd = scanLimit;
         for (const ou of units) {
-          if (!ou.alive || ou.team === u.team || ou.airState === 'crashing') continue;
+          if (!ou.alive || ou.team === u.team || ou.airState === 'crashing' || isHidden(ou)) continue;
           if (u.type === 'sniper_soldier' && !isInfantryUnit(ou.type)) continue;
           if (u.type === 'mortar_soldier' && ou.isAir) continue;
           if (ou.isAir && u.type !== 'rocket' && u.type !== 'technical' && u.type !== 'mig' && u.type !== 'heli' && u.type !== 'rpg_soldier' && u.type !== 'drone_soldier') continue;
