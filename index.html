@@ -609,11 +609,12 @@
   #skin-section h3 { margin:0 0 6px; color:#f0d09a; font-size:clamp(15px,1.8vw,20px); letter-spacing:.5px; }
   .skin-live-tag { border:1px solid #8e7954; border-radius:20px; padding:5px 9px; color:#d9bd8c; font-size:9px; letter-spacing:1px; white-space:nowrap; }
   .skin-intro { margin:6px 0 10px; color:#b7c4bd; font-size:11px; line-height:1.5; }
-  #skin-country-picker { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; }
+  #skin-country-picker { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:9px; }
   .skin-country { display:flex; align-items:center; gap:9px; min-width:0; padding:9px!important; margin:0!important; text-align:left; border:1px solid #53665e!important; border-radius:9px!important; background:linear-gradient(145deg,#1b2927,#111a1b)!important; }
   .skin-country.selected { border:2px solid #e5bf79!important; padding:8px!important; background:linear-gradient(145deg,#394336,#1d2a25)!important; box-shadow:0 0 14px #d8ae5c35; }
   .country-emblem { display:grid; place-items:center; flex:0 0 39px; height:27px; border:1px solid #ffffff66; border-radius:4px; font-size:10px; font-weight:1000; color:white; text-shadow:0 1px 3px #000; }
   .egypt-emblem { background:linear-gradient(#ce2929 0 33%,#f4f0dd 33% 66%,#222 66%); }
+  .usa-emblem { background:repeating-linear-gradient(#b22234 0 4px,#fff 4px 8px); }
   .syria-emblem { background:linear-gradient(#1e6b40 0 33%,#f4f0dd 33% 66%,#171717 66%); }
   .skin-country b,.skin-country small { display:block; }
   .skin-country b { font-size:11px; }
@@ -666,7 +667,7 @@
   .profile-subview h3 { margin:0 0 14px; color:#f0d09a; font-size:18px; }
   #profile-name-page input { margin:5px 0 12px; }
   .profile-save-action { display:block; width:100%; min-height:44px; margin:14px 0 0!important; border:1px solid #d4b47c!important; border-radius:8px!important; background:linear-gradient(180deg,#9b7846,#5a432c)!important; color:#fff!important; font-weight:900; }
-  #profile-flag-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+  #profile-flag-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; }
   .profile-flag-option { position:relative; display:flex; flex-direction:column; align-items:center; gap:9px; min-width:0; padding:13px 8px; border:1px solid #53665e; border-radius:10px; background:linear-gradient(145deg,#1b2927,#111a1b); color:#fff; }
   .profile-flag-option.selected { border:2px solid #e5bf79; padding:12px 7px; background:linear-gradient(145deg,#394336,#1d2a25); }
   .profile-flag-art { display:block; width:min(100%,190px); aspect-ratio:3/2; overflow:hidden; border:1px solid #ffffff55; border-radius:5px; }
@@ -897,7 +898,7 @@
 
   /* flag-only faction picker */
   #faction-title, #faction-card > p, #faction-confirm, .faction-choice-heading { display:none !important; }
-  #faction-list { display:grid; grid-template-columns:1fr 1fr !important; gap:12px; }
+  #faction-list { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)) !important; gap:8px; }
   .faction-option { justify-content:center; padding:10px !important; }
   .faction-option .faction-flag { width:100%; height:auto; aspect-ratio:3/2; flex:1 1 auto; }
   #faction-actions { justify-content:center; }
@@ -1111,6 +1112,10 @@
             <span class="profile-flag-art"><svg viewBox="0 0 300 200" xmlns="http://www.w3.org/2000/svg"><rect width="300" height="66.67" fill="#007A3D"/><rect y="66.67" width="300" height="66.67" fill="#fff"/><rect y="133.34" width="300" height="66.66" fill="#000"/><g fill="#CE1126"><path d="M75 78l5 14 15 0-12 9 5 15-13-9-13 9 5-15-12-9h15z"/><path d="M150 78l5 14 15 0-12 9 5 15-13-9-13 9 5-15-12-9h15z"/><path d="M225 78l5 14 15 0-12 9 5 15-13-9-13 9 5-15-12-9h15z"/></g></svg></span>
             <strong data-mp="syria">سوريا</strong><i>✓</i>
           </button>
+          <button type="button" class="profile-flag-option" data-flag="usa" aria-pressed="false">
+            <span class="profile-flag-art"></span>
+            <strong data-mp="usa">أمريكا</strong><i>✓</i>
+          </button>
         </div>
         <button id="profile-flag-save" type="button" class="profile-save-action" data-mp="save">حفظ</button>
       </section>
@@ -1119,6 +1124,7 @@
         <div id="skin-country-picker" aria-label="Choose country">
           <button type="button" class="skin-country selected" data-country="egypt"><span class="country-emblem egypt-emblem">EG</span><span><b data-mp="egypt">مصر</b></span><i>✓</i></button>
           <button type="button" class="skin-country" data-country="syria"><span class="country-emblem syria-emblem">SY</span><span><b data-mp="syria">سوريا</b></span><i>✓</i></button>
+          <button type="button" class="skin-country" data-country="usa"><span class="country-emblem usa-emblem">US</span><span><b data-mp="usa">أمريكا</b></span><i>✓</i></button>
         </div>
         <div id="skin-card-grid" class="skin-card-grid"></div>
         <button id="skin-save" type="button" class="profile-save-action" data-mp="save">حفظ</button>
@@ -1217,12 +1223,28 @@ window.GAME_SKINS.forEach(k => { if (k.id !== 'default' && !k.texture) k.texture
   const SKIN_KEY = 'shaheen_skins';
   const FLAG_KEY = 'shaheen_player_flag';
   const readSkins = () => { try { return JSON.parse(localStorage.getItem(SKIN_KEY) || '{}') || {}; } catch(e) { return {}; } };
-  const readFlag = () => { try { const f=localStorage.getItem(FLAG_KEY); return f==='syria' ? 'syria' : 'egypt'; } catch(e) { return 'egypt'; } };
+  const readFlag = () => { try { const f=localStorage.getItem(FLAG_KEY); return (f==='syria'||f==='usa') ? f : 'egypt'; } catch(e) { return 'egypt'; } };
   let pendingSkins = readSkins();
   let pendingFlag = readFlag();
   const skinIds = window.GAME_SKINS.map(k => k.id);
   let activeSkinCountry = 'egypt';
+  // American flag: 13 stripes, blue canton with 50 stars.
+  const usaFlagSvg = (() => {
+    let o = '<svg viewBox="0 0 300 200" xmlns="http://www.w3.org/2000/svg"><rect width="300" height="200" fill="#fff"/>';
+    for (let i=0;i<13;i+=2) o += `<rect y="${(i*200/13).toFixed(2)}" width="300" height="${(200/13).toFixed(2)}" fill="#B22234"/>`;
+    o += `<rect width="120" height="${(7*200/13).toFixed(2)}" fill="#3C3B6E"/><g fill="#fff">`;
+    for (let row=0;row<9;row++) for (let col=0;col<(row%2?5:6);col++) {
+      const cx=(row%2?20:10)+col*20, cy=10.8+row*10.8, pts=[];
+      for (let k=0;k<10;k++) { const a=-Math.PI/2+k*Math.PI/5, r=k%2?2:4.8; pts.push((cx+Math.cos(a)*r).toFixed(1)+','+(cy+Math.sin(a)*r).toFixed(1)); }
+      o += `<polygon points="${pts.join(' ')}"/>`;
+    }
+    return o + '</g></svg>';
+  })();
+  window.USA_FLAG_SVG = usaFlagSvg;
+  const usaArt = document.querySelector('.profile-flag-option[data-flag="usa"] .profile-flag-art');
+  if (usaArt) usaArt.innerHTML = usaFlagSvg;
   const FLAG_SVGS = {
+    usa: usaFlagSvg,
     egypt: '<svg viewBox="0 0 300 200" xmlns="http://www.w3.org/2000/svg"><rect width="300" height="66.67" fill="#CE1126"/><rect y="66.67" width="300" height="66.67" fill="#fff"/><rect y="133.34" width="300" height="66.66" fill="#000"/><path fill="#C09300" d="M150 72c-5 0-8 4-8 8 0 3 2 6 5 7l-3 6c-9-2-17-8-23-16-2 12 3 22 14 28l-7 4c8 3 16 2 22-1v24h8V108c6 3 14 4 22 1l-7-4c11-6 16-16 14-28-6 8-14 14-23 16l-3-6c3-1 5-4 5-7 0-4-3-8-8-8z"/></svg>',
     syria: '<svg viewBox="0 0 300 200" xmlns="http://www.w3.org/2000/svg"><rect width="300" height="66.67" fill="#007A3D"/><rect y="66.67" width="300" height="66.67" fill="#fff"/><rect y="133.34" width="300" height="66.66" fill="#000"/><g fill="#CE1126"><path d="M75 78l5 14 15 0-12 9 5 15-13-9-13 9 5-15-12-9h15z"/><path d="M150 78l5 14 15 0-12 9 5 15-13-9-13 9 5-15-12-9h15z"/><path d="M225 78l5 14 15 0-12 9 5 15-13-9-13 9 5-15-12-9h15z"/></g></svg>'
   };
@@ -1513,14 +1535,14 @@ window.addEventListener('DOMContentLoaded', () => {
   // Army sounds belong to the real match only. The animated battle behind the start menu stays silent.
   window.armySoundsOn = false;
   let armyCtx = null, armyOut = null, armyAir = null;
-  const armyBuffers = {}, armyLead = {}, armySilent = {};
+  const armyBuffers = {}, armyLead = {};
   const listenerPos = { x: 0, y: 14, z: 0 }, listenerFwd = { x: 0, z: -1 };
   const GUN_KEYS = { rifle: 1, heliGun: 1, apcFire: 1, aa: 1 };   // stop as soon as the shooter stops firing
-  const MAX_VOICES = 24;
+  const MAX_VOICES = 16;
   // How many copies of each sound may play together, and the shortest gap between two starts.
   // Past this a battle only turns into noise and the device starts to stutter.
   const KEY_CAP = { rifle: 4, heliGun: 2, apcFire: 2, aa: 2, rocket: 3, tank: 3, mortar: 2, drone: 2, smallBoom: 2, largeBoom: 3,
-                    impactGround: 3, impactUnit: 3, impactBuilding: 3, burning: 2, ui: 2 };
+                    impactGround: 2, impactUnit: 2, impactBuilding: 2, burning: 2, ui: 2 };
   const KEY_GAP = { rifle: 65, heliGun: 80, apcFire: 80, aa: 70, rocket: 60, tank: 60, smallBoom: 70, largeBoom: 70, impactGround: 110, impactUnit: 110, impactBuilding: 100 };
   const lastStart = {};
   const voices = new Map();      // voice key -> playing sound
@@ -1552,9 +1574,9 @@ window.addEventListener('DOMContentLoaded', () => {
       const wet = armyCtx.createGain(); wet.gain.value = 0.2;
       armyOut.connect(armyAir); armyAir.connect(wet); wet.connect(comp);
       Object.entries(armySoundFiles).forEach(([k, f]) => {
-        fetch('assets/audio/' + f).then(r => { if (r.ok) return r.arrayBuffer(); console.warn('ملف صوت ناقص:', f); return null; })
+        fetch('assets/audio/' + f).then(r => r.ok ? r.arrayBuffer() : null)
           .then(ab => ab ? new Promise((res, rej) => armyCtx.decodeAudioData(ab, res, rej)) : null)
-          .then(b => { if (b) { armyBuffers[k] = b; armyLead[k] = leadingSilence(b); armySilent[k] = !b.getChannelData(0).some(v => Math.abs(v) > 0.002); } }).catch(() => console.warn('تعذر تحميل ملف الصوت:', f));
+          .then(b => { if (b) { armyBuffers[k] = b; armyLead[k] = leadingSilence(b); } }).catch(() => {});
       });
     } catch (e) { armyCtx = null; }
   }
@@ -1565,17 +1587,12 @@ window.addEventListener('DOMContentLoaded', () => {
   };
   ['pointerdown', 'touchend', 'keydown'].forEach(ev => document.addEventListener(ev, () => window.armyAudioInit(), { passive: true }));
 
-  const wakeArmyAudio = () => { if (armyCtx && armyCtx.state !== 'running' && armyCtx.state !== 'closed') armyCtx.resume().catch(() => {}); };
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) wakeArmyAudio(); });
-  window.addEventListener('focus', wakeArmyAudio);
-  document.addEventListener('click', wakeArmyAudio, true);
-
   window.armyListenerUpdate = function (px, py, pz, fx, fz) {
     listenerPos.x = px; listenerPos.y = py; listenerPos.z = pz;
     const len = Math.hypot(fx, fz) || 1; listenerFwd.x = fx / len; listenerFwd.z = fz / len;
   };
   const distanceTo = pos => Math.hypot(pos.x - listenerPos.x, (pos.y || 0) - listenerPos.y, pos.z - listenerPos.z);
-  const distanceGain = d => Math.max(0.3, 35 / (35 + 0.9 * Math.max(0, d - 35)));
+  const distanceGain = d => 20 / (20 + 1.3 * Math.max(0, d - 20));
   // left / right placement of a sound as seen by the camera
   const panOf = pos => {
     const dx = pos.x - listenerPos.x, dz = pos.z - listenerPos.z;
@@ -1640,21 +1657,17 @@ window.addEventListener('DOMContentLoaded', () => {
     a.volume = Math.max(0, Math.min(1, v));
     if (voice) { a.preservesPitch = false; a.webkitPreservesPitch = false; a.playbackRate = voice.rate; }
     a.onended = onEnd;
-    const p = a.play(); if (p && p.catch) p.catch(() => { if (onEnd) onEnd(); });   // a blocked sound must free its slot
+    const p = a.play(); if (p && p.catch) p.catch(() => {});
     return { stop() { a.pause(); } };
   }
 
   window.playArmySound = function (key, volume = 0.62, pos = null, shooter = null) {
     if (!window.armySoundsOn) return;
-    wakeArmyAudio();
-    if (armySilent[key]) return;
     if (pos && distanceTo(pos) > 230) return;
     const voice = voiceOf(shooter);
     const vk = voice ? 'u' + voice.id : 's' + (++oneShotSeq);
     try {
       const now = performance.now();
-      const cur = GUN_KEYS[key] && shooter ? voices.get(vk) : null;
-      if (cur && cur.key === key && now < cur.expires - 150) { cur.until = now + Math.max(220, shooter.rate ? shooter.rate * 1000 + 120 : 600); return; }
       const loud = volume * (pos ? distanceGain(distanceTo(pos)) : 1);
       if (now - (lastStart[key] || 0) < (KEY_GAP[key] || 30)) return;
       if (!voices.has(vk)) {
@@ -1684,15 +1697,12 @@ window.addEventListener('DOMContentLoaded', () => {
       if (!h) return;
       entry.stop = h.stop;
       if (GUN_KEYS[key]) entry.until = entry.started + Math.max(220, shooter && shooter.rate ? shooter.rate * 1000 + 120 : 600);
-      const secs = armyBuffers[key] ? armyBuffers[key].duration / (voice ? voice.rate : 1) : 4;
-      entry.expires = now + secs * 1000 + 300;
       voices.set(vk, entry);
     } catch (_) {}
   };
   setInterval(() => {
     const t = performance.now();
     voices.forEach((v, k) => {
-      if (t > v.expires) { stopVoice(k, 0.05); return; }
       if (!GUN_KEYS[v.key]) return;
       const u = v.shooter;
       const ceased = u && t - v.started > 180 && (u.alive === false || ('target' in u && !(u.target && u.target.alive)));
@@ -1739,7 +1749,6 @@ window.addEventListener('DOMContentLoaded', () => {
           l.el = new Audio('assets/audio/' + armySoundFiles[k]); l.el.loop = true;
         }
       }
-      if (l.el && armyCtx && armyCtx.state === 'running' && armyBuffers[k]) { l.el.pause(); l.el = null; continue; }
       if (l.src) {
         l.gain.gain.setTargetAtTime(l.cur, armyCtx.currentTime, 0.04);
         if (l.panner) l.panner.pan.setTargetAtTime(l.pan, armyCtx.currentTime, 0.2);
@@ -1876,7 +1885,7 @@ window.addEventListener('DOMContentLoaded', () => {
       buildings: {
         command: 'القيادة الرئيسية', supply: 'المال', power: 'الطاقة', barracks: 'المعسكر',
         factory: 'مصنع الجيش', airfield: 'المطار', cannon: 'راجمة أرضية', aa: 'مضاد طيران',
-        watchtower: 'برج مراقبة', wire: 'أسلاك شائكة'
+        watchtower: 'برج مراقبة', wire: 'أسلاك شائكة', patriot: 'الدفاع الجوي الشامل'
       },
       units: {
         soldier: 'جندي مشاة', rpg_soldier: 'جندي قاذف (RPG)', sniper_soldier: 'قناص', mortar_soldier: 'جندي هاون', drone_soldier: 'جندي درون', dozer: 'تركس البناء', technical: 'عربة دوشكا',
@@ -1907,7 +1916,7 @@ window.addEventListener('DOMContentLoaded', () => {
       buildings: {
         command: 'Command Center', supply: 'Supply Depot', power: 'Power Plant', barracks: 'Barracks',
         factory: 'War Factory', airfield: 'Airfield', cannon: 'Artillery', aa: 'Anti-Air',
-        watchtower: 'Watchtower', wire: 'Barbed Wire'
+        watchtower: 'Watchtower', wire: 'Barbed Wire', patriot: 'All-Target Air Defense'
       },
       units: {
         soldier: 'Rifleman', rpg_soldier: 'RPG Trooper', sniper_soldier: 'Sniper', mortar_soldier: 'Mortar Team', drone_soldier: 'Drone Operator', dozer: 'Dozer', technical: 'Technical',
@@ -1938,7 +1947,7 @@ window.addEventListener('DOMContentLoaded', () => {
       buildings: {
         command: 'Komuta Merkezi', supply: 'İkmal Üssü', power: 'Enerji Santrali', barracks: 'Kışla',
         factory: 'Savaş Fabrikası', airfield: 'Hava Üssü', cannon: 'Topçu', aa: 'Hava Savunma',
-        watchtower: 'Gözetleme Kulesi', wire: 'Dikenli Tel'
+        watchtower: 'Gözetleme Kulesi', wire: 'Dikenli Tel', patriot: 'Çok Amaçlı Hava Savunma'
       },
       units: {
         soldier: 'Piyade', rpg_soldier: 'RPG Askeri', sniper_soldier: 'Keskin Nişancı', mortar_soldier: 'Havan Ekibi', drone_soldier: 'Drone Operatörü', dozer: 'Dozer', technical: 'Saldırı Aracı',
@@ -1952,7 +1961,7 @@ window.addEventListener('DOMContentLoaded', () => {
   let langIdx = 0;
   function getLangPack() { return I18N[LANG_ORDER[langIdx]]; }
 
-  const MP_UI = {"en": {"online": "Online Battle", "playerName": "Player name", "create": "Create Room", "roomList": "Player Rooms", "back": "Back", "openRooms": "Available Rooms", "refresh": "Refresh", "roomsHint": "Pick a room and send a join request to its host.", "lobby": "Room Lobby", "requests": "Join requests", "country": "Country", "start": "Start Battle", "leave": "Leave Room", "invite": "Host Invitation", "inviteHint": "The match starts after both players agree.", "accept": "Accept Invitation", "decline": "Decline", "code": "Room code", "host": "Player 1 · Host", "p2": "Player 2", "waiting": "Waiting for player…", "creator": "Room creator", "approved": "Approved", "confirmed": "Accepted ✓", "confirming": "Waiting for confirmation…", "waitingOpp": "Waiting for opponent…", "yes": "Accept", "no": "Reject", "join": "Request Join", "noRooms": "No open rooms right now.", "loading": "Loading rooms…", "creating": "Creating…", "ready": "Both players approved. You can start the battle.", "bothWait": "Waiting for both players to approve…", "second": "Waiting for a second player to request entry…", "yourCountry": "Your country", "opponent": "Opponent", "otherAuto": "The other player gets the remaining country.", "sent": "Request sent. Waiting for the host to approve…", "declined": "The host declined your request.", "asks": "The host accepted your request. Join this battle?", "acceptedWait": "Accepted. Waiting for the host to start…", "open": "Open", "mpOpen": "Online Multiplayer", "profile": "Player Profile", "profileTitle": "Player Profile", "pName": "Player Name", "pFlag": "Choose Flag", "pSkins": "Choose Skin", "save": "Save", "namePh": "Type your name", "egypt": "Egypt", "syria": "Syria", "sk_default": "Classic", "sk_white": "Arctic", "sk_sand": "Desert", "sk_lightbrown": "Tan", "sk_silverred": "Strike", "sk_desertcamo": "Digital", "sk_woodland": "Woodland", "sk_urban": "Urban", "sk_blackops": "Black Ops", "sk_rustcamo": "Rustforge"}, "ar": {"online": "معركة عبر الإنترنت", "playerName": "اسم اللاعب", "create": "إنشاء غرفة", "roomList": "قائمة الغرف", "back": "رجوع", "openRooms": "الغرف المتاحة", "refresh": "تحديث", "roomsHint": "اختر غرفة وأرسل طلب انضمام إلى المضيف.", "lobby": "ردهة الغرفة", "requests": "طلبات الانضمام", "country": "الدولة", "start": "ابدأ المعركة", "leave": "مغادرة الغرفة", "invite": "دعوة المضيف", "inviteHint": "تبدأ المباراة بعد موافقة اللاعبين.", "accept": "قبول الدعوة", "decline": "رفض", "code": "رمز الغرفة", "host": "اللاعب 1 · المضيف", "p2": "اللاعب 2", "waiting": "بانتظار لاعب…", "creator": "منشئ الغرفة", "approved": "تمت الموافقة", "confirmed": "قبل الدعوة ✓", "confirming": "بانتظار التأكيد…", "waitingOpp": "بانتظار الخصم…", "yes": "قبول", "no": "رفض", "join": "طلب انضمام", "noRooms": "لا توجد غرف مفتوحة حالياً.", "loading": "جارٍ تحميل الغرف…", "creating": "جارٍ الإنشاء…", "ready": "وافق اللاعبان. يمكنك بدء المعركة.", "bothWait": "بانتظار موافقة اللاعبين…", "second": "بانتظار طلب لاعب ثانٍ للانضمام…", "yourCountry": "دولتك", "opponent": "الخصم", "otherAuto": "اللاعب الآخر يحصل على الدولة المتبقية.", "sent": "أُرسل الطلب. بانتظار موافقة المضيف…", "declined": "رفض المضيف طلبك.", "asks": "قبل المضيف طلبك. هل تنضم إلى المعركة؟", "acceptedWait": "قبلت الدعوة. بانتظار المضيف ليبدأ…", "open": "مفتوحة", "mpOpen": "اللعب عبر الإنترنت", "profile": "الملف الشخصي", "profileTitle": "صفحة شخصية", "pName": "الاسم الشخصي", "pFlag": "اختيار العلم", "pSkins": "اختيار السكنات", "save": "حفظ", "namePh": "اكتب اسمك", "egypt": "مصر", "syria": "سوريا", "sk_default": "الأصلي", "sk_white": "أبيض", "sk_sand": "رملي", "sk_lightbrown": "بني فاتح", "sk_silverred": "فضي أحمر", "sk_desertcamo": "تمويه صحراوي", "sk_woodland": "تمويه غابات", "sk_urban": "تمويه حضري", "sk_blackops": "عمليات خاصة", "sk_rustcamo": "صدأ وتمويه"}, "tr": {"online": "Çevrimiçi Savaş", "playerName": "Oyuncu adı", "create": "Oda Oluştur", "roomList": "Oyuncu Odaları", "back": "Geri", "openRooms": "Açık Odalar", "refresh": "Yenile", "roomsHint": "Bir oda seçin ve ev sahibine katılma isteği gönderin.", "lobby": "Oda Lobisi", "requests": "Katılma istekleri", "country": "Ülke", "start": "Savaşı Başlat", "leave": "Odadan Ayrıl", "invite": "Ev Sahibi Daveti", "inviteHint": "Maç iki oyuncu da onaylayınca başlar.", "accept": "Daveti Kabul Et", "decline": "Reddet", "code": "Oda kodu", "host": "Oyuncu 1 · Ev sahibi", "p2": "Oyuncu 2", "waiting": "Oyuncu bekleniyor…", "creator": "Oda sahibi", "approved": "Onaylandı", "confirmed": "Kabul etti ✓", "confirming": "Onay bekleniyor…", "waitingOpp": "Rakip bekleniyor…", "yes": "Kabul et", "no": "Reddet", "join": "Katılma İsteği", "noRooms": "Şu anda açık oda yok.", "loading": "Odalar yükleniyor…", "creating": "Oluşturuluyor…", "ready": "İki oyuncu da onayladı. Savaşı başlatabilirsiniz.", "bothWait": "Oyuncuların onayı bekleniyor…", "second": "İkinci oyuncunun isteği bekleniyor…", "yourCountry": "Ülkeniz", "opponent": "Rakip", "otherAuto": "Diğer oyuncu kalan ülkeyi alır.", "sent": "İstek gönderildi. Ev sahibinin onayı bekleniyor…", "declined": "Ev sahibi isteğinizi reddetti.", "asks": "Ev sahibi isteğinizi kabul etti. Savaşa katılıyor musunuz?", "acceptedWait": "Kabul ettiniz. Ev sahibinin başlatması bekleniyor…", "open": "Açık", "mpOpen": "Çevrimiçi Oyun", "profile": "Oyuncu Profili", "profileTitle": "Oyuncu Profili", "pName": "Oyuncu Adı", "pFlag": "Bayrak Seç", "pSkins": "Kaplama Seç", "save": "Kaydet", "namePh": "Adınızı yazın", "egypt": "Mısır", "syria": "Suriye", "sk_default": "Klasik", "sk_white": "Kutup", "sk_sand": "Çöl", "sk_lightbrown": "Açık Kahve", "sk_silverred": "Gümüş Kırmızı", "sk_desertcamo": "Dijital Çöl", "sk_woodland": "Orman", "sk_urban": "Şehir", "sk_blackops": "Özel Harekât", "sk_rustcamo": "Pas Kamuflaj"}};
+  const MP_UI = {"en": {"online": "Online Battle", "playerName": "Player name", "create": "Create Room", "roomList": "Player Rooms", "back": "Back", "openRooms": "Available Rooms", "refresh": "Refresh", "roomsHint": "Pick a room and send a join request to its host.", "lobby": "Room Lobby", "requests": "Join requests", "country": "Country", "start": "Start Battle", "leave": "Leave Room", "invite": "Host Invitation", "inviteHint": "The match starts after both players agree.", "accept": "Accept Invitation", "decline": "Decline", "code": "Room code", "host": "Player 1 · Host", "p2": "Player 2", "waiting": "Waiting for player…", "creator": "Room creator", "approved": "Approved", "confirmed": "Accepted ✓", "confirming": "Waiting for confirmation…", "waitingOpp": "Waiting for opponent…", "yes": "Accept", "no": "Reject", "join": "Request Join", "noRooms": "No open rooms right now.", "loading": "Loading rooms…", "creating": "Creating…", "ready": "Both players approved. You can start the battle.", "bothWait": "Waiting for both players to approve…", "second": "Waiting for a second player to request entry…", "yourCountry": "Your country", "opponent": "Opponent", "otherAuto": "The other player gets the remaining country.", "sent": "Request sent. Waiting for the host to approve…", "declined": "The host declined your request.", "asks": "The host accepted your request. Join this battle?", "acceptedWait": "Accepted. Waiting for the host to start…", "open": "Open", "mpOpen": "Online Multiplayer", "profile": "Player Profile", "profileTitle": "Player Profile", "pName": "Player Name", "pFlag": "Choose Flag", "pSkins": "Choose Skin", "save": "Save", "namePh": "Type your name", "egypt": "Egypt", "syria": "Syria", "usa": "USA", "sk_default": "Classic", "sk_white": "Arctic", "sk_sand": "Desert", "sk_lightbrown": "Tan", "sk_silverred": "Strike", "sk_desertcamo": "Digital", "sk_woodland": "Woodland", "sk_urban": "Urban", "sk_blackops": "Black Ops", "sk_rustcamo": "Rustforge"}, "ar": {"online": "معركة عبر الإنترنت", "playerName": "اسم اللاعب", "create": "إنشاء غرفة", "roomList": "قائمة الغرف", "back": "رجوع", "openRooms": "الغرف المتاحة", "refresh": "تحديث", "roomsHint": "اختر غرفة وأرسل طلب انضمام إلى المضيف.", "lobby": "ردهة الغرفة", "requests": "طلبات الانضمام", "country": "الدولة", "start": "ابدأ المعركة", "leave": "مغادرة الغرفة", "invite": "دعوة المضيف", "inviteHint": "تبدأ المباراة بعد موافقة اللاعبين.", "accept": "قبول الدعوة", "decline": "رفض", "code": "رمز الغرفة", "host": "اللاعب 1 · المضيف", "p2": "اللاعب 2", "waiting": "بانتظار لاعب…", "creator": "منشئ الغرفة", "approved": "تمت الموافقة", "confirmed": "قبل الدعوة ✓", "confirming": "بانتظار التأكيد…", "waitingOpp": "بانتظار الخصم…", "yes": "قبول", "no": "رفض", "join": "طلب انضمام", "noRooms": "لا توجد غرف مفتوحة حالياً.", "loading": "جارٍ تحميل الغرف…", "creating": "جارٍ الإنشاء…", "ready": "وافق اللاعبان. يمكنك بدء المعركة.", "bothWait": "بانتظار موافقة اللاعبين…", "second": "بانتظار طلب لاعب ثانٍ للانضمام…", "yourCountry": "دولتك", "opponent": "الخصم", "otherAuto": "اللاعب الآخر يحصل على الدولة المتبقية.", "sent": "أُرسل الطلب. بانتظار موافقة المضيف…", "declined": "رفض المضيف طلبك.", "asks": "قبل المضيف طلبك. هل تنضم إلى المعركة؟", "acceptedWait": "قبلت الدعوة. بانتظار المضيف ليبدأ…", "open": "مفتوحة", "mpOpen": "اللعب عبر الإنترنت", "profile": "الملف الشخصي", "profileTitle": "صفحة شخصية", "pName": "الاسم الشخصي", "pFlag": "اختيار العلم", "pSkins": "اختيار السكنات", "save": "حفظ", "namePh": "اكتب اسمك", "egypt": "مصر", "syria": "سوريا", "usa": "أمريكا", "sk_default": "الأصلي", "sk_white": "أبيض", "sk_sand": "رملي", "sk_lightbrown": "بني فاتح", "sk_silverred": "فضي أحمر", "sk_desertcamo": "تمويه صحراوي", "sk_woodland": "تمويه غابات", "sk_urban": "تمويه حضري", "sk_blackops": "عمليات خاصة", "sk_rustcamo": "صدأ وتمويه"}, "tr": {"online": "Çevrimiçi Savaş", "playerName": "Oyuncu adı", "create": "Oda Oluştur", "roomList": "Oyuncu Odaları", "back": "Geri", "openRooms": "Açık Odalar", "refresh": "Yenile", "roomsHint": "Bir oda seçin ve ev sahibine katılma isteği gönderin.", "lobby": "Oda Lobisi", "requests": "Katılma istekleri", "country": "Ülke", "start": "Savaşı Başlat", "leave": "Odadan Ayrıl", "invite": "Ev Sahibi Daveti", "inviteHint": "Maç iki oyuncu da onaylayınca başlar.", "accept": "Daveti Kabul Et", "decline": "Reddet", "code": "Oda kodu", "host": "Oyuncu 1 · Ev sahibi", "p2": "Oyuncu 2", "waiting": "Oyuncu bekleniyor…", "creator": "Oda sahibi", "approved": "Onaylandı", "confirmed": "Kabul etti ✓", "confirming": "Onay bekleniyor…", "waitingOpp": "Rakip bekleniyor…", "yes": "Kabul et", "no": "Reddet", "join": "Katılma İsteği", "noRooms": "Şu anda açık oda yok.", "loading": "Odalar yükleniyor…", "creating": "Oluşturuluyor…", "ready": "İki oyuncu da onayladı. Savaşı başlatabilirsiniz.", "bothWait": "Oyuncuların onayı bekleniyor…", "second": "İkinci oyuncunun isteği bekleniyor…", "yourCountry": "Ülkeniz", "opponent": "Rakip", "otherAuto": "Diğer oyuncu kalan ülkeyi alır.", "sent": "İstek gönderildi. Ev sahibinin onayı bekleniyor…", "declined": "Ev sahibi isteğinizi reddetti.", "asks": "Ev sahibi isteğinizi kabul etti. Savaşa katılıyor musunuz?", "acceptedWait": "Kabul ettiniz. Ev sahibinin başlatması bekleniyor…", "open": "Açık", "mpOpen": "Çevrimiçi Oyun", "profile": "Oyuncu Profili", "profileTitle": "Oyuncu Profili", "pName": "Oyuncu Adı", "pFlag": "Bayrak Seç", "pSkins": "Kaplama Seç", "save": "Kaydet", "namePh": "Adınızı yazın", "egypt": "Mısır", "syria": "Suriye", "usa": "ABD", "sk_default": "Klasik", "sk_white": "Kutup", "sk_sand": "Çöl", "sk_lightbrown": "Açık Kahve", "sk_silverred": "Gümüş Kırmızı", "sk_desertcamo": "Dijital Çöl", "sk_woodland": "Orman", "sk_urban": "Şehir", "sk_blackops": "Özel Harekât", "sk_rustcamo": "Pas Kamuflaj"}};
   const T = key => MP_UI[LANG_ORDER[langIdx]][key];
   window.shaheenMpText = T;
 
@@ -2456,6 +2465,17 @@ window.addEventListener('DOMContentLoaded', () => {
       ctx.fillStyle = '#FFFFFF'; ctx.fillRect(0, 66.67, 300, 66.67);
       ctx.fillStyle = '#000000'; ctx.fillRect(0, 133.34, 300, 66.66);
       ctx.fillStyle = '#C09300'; ctx.beginPath(); ctx.moveTo(150,78); ctx.lineTo(130,94); ctx.lineTo(112,90); ctx.lineTo(126,111); ctx.lineTo(137,108); ctx.lineTo(140,128); ctx.lineTo(150,121); ctx.lineTo(160,128); ctx.lineTo(163,108); ctx.lineTo(174,111); ctx.lineTo(188,90); ctx.lineTo(170,94); ctx.closePath(); ctx.fill();
+    } else if (countryId === 'usa') {
+      ctx.fillStyle = '#FFFFFF'; ctx.fillRect(0, 0, 300, 200);
+      ctx.fillStyle = '#B22234'; for (let i=0;i<13;i+=2) ctx.fillRect(0, i*200/13, 300, 200/13);
+      ctx.fillStyle = '#3C3B6E'; ctx.fillRect(0, 0, 120, 7*200/13);
+      ctx.fillStyle = '#FFFFFF';
+      for (let row=0;row<9;row++) for (let col=0;col<(row%2?5:6);col++) {
+        const cx=(row%2?20:10)+col*20, cy=10.8+row*10.8;
+        ctx.beginPath();
+        for (let k=0;k<10;k++) { const a=-Math.PI/2+k*Math.PI/5, r=k%2?2:4.8, x=cx+Math.cos(a)*r, y=cy+Math.sin(a)*r; if(!k)ctx.moveTo(x,y);else ctx.lineTo(x,y); }
+        ctx.closePath(); ctx.fill();
+      }
     } else {
       ctx.fillStyle = '#007A3D'; ctx.fillRect(0, 0, 300, 66.67);
       ctx.fillStyle = '#FFFFFF'; ctx.fillRect(0, 66.67, 300, 66.67);
@@ -2735,7 +2755,9 @@ window.addEventListener('DOMContentLoaded', () => {
     cannon:     { cost: 650,  power: -12, hp: 620,  radius: 3.0, buildTime: 3.0, prereq: 'power' },
     aa:         { cost: 850,  power: -14, hp: 650,  radius: 3.0, buildTime: 3.2, prereq: 'power' },
     watchtower: { cost: 700,  power: -4,  hp: 640,  radius: 3.0, buildTime: 3.0, prereq: 'power' },
-    wire:       { cost: 250,  power: -1,  hp: 260,  radius: 3.2, buildTime: 2.0, prereq: 'power' }
+    wire:       { cost: 250,  power: -1,  hp: 260,  radius: 3.2, buildTime: 2.0, prereq: 'power' },
+    // USA only: twin-barrel defense that engages ground units, buildings, aircraft and drones.
+    patriot:    { cost: 1200, power: -16, hp: 750,  radius: 3.4, buildTime: 3.5, prereq: 'power' }
   };
 
   const UNIT_SPECS = {
@@ -2795,6 +2817,7 @@ window.addEventListener('DOMContentLoaded', () => {
     return factionAllows(getFactionForTeam(team), 'unit', unitType);
   }
   function isBuildingAllowedForTeam(team, buildingType) {
+    if (buildingType === 'patriot' && getFactionForTeam(team)?.id !== 'usa') return false;
     return factionAllows(getFactionForTeam(team), 'building', buildingType);
   }
   function isBuildingUnlockedForTeam(team, bType) {
@@ -3605,6 +3628,29 @@ window.addEventListener('DOMContentLoaded', () => {
       if (registerAnimations) flutteringFlags.push(aaFlag);
       meshGroup.add(base, gunHead);
 
+    } else if (type === 'patriot') {
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(2.9, 3.5, 1.5, 8), mat.steel); base.position.y = 0.75;
+      gunHead = new THREE.Group(); gunHead.position.y = 2.1;
+      const turret = new THREE.Mesh(new THREE.BoxGeometry(2.9, 1.3, 2.6), mat.brightSilver); turret.position.y = 0.1;
+      const radarMast = new THREE.Mesh(new THREE.BoxGeometry(0.25, 1.1, 0.25), mat.steel); radarMast.position.set(0, 1.25, -0.9);
+      const radarDish = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.85, 0.16, 18), mat.silver);
+      radarDish.rotation.x = Math.PI / 2 - 0.3; radarDish.position.set(0, 1.95, -0.9);
+      gunHead.add(turret, radarMast, radarDish);
+      // Two heavy cannons, one on each side of the turret.
+      [-1.05, 1.05].forEach(bx => {
+        const breech = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.85, 1.7), mat.steel); breech.position.set(bx, 0.75, 0.4);
+        const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.3, 4.4, 14), mat.steel);
+        barrel.rotation.x = Math.PI / 2 - 0.38; barrel.position.set(bx, 1.55, 2.6);
+        const muzzle = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.38, 0.5, 14), mat.brightSilver);
+        muzzle.rotation.x = Math.PI / 2 - 0.38; muzzle.position.set(bx, 2.37, 4.64);
+        gunHead.add(breech, barrel, muzzle);
+      });
+      const pFlag = createFlutteringTeamFlag(tTrim, 2.5, 0.72, team === 'player');
+      pFlag.flagGroup.position.set(1.5, 0.5, -0.9);
+      gunHead.add(pFlag.flagGroup);
+      if (registerAnimations) flutteringFlags.push(pFlag);
+      meshGroup.add(base, gunHead);
+
     } else if (type === 'watchtower') {
       const pad = new THREE.Mesh(new THREE.BoxGeometry(5.8, 0.45, 5.8), mat.concreteDark); pad.position.y = 0.22;
       for (let i = -2; i <= 2; i++) {
@@ -3842,14 +3888,14 @@ window.addEventListener('DOMContentLoaded', () => {
     if (isConstructing) root.scale.y = 0.15;
     scene.add(root);
 
-    const isDefensivePost = (type === 'cannon' || type === 'aa' || type === 'watchtower');
+    const isDefensivePost = (type === 'cannon' || type === 'aa' || type === 'watchtower' || type === 'patriot');
     const bObj = {
       _netId: netForcedId || ('b' + (++netCounter)),
       kind: 'building', type, name: getBuildingName(type), team, x, z, rotY,
       hp: isConstructing ? spec.hp * 0.25 : spec.hp,
       maxHp: spec.hp, radius: spec.radius,
-      range: type === 'cannon' ? 52 : (type === 'aa' ? 84 : (type === 'watchtower' ? 48 : 0)),
-      dmg: type === 'cannon' ? 88 : (type === 'aa' ? 92 : (type === 'watchtower' ? 46 : 0)),
+      range: type === 'cannon' ? 52 : (type === 'aa' ? 84 : (type === 'watchtower' ? 48 : (type === 'patriot' ? 80 : 0))),
+      dmg: type === 'cannon' ? 88 : (type === 'aa' ? 92 : (type === 'watchtower' ? 46 : (type === 'patriot' ? 70 : 0))),
       isDefensivePost,
       wireHitTimer: 0,
       cooldown: 0.4, queue: [], bays, runwayPath, landingPoint, takeoffPoint,
@@ -4553,7 +4599,7 @@ window.addEventListener('DOMContentLoaded', () => {
   function fireProj(x, y, z, tx, ty, tz, team, dmg, kind = 'shell', targetUnit = null, soundKey = null, shooter = null) {
     const p = projectiles.find(item => !item.active);
     if (!p) return;
-    p.active = true; p.team = team; p.dmg = dmg; p.kind = kind; p.targetUnit = targetUnit; p.targetProjectile = null; p.isFalling = false; p.smokeTimer = 0;
+    p.active = true; p.team = team; p.dmg = dmg; p.kind = kind; p.targetUnit = targetUnit; p.targetProjectile = null; p.isFalling = false; p.smokeTimer = 0; p.interceptor = false; p.dud = false;
     if (window.combatPing) window.combatPing(0.025);
     p.cosmetic = (netRole === 'guest');   // guest copies are visual only; the host owns all damage
     p.impact = kind === 'shell' ? 'tankHit' : (kind === 'mortar_shell' ? 'mortarHit' : (kind === 'drone' ? 'droneHit' : (kind === 'rocket' ? (soundKey === 'rpg' ? 'rpgImpact' : (soundKey === 'migMissile' ? null : 'rocketImpact')) : null)));
@@ -5696,8 +5742,8 @@ window.addEventListener('DOMContentLoaded', () => {
   function netRoomPlayerName(player){return player&&player.name?player.name:T('waiting');}
   // Names come from other players, so they are only ever inserted as text, never as HTML.
   function netFill(id,parts){const el=document.getElementById(id);el.textContent='';for(const [tag,cls,text] of parts){const n=document.createElement(tag);n.className=cls;n.textContent=text;el.appendChild(n);}}
-  // Two countries only: the host picks one and the other player automatically receives the remaining one.
-  const MP_FACTIONS = ['egypt','syria'];
+  // Three countries: the host picks their own and the opponent's.
+  const MP_FACTIONS = ['egypt','syria','usa'];
   let mpFactionCache = null;
   async function netLoadFactions(){
     if(!mpFactionCache){ const arr=[]; for(const id of MP_FACTIONS) arr.push(await loadFactionFile(id)); mpFactionCache=arr; }
@@ -5705,11 +5751,21 @@ window.addEventListener('DOMContentLoaded', () => {
   }
   function netFactionPair(meta){
     const h = MP_FACTIONS.includes(meta&&meta.hostFaction) ? meta.hostFaction : 'syria';
-    return { host:h, guest:(h==='egypt'?'syria':'egypt') };
+    const g = meta && meta.guestFaction;
+    return { host:h, guest:(MP_FACTIONS.includes(g) && g!==h) ? g : (h==='egypt'?'syria':'egypt') };
   }
   async function netChooseFaction(id){
     if(netLobbyRole!=='host'||!netRoomRef||!MP_FACTIONS.includes(id)) return;
-    try{ await netRoomRef.child('meta').update({hostFaction:id,guestFaction:(id==='egypt'?'syria':'egypt')}); }
+    try{
+      const pair=netFactionPair((await netRoomRef.child('meta').once('value')).val()||{});
+      const guest=pair.guest!==id?pair.guest:pair.host;   // picking the opponent's flag swaps the two
+      await netRoomRef.child('meta').update({hostFaction:id,guestFaction:guest});
+    }
+    catch(e){ netStatus('Could not change country: '+e.message,true); }
+  }
+  async function netChooseOpponent(id){
+    if(netLobbyRole!=='host'||!netRoomRef||!MP_FACTIONS.includes(id)) return;
+    try{ await netRoomRef.child('meta').update({guestFaction:id}); }
     catch(e){ netStatus('Could not change country: '+e.message,true); }
   }
   async function netRenderFactionBox(meta){
@@ -5725,7 +5781,20 @@ window.addEventListener('DOMContentLoaded', () => {
       const nm=document.createElement('span'); nm.className='faction-name'; nm.textContent=f.name;
       btn.append(flag,nm); btn.onclick=()=>netChooseFaction(f.id); row.appendChild(btn);
     });
-    hint.textContent=T('otherAuto');
+    hint.textContent=T('opponent')+':';
+    if(isHost){
+      const foes=document.createElement('div'); foes.className='mp-faction-row'; foes.style.margin='4px 0 0';
+      list.filter(f=>f.id!==pair.host).forEach(f=>{
+        const b=document.createElement('button'); b.type='button'; b.className='mp-faction-btn'+(pair.guest===f.id?' selected':'');
+        const fl=document.createElement('span'); fl.className='faction-flag'; fl.innerHTML=f.flagSvg;
+        const n=document.createElement('span'); n.className='faction-name'; n.textContent=f.name;
+        b.append(fl,n); b.onclick=async()=>{ await netChooseOpponent(f.id); netRenderFactionBox({...meta,hostFaction:pair.host,guestFaction:f.id}); };
+        foes.appendChild(b);
+      });
+      hint.appendChild(foes);
+    } else {
+      hint.textContent+=' '+(list.find(f=>f.id===pair.guest)||{}).name;
+    }
   }
   async function netRenderApprovalFaction(meta){
     const box=document.getElementById('mp-approval-faction'); if(!box) return;
@@ -5886,7 +5955,16 @@ window.addEventListener('DOMContentLoaded', () => {
   let factionFileLoading = null;
   let selectedPlayerFactionId = 'syria';
   let selectedBotFactionId = 'egypt';
+  // The USA is built into this file, so it needs no factions/usa.js.
+  const USA_FACTION = {
+    id: 'usa', name: 'أمريكا', flagSvg: window.USA_FLAG_SVG,
+    deniedUnits: ['suicide_car'],
+    deniedBuildings: ['cannon', 'aa']
+  };
+  window.GAME_FACTIONS = window.GAME_FACTIONS || {};
+  window.GAME_FACTIONS.usa = USA_FACTION;
   function loadFactionFile(id) {
+    if (id === 'usa') return Promise.resolve(USA_FACTION);
     if (window.GAME_FACTIONS && window.GAME_FACTIONS[id]) return Promise.resolve(window.GAME_FACTIONS[id]);
     if (factionFileLoading) return factionFileLoading.then(() => loadFactionFile(id));
     factionFileLoading = new Promise((resolve, reject) => {
@@ -5902,7 +5980,7 @@ window.addEventListener('DOMContentLoaded', () => {
     }).finally(() => { factionFileLoading = null; });
     return factionFileLoading;
   }
-  const AVAILABLE_FACTIONS = ['syria','egypt'];
+  const AVAILABLE_FACTIONS = ['syria','egypt','usa'];
   function renderFactionChoices(factions) {
     const list = document.getElementById('faction-list');
     list.innerHTML = '';
@@ -5919,7 +5997,8 @@ window.addEventListener('DOMContentLoaded', () => {
       option.onclick = () => {
         if (starting) return; starting = true;
         selectedPlayerFactionId = faction.id;
-        selectedBotFactionId = (factions.find(f => f.id !== faction.id) || faction).id;   // the bot takes the other flag
+        const others = factions.filter(f => f.id !== faction.id);   // the bot takes one of the other two flags at random
+        selectedBotFactionId = (others[Math.floor(Math.random() * others.length)] || faction).id;
         option.classList.add('selected');
         document.getElementById('faction-confirm').onclick().finally(() => { starting = false; });
       };
@@ -6319,7 +6398,7 @@ window.addEventListener('DOMContentLoaded', () => {
 
     const buttons = [];
     if (hasDozerSelected || state.placementType) {
-      ['command', 'supply', 'power', 'barracks', 'factory', 'airfield', 'cannon', 'aa', 'watchtower', 'wire'].filter(t => isBuildingAllowedForTeam(team,t)).forEach(t => {
+      ['command', 'supply', 'power', 'barracks', 'factory', 'airfield', 'cannon', 'aa', 'patriot', 'watchtower', 'wire'].filter(t => isBuildingAllowedForTeam(team,t)).forEach(t => {
         const sp = BUILDING_SPECS[t];
         const unlocked = isBuildingUnlockedForTeam(team,t);
         const bCnt = countTeamBuildings(team, t);
@@ -7158,9 +7237,12 @@ window.addEventListener('DOMContentLoaded', () => {
         const defensivePlan = [
           { type: 'cannon', cap: 5 },
           { type: 'aa', cap: 4 },
+          { type: 'patriot', cap: 4 },
           { type: 'wire', cap: 8 },
           { type: 'watchtower', cap: 4 }
         ].filter(item => isBuildingAllowedForTeam('enemy', item.type));
+        // USA has no cannon/anti-air: raise watchtowers before spending on the long wire line.
+        if (state.enemyFaction?.id === 'usa') defensivePlan.sort((x, y) => (x.type === 'wire') - (y.type === 'wire'));
         const base = buildings.find(b => b.alive && b.team === 'enemy' && b.type === 'command') || anchor;
         for (const item of defensivePlan) {
           const cnt = countTeamBuildings('enemy', item.type);
@@ -7256,7 +7338,7 @@ window.addEventListener('DOMContentLoaded', () => {
     ];
     if (targets.length && combatUnits.length) {
       const targetValue = t => {
-        if (t.kind === 'building') return ({command:170,power:155,supply:145,factory:138,airfield:132,barracks:118,aa:92,cannon:90,watchtower:76,wire:42}[t.type] || 70);
+        if (t.kind === 'building') return ({command:170,power:155,supply:145,factory:138,airfield:132,barracks:118,aa:92,patriot:94,cannon:90,watchtower:76,wire:42}[t.type] || 70);
         return ({dozer:145,harvester:140,mig:138,heli:132,drone_soldier:124,rocket:122,tank:116,apc:108,suicide_car:104}[t.type] || 88);
       };
       const assigned = new Map();
@@ -7341,6 +7423,64 @@ window.addEventListener('DOMContentLoaded', () => {
   }
 
   const perfWires = { player: [], enemy: [] };
+  /* ---- USA all-target defense: two cannons; aircraft first, then ground units, then buildings ---- */
+  function patriotMuzzle(b, side) {
+    const yaw = (b.gunHead ? b.gunHead.rotation.y : 0) + (b.rotY || 0);
+    return { x: b.x + Math.cos(yaw) * 1.05 * side + Math.sin(yaw) * 2.6, z: b.z - Math.sin(yaw) * 1.05 * side + Math.cos(yaw) * 2.6 };
+  }
+  function patriotAim(b, x, z, dt) {
+    if (b.gunHead) b.gunHead.rotation.y = lerpAngle(b.gunHead.rotation.y, Math.atan2(x - b.x, z - b.z) - b.rotY, Math.min(1, 10 * dt));
+  }
+  function updatePatriot(b, dt) {
+    b.cooldown -= dt;
+    b.droneCooldown = Math.max(0, (b.droneCooldown || 0) - dt);
+    b.droneAimTimer = Math.max(0, (b.droneAimTimer || 0) - dt);
+    let target = null, bestD = b.range, bestAir = false;
+    for (const u of units) {
+      if (!u.alive || u.team === b.team || u.airState === 'crashing' || u.enteringTransport || isHidden(u)) continue;
+      const d = Math.hypot(u.x - b.x, u.z - b.z);
+      if (d >= b.range) continue;
+      const air = !!u.isAir;
+      if ((air && !bestAir) || (air === bestAir && d < bestD)) { bestD = d; target = u; bestAir = air; }
+    }
+    if (!target) {
+      for (const ob of buildings) {
+        if (!ob.alive || ob.team === b.team) continue;
+        const d = Math.hypot(ob.x - b.x, ob.z - b.z);
+        if (d < bestD) { bestD = d; target = ob; }
+      }
+    }
+    if (!target) return;
+    if (!b.droneAimTimer) patriotAim(b, target.x, target.z, dt);   // an incoming drone keeps the turret's attention
+    if (b.cooldown > 0) return;
+    b.cooldown = 1.0;
+    const isUnit = target.kind === 'unit';
+    // damage per barrel (two shells per salvo)
+    const dmg = isUnit && target.isAir ? (target.type === 'heli' ? 260 : 80) : (isUnit ? 75 : 65);
+    [-1, 1].forEach(side => {
+      const m = patriotMuzzle(b, side);
+      // Units are tracked by guided missiles; buildings get an aimed ballistic rocket.
+      fireProj(m.x, 4.4, m.z, target.x, target.isAir ? target.curHeight : 1.2, target.z, b.team, dmg, isUnit ? 'aa' : 'rocket', isUnit ? target : null, side < 0 ? 'aa' : null, b);
+    });
+  }
+  // Called for every hostile drone in flight: any powered, finished USA defense in range shoots it down.
+  function patriotInterceptDrone(drone) {
+    for (const b of buildings) {
+      if (b.type !== 'patriot' || !b.alive || b.constructing || b.selling || b.team === drone.team) continue;
+      if (!(b.team === 'player' ? state.hasPower : state.enemyHasPower)) continue;
+      if (Math.hypot(drone.x - b.x, drone.z - b.z) >= b.range + 20) continue;   // drones are spotted a bit earlier
+      patriotAim(b, drone.x, drone.z, 0.05);
+      b.droneAimTimer = 0.4;
+      if ((b.droneCooldown || 0) > 0) continue;
+      b.droneCooldown = 0.45;
+      [-1, 1].forEach(side => {
+        const m = patriotMuzzle(b, side);
+        const shot = fireProj(m.x, 4.4, m.z, drone.x, drone.y, drone.z, b.team, 0, 'bullet', null, 'aa');
+        if (shot) { shot.interceptor = true; shot.targetProjectile = drone; shot.life = 1.8; }
+      });
+    }
+  }
+
   function findProjectileUnitHit(p) {
     let bestIdx = -1;
     forEachNearbyUnitIndex(p.x, p.z, j => {
@@ -7539,9 +7679,9 @@ window.addEventListener('DOMContentLoaded', () => {
           if (moved > 0.5) u._mvHold = 3;          // keep "moving" for ~1s so short stalls do not cut the sound
           else if (u._mvHold > 0) u._mvHold--;
           const moving = u._mvHold > 0;
-          if (!moving) continue;   // الآلية الواقفة بلا صوت محرك
           // No movement for 5 seconds -> the engine goes quiet. A vehicle that never moved is silent.
           u._still = moved > 0.5 ? 0 : (u._still === undefined ? 5 : u._still + tickDt);
+          if (u._still >= 5) continue;
           const d = Math.hypot(u.x - camTarget.x, u.z - camTarget.z); if (d > 140) continue;
           if (u.type === 'heli') add('heliRotor', u, d, 1);
           else if (u.type === 'mig') add('migEngine', u, d, 1);
@@ -7764,6 +7904,8 @@ window.addEventListener('DOMContentLoaded', () => {
         }
         continue;
       }
+
+      if (b.type === 'patriot' && teamHasPower) updatePatriot(b, dt);
 
       if ((b.type === 'cannon' || b.type === 'aa' || b.type === 'watchtower') && teamHasPower) {
         b.cooldown -= dt;
@@ -8588,6 +8730,7 @@ window.addEventListener('DOMContentLoaded', () => {
         // APC carries one net rocket; reload is ten seconds.
         let carrier=null,near=78; for(const a of units){if(!a.alive||a.team===p.team||a.type!=='apc')continue; a.netReload=Math.max(0,(a.netReload||0)-dt); const d=Math.hypot(a.x-p.x,a.z-p.z); if(d<near&&a.netReload<=0){near=d;carrier=a;}}
         if(carrier){carrier.netReload=10;const n=fireProj(carrier.x,2.7,carrier.z,p.x,p.y,p.z,carrier.team,0,'net',null,'aa');if(n)n.targetProjectile=p;}
+        patriotInterceptDrone(p);
       }
       if (p.kind === 'drone' && p.isFalling) { p.vy -= 30*dt; }
       else if ((p.kind === 'net' || p.kind === 'bullet') && p.targetProjectile && p.targetProjectile.active) {
@@ -8651,9 +8794,20 @@ window.addEventListener('DOMContentLoaded', () => {
         continue;
       }
       let hit = false;
+      if (p.interceptor) {
+        const t = p.targetProjectile;
+        if (!hit && t && t.active && t.kind === 'drone' && Math.hypot(t.x-p.x, t.y-p.y, t.z-p.z) < Math.max(2.2, 92*dt)) {
+          t.isFalling = true; t.dud = true; t.targetUnit = null; t.vx *= .12; t.vz *= .12; t.vy = -2; t.life = 8;
+          boom(t.x, Math.max(0.3, t.y), t.z, 0.9);
+          hit = true;
+        }
+        if (hit || p.life <= 0 || !t || !t.active || t.kind !== 'drone') { p.active = false; p.mesh.visible = false; }
+        continue;
+      }
       if((p.kind==='net'||p.kind==='bullet')&&p.targetProjectile&&p.targetProjectile.active){const d=Math.hypot(p.targetProjectile.x-p.x,p.targetProjectile.y-p.y,p.targetProjectile.z-p.z);if(d<(p.kind==='net'?2.8:1.7)){const drone=p.targetProjectile;drone.isFalling=true;drone.targetUnit=null;drone.vx*=.12;drone.vz*=.12;drone.vy=-2;drone.life=8;if(p.kind==='net'){const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d');x.strokeStyle='white';x.lineWidth=5;for(let j=0;j<=8;j++){x.beginPath();x.moveTo(j*32,0);x.lineTo(j*32,256);x.stroke();x.beginPath();x.moveTo(0,j*32);x.lineTo(256,j*32);x.stroke();}const tx=new THREE.CanvasTexture(c),m=new THREE.Mesh(new THREE.PlaneGeometry(4,4),new THREE.MeshBasicMaterial({map:tx,transparent:true,side:THREE.DoubleSide,depthWrite:false}));m.rotation.x=-Math.PI/2;m.position.set(drone.x,drone.y,drone.z);scene.add(m);setTimeout(()=>{scene.remove(m);m.geometry.dispose();m.material.dispose();tx.dispose();},850);}p.active=false;p.mesh.visible=false;if(p.visualGroup){scene.remove(p.visualGroup);p.visualGroup=null;}hit=true;}}
       if(p.kind==='net'&&!hit&&(!p.targetProjectile||!p.targetProjectile.active)){p.active=false;p.mesh.visible=false;if(p.visualGroup){scene.remove(p.visualGroup);p.visualGroup=null;}continue;}
       if(p.kind==='drone'&&p.isFalling&&p.y<=.35){boom(p.x,.4,p.z,1.1,p.impact);p.active=false;p.mesh.visible=false;if(p.visualGroup){scene.remove(p.visualGroup);p.visualGroup=null;}continue;}
+      if (p.dud) { if (p.life <= 0) { p.active = false; p.mesh.visible = false; if (p.visualGroup) { scene.remove(p.visualGroup); p.visualGroup = null; } } continue; }
       if (!hit) { const u = findProjectileUnitHit(p); if (u) {
         {
           const armorBonusDamage = u.type === 'apc' && (p.kind === 'shell' || p.kind === 'drone' || p.kind === 'mortar_shell') ? 1.7 : 1;
