@@ -2072,7 +2072,7 @@ window.addEventListener('DOMContentLoaded', () => {
     const color = document.createElement('canvas'), bump = document.createElement('canvas');
     color.width = color.height = bump.width = bump.height = S;
     const ctx = color.getContext('2d'), bx = bump.getContext('2d');
-    ctx.fillStyle = '#bd8a4e'; ctx.fillRect(0, 0, S, S);
+    ctx.fillStyle = '#c99d68'; ctx.fillRect(0, 0, S, S);
     bx.fillStyle = '#808080'; bx.fillRect(0, 0, S, S);
     // draws a shape 9 times around the tile so that no seam shows
     const wrap = (g, fn) => { for (let ox = -S; ox <= S; ox += S) for (let oy = -S; oy <= S; oy += S) { g.save(); g.translate(ox, oy); fn(g); g.restore(); } };
@@ -2083,7 +2083,7 @@ window.addEventListener('DOMContentLoaded', () => {
     };
     for (let i = 0; i < 70; i++) {
       const x = Math.random() * S, y = Math.random() * S, r = 30 + Math.random() * 80, light = Math.random() < 0.5;
-      wrap(ctx, g => blot(g, x, y, r, light ? '216,166,100' : '146,98,54', 0.18));
+      wrap(ctx, g => blot(g, x, y, r, light ? '232,198,148' : '160,116,72', 0.16));
     }
     // wind ripples (periodic, so the tile repeats cleanly)
     for (let i = 0; i < 22; i++) {
@@ -2096,13 +2096,13 @@ window.addEventListener('DOMContentLoaded', () => {
         }
         c.strokeStyle = style; c.lineWidth = width; c.setLineDash([60 + (i % 5) * 25, 18 + (i % 3) * 14]); c.lineDashOffset = i * 47; c.stroke();
       });
-      line(ctx, 0, 'rgba(232,190,128,0.34)', 4); line(ctx, 5, 'rgba(112,72,36,0.28)', 3);
+      line(ctx, 0, 'rgba(244,216,170,0.30)', 4); line(ctx, 5, 'rgba(128,88,50,0.20)', 3);
       line(bx, 0, 'rgba(255,255,255,0.35)', 7); line(bx, 7, 'rgba(0,0,0,0.25)', 6);
     }
     // grains and small pebbles
     for (let i = 0; i < 9000; i++) {
       const r = Math.random();
-      ctx.fillStyle = r < 0.45 ? 'rgba(116,80,46,0.30)' : (r < 0.9 ? 'rgba(232,192,132,0.30)' : 'rgba(92,70,48,0.45)');
+      ctx.fillStyle = r < 0.45 ? 'rgba(116,80,46,0.30)' : (r < 0.9 ? 'rgba(246,220,176,0.30)' : 'rgba(92,70,48,0.45)');
       const d = r > 0.985 ? 3 : 1.4;
       ctx.fillRect(Math.random() * S, Math.random() * S, d, d);
     }
@@ -2274,37 +2274,17 @@ window.addEventListener('DOMContentLoaded', () => {
     fire: makeVolumetricIllusionSmokeTex('fire')
   };
 
-  function makeConcreteTexture(base, vents) {
-    const c = document.createElement('canvas'); c.width = c.height = 256;
-    const x = c.getContext('2d');
-    x.fillStyle = base; x.fillRect(0, 0, 256, 256);
-    for (let i = 0; i < 2600; i++) {   // fine grain
-      x.fillStyle = Math.random() < 0.5 ? 'rgba(255,255,255,0.10)' : 'rgba(40,36,28,0.12)';
-      x.fillRect(Math.random() * 256, Math.random() * 256, 2, 2);
-    }
-    const g = x.createLinearGradient(0, 0, 0, 256);   // a little dust and weathering toward the bottom
-    g.addColorStop(0, 'rgba(255,255,255,0.08)'); g.addColorStop(0.65, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(110,84,52,0.28)');
-    x.fillStyle = g; x.fillRect(0, 0, 256, 256);
-    x.strokeStyle = 'rgba(52,48,40,0.62)'; x.lineWidth = 4;
-    x.strokeRect(6, 6, 244, 244); x.beginPath(); x.moveTo(6, 128); x.lineTo(250, 128); x.moveTo(128, 6); x.lineTo(128, 250); x.stroke();
-    x.strokeStyle = 'rgba(255,255,255,0.28)'; x.lineWidth = 2; x.strokeRect(10, 10, 236, 236);
-    x.fillStyle = 'rgba(30,30,28,0.78)';   // window slits
-    for (let v = 0; v < vents; v++) { x.fillRect(38 + v * 22, 44, 12, 34); x.fillRect(150 + v * 22, 170, 12, 34); }
-    const t = new THREE.CanvasTexture(c);
-    t.wrapS = t.wrapT = THREE.RepeatWrapping;
-    return t;
-  }
-  const silverPlateTex = makeConcreteTexture('#c9c5b8', 3);
-  const darkSilverPlateTex = makeConcreteTexture('#a39f91', 2);
+  const silverPlateTex = makeRustedIronTexture('#b89b82', 'rgba(56,34,18,0.72)', '#3b2414', 3, 1.15);
+  const darkSilverPlateTex = makeRustedIronTexture('#8d735d', 'rgba(38,22,12,0.78)', '#2b180c', 2, 1.3);
   const soldierCamoTex = createCamoTexture();
 
   const glossMat = (color, metalness = 0.56, roughness = 0.52, map = null) =>
     new THREE.MeshStandardMaterial({ color, metalness, roughness, map, flatShading: false });
 
   const mat = {
-    concrete: glossMat(0xe2dccb, 0.04, 0.88, silverPlateTex),
-    concreteDark: glossMat(0xbdb6a2, 0.08, 0.86, darkSilverPlateTex),
-    sandbag: glossMat(0xc2a674, 0.02, 0.95, darkSilverPlateTex),
+    concrete: glossMat(0xd6c7b8, 0.25, 0.68, silverPlateTex),
+    concreteDark: glossMat(0xcfc3ad, 0.08, 0.86, darkSilverPlateTex),
+    sandbag: glossMat(0xe0c89c, 0.02, 0.95, darkSilverPlateTex),
     supplyNode: glossMat(0x7c5c43, 0.45, 0.62, silverPlateTex),
     crateBrown: glossMat(0x6e3f1f, 0.3, 0.65, darkSilverPlateTex),
     crateDarkGreen: glossMat(0x284737, 0.38, 0.58, darkSilverPlateTex),
@@ -2323,15 +2303,15 @@ window.addEventListener('DOMContentLoaded', () => {
     gunDark: new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.65, roughness: 0.35 }),
     warheadOlive: new THREE.MeshStandardMaterial({ color: 0x65a30d, roughness: 0.5 }),
     visorDark: new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.85, roughness: 0.15 }),
-    steel: glossMat(0x8f927f, 0.35, 0.52, silverPlateTex),
-    silver: glossMat(0xbab7a6, 0.18, 0.66, silverPlateTex),
-    brightSilver: glossMat(0xcfccbc, 0.18, 0.6, silverPlateTex),
+    steel: glossMat(0xbcb6a6, 0.42, 0.46, silverPlateTex),
+    silver: glossMat(0xd2c9b4, 0.3, 0.58, silverPlateTex),
+    brightSilver: glossMat(0xe4dcc8, 0.3, 0.52, silverPlateTex),
     migBody: glossMat(0xcbd5e1, 0.74, 0.28),
     migDark: glossMat(0x334155, 0.68, 0.38),
     sheerBlackAircraft: new THREE.MeshStandardMaterial({
       color: 0x18181b, metalness: 0.62, roughness: 0.32, transparent: true, opacity: 0.82
     }),
-    darkMetal: glossMat(0x5a594c, 0.35, 0.62, darkSilverPlateTex),
+    darkMetal: glossMat(0x6a6456, 0.4, 0.6, darkSilverPlateTex),
     shutterMetal: glossMat(0x6b7280, 0.72, 0.38, darkSilverPlateTex),
     trackBlack: glossMat(0x111113, 0.35, 0.72),
     bladeBlack: glossMat(0x141211, 0.45, 0.45),
@@ -9159,21 +9139,21 @@ window.addEventListener('DOMContentLoaded', () => {
     const shadowDir = new THREE.Vector2(-sunN.x, -sunN.z).normalize();
     const shadowAng = Math.atan2(-shadowDir.y, shadowDir.x);
 
-    const haze = new THREE.Color(0xb8925f);
+    const haze = new THREE.Color(0xc9ac84);
     scene.background = haze.clone();
     scene.fog = new THREE.Fog(haze.getHex(), 110, 380);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.0;
+    renderer.toneMappingExposure = 1.08;
 
     const ambient = scene.children.find(o => o.isAmbientLight) || null;
     dirLight.position.copy(SUN);
     dirLight.color.setHex(0xffdcae);
     backLight.color.setHex(0x9fb4c6);
-    const hemi = new THREE.HemisphereLight(0xf2e8da, 0x8a6844, 0.5);
+    const hemi = new THREE.HemisphereLight(0xdbe6f0, 0x9a7650, 0.5);
     scene.add(hemi);
     const presets = {
-      env:  { amb: 0.04, hemi: 0.24, sun: 1.22, rim: 0.18 },
-      flat: { amb: 0.10, hemi: 0.40, sun: 1.18, rim: 0.18 }
+      env:  { amb: 0.08, hemi: 0.34, sun: 1.5, rim: 0.28 },
+      flat: { amb: 0.22, hemi: 0.52, sun: 1.45, rim: 0.28 }
     };
 
     /* ---------- procedural sky environment (one-time PMREM) -> rich metal/paint reflections ---------- */
@@ -9228,7 +9208,7 @@ window.addEventListener('DOMContentLoaded', () => {
 
     /* ---------- endless terrain beyond the map edge (fades into haze) ---------- */
     safe('outer terrain', () => {
-      const outer = new THREE.Mesh(new THREE.PlaneGeometry(5000, 5000), new THREE.MeshLambertMaterial({ color: 0xae7e48 }));
+      const outer = new THREE.Mesh(new THREE.PlaneGeometry(5000, 5000), new THREE.MeshLambertMaterial({ color: 0xbd925f }));
       outer.rotation.x = -Math.PI / 2;
       outer.position.y = -0.1;
       scene.add(outer);
@@ -9261,14 +9241,14 @@ window.addEventListener('DOMContentLoaded', () => {
         for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
           const u = i / N, v = j / N, slope = (height(u + 0.008, v + 0.004) - height(u - 0.008, v - 0.004)) * 9;
           const lit = Math.max(-1, Math.min(1, -slope)), o = (j * N + i) * 4;
-          if (lit > 0) { d[o] = 236; d[o + 1] = 188; d[o + 2] = 118; d[o + 3] = lit * 130; }
-          else { d[o] = 104; d[o + 1] = 62; d[o + 2] = 30; d[o + 3] = -lit * 175; }
+          if (lit > 0) { d[o] = 255; d[o + 1] = 230; d[o + 2] = 184; d[o + 3] = lit * 185; }
+          else { d[o] = 112; d[o + 1] = 70; d[o + 2] = 40; d[o + 3] = -lit * 175; }
         }
         dx.putImageData(img, 0, 0);
         x.drawImage(dc, 0, 0, S, S);
       }
       // 2) patches of darker gravel and pale fine sand
-      const pal = [['150,104,62', 0.26], ['214,164,98', 0.30], ['128,92,58', 0.20]];
+      const pal = [['150,104,62', 0.26], ['240,212,166', 0.32], ['128,92,58', 0.20]];
       for (let i = 0; i < 300; i++) {
         const p = pal[(R() * pal.length) | 0];
         blot(R() * S, R() * S, 6 + R() * R() * 48, p[0], (p[1] * (0.5 + R() * 0.7)).toFixed(3));
@@ -9283,8 +9263,8 @@ window.addEventListener('DOMContentLoaded', () => {
             pts.forEach(([qx, qy, d], k) => { const X = qx - Math.sin(d) * (side + off), Y = qy + Math.cos(d) * (side + off); if (k) x.lineTo(X, Y); else x.moveTo(X, Y); });
             x.strokeStyle = style; x.lineWidth = width; x.stroke();
           };
-          line(0, `rgba(108,66,32,${0.40 * strength})`, 2.8);
-          line(1.9, `rgba(232,188,126,${0.45 * strength})`, 0.9);
+          line(0, `rgba(122,80,46,${0.30 * strength})`, 2.8);
+          line(1.9, `rgba(250,224,180,${0.45 * strength})`, 0.9);
           x.strokeStyle = `rgba(92,58,32,${0.42 * strength})`; x.lineWidth = 0.9;
           x.beginPath();
           pts.forEach(([qx, qy, d]) => {
@@ -9301,9 +9281,10 @@ window.addEventListener('DOMContentLoaded', () => {
       for (let g = 0; g < 900; g++) {
         const gx = R() * S, gy = R() * S;
         for (let i = 0, n = 3 + R() * 9; i < n; i++) {
-          const px = gx + (R() - 0.5) * 26, py = gy + (R() - 0.5) * 26, r = 0.4 + R() * R() * R() * 1.3;
+          const px = gx + (R() - 0.5) * 26, py = gy + (R() - 0.5) * 26, r = 0.6 + R() * R() * R() * 3;
           x.fillStyle = 'rgba(66,40,20,0.62)'; x.beginPath(); x.ellipse(px - r * 0.8, py + r * 0.3, r * 1.25, r * 0.8, 0, 0, 6.29); x.fill();
-          x.fillStyle = R() < 0.5 ? 'rgb(116,82,52)' : 'rgb(146,108,70)'; x.beginPath(); x.ellipse(px, py, r, r * 0.8, 0, 0, 6.29); x.fill();
+          x.fillStyle = R() < 0.5 ? 'rgb(142,108,76)' : 'rgb(176,142,104)'; x.beginPath(); x.ellipse(px, py, r, r * 0.8, 0, 0, 6.29); x.fill();
+          x.fillStyle = 'rgba(255,232,196,0.55)'; x.beginPath(); x.arc(px + r * 0.28, py - r * 0.25, r * 0.38, 0, 6.29); x.fill();
         }
       }
       const t = new THREE.CanvasTexture(c);
@@ -9332,21 +9313,21 @@ window.addEventListener('DOMContentLoaded', () => {
         }
         return list;
       };
-      const rocks = spots(620), bushes = spots(850);
+      const rocks = spots(620), bushes = spots(420);
       // little stone clusters around every ninth rock
       rocks.slice(0, 620).forEach((o, i) => { if (i % 9) return; for (let n = 0; n < 4; n++) rocks.push({ x: o.x + (R() - 0.5) * 7, z: o.z + (R() - 0.5) * 7, a: R() * 6.28, k: R() * 0.6 }); });
-      const rockMesh = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 0), new THREE.MeshStandardMaterial({ color: 0x8c6a46, roughness: 1, metalness: 0, flatShading: true }), rocks.length);
+      const rockMesh = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 0), new THREE.MeshLambertMaterial({ color: 0xa88560 }), rocks.length);
       // dry bush: a painted card, placed twice as a cross
       const c = makeCanvas(128, 96), x = c.getContext('2d');
-      for (let i = 0; i < 230; i++) {
+      for (let i = 0; i < 170; i++) {
         const ang = -Math.PI / 2 + (R() - 0.5) * 2.5, len = 22 + R() * 58;
-        x.strokeStyle = ['#55582a', '#6c6a34', '#46461f', '#847640'][i % 4]; x.lineWidth = 3 + R() * 2.5;
+        x.strokeStyle = ['#6d6a3a', '#837845', '#5c5530', '#9a8a55'][i % 4]; x.lineWidth = 1 + R() * 1.6;
         x.beginPath(); x.moveTo(64 + (R() - 0.5) * 22, 95);
         x.quadraticCurveTo(64 + Math.cos(ang) * len * 0.5, 95 + Math.sin(ang) * len * 0.75, 64 + Math.cos(ang) * len, 95 + Math.sin(ang) * len);
         x.stroke();
       }
       const card = new THREE.PlaneGeometry(1, 0.75); card.translate(0, 0.375, 0);
-      const bushMesh = new THREE.InstancedMesh(card, new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), alphaTest: 0.18, side: THREE.DoubleSide }), bushes.length * 2);
+      const bushMesh = new THREE.InstancedMesh(card, new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), alphaTest: 0.35, side: THREE.DoubleSide }), bushes.length * 2);
       const put = (mesh, i, x0, y, z0, ang, sx, sy, sz) => {
         P.set(x0, y, z0); Q.setFromAxisAngle(UP, ang); V.set(sx, sy, sz); M.compose(P, Q, V); mesh.setMatrixAt(i, M);
       };
@@ -9359,11 +9340,11 @@ window.addEventListener('DOMContentLoaded', () => {
         if (sig === signature) return;
         signature = sig;
         rocks.forEach((o, i) => {
-          const r = covered(o) ? 0 : 0.2 + o.k * o.k * o.k * 1.3 + (i % 47 === 0 && i < 620 ? 0.9 : 0);
+          const r = covered(o) ? 0 : 0.25 + o.k * o.k * o.k * 1.9 + (i % 47 === 0 && i < 620 ? 1.6 : 0);
           put(rockMesh, i, o.x, r * 0.22, o.z, o.a, r * 1.25, r * 0.62, r);
         });
         bushes.forEach((o, i) => {
-          const r = covered(o) ? 0 : 1.6 + o.k * 2.0;
+          const r = covered(o) ? 0 : 1.1 + o.k * 1.7;
           put(bushMesh, i * 2, o.x, 0, o.z, o.a, r, r, r);
           put(bushMesh, i * 2 + 1, o.x, 0, o.z, o.a + Math.PI / 2, r, r, r);
         });
@@ -9482,7 +9463,7 @@ window.addEventListener('DOMContentLoaded', () => {
         if (!b.alive || !b.root.visible || b.type === 'wire') continue;
         const r = b.radius * (b.constructing ? 0.75 : 1);
         putShadow(b.x, 0.05, b.z, r * 2.6, r * 2.6);
-        putShadow(b.x + shadowDir.x * r * 0.9, 0.055, b.z + shadowDir.y * r * 0.9, r * 4.2, r * 2.0);
+        putShadow(b.x + shadowDir.x * r * 1.15, 0.055, b.z + shadowDir.y * r * 1.15, r * 5.2, r * 2.3);
       }
       for (let i = 0; i < units.length; i++) {
         const u = units[i];
